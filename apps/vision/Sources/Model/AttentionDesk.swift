@@ -141,7 +141,7 @@ final class AttentionDesk {
         let number = count
         failure = nil
         holds[number] = Hold(
-            entryID: answer.entryID, entry: latest?.entries.first { $0.id == answer.entryID },
+            entryID: answer.entryID, entry: latest.flatMap { ($0.entries + $0.elsewhere).first { $0.id == answer.entryID } },
             request: request)
         undoable = Undoable(entryID: answer.entryID, text: text, number: number)
         show()

@@ -58,7 +58,8 @@ enum LinkAct: Equatable, Sendable {
             if let reason = DecisionsAnswer.refusal(answer) { throw Refusal(reason) }
             return Self.thread(id)
         case .answer(let reply):
-            let entry = try reply.entry(in: try await Self.entries(send))
+            let entry = try reply.entry(
+                in: try await Self.entries(send, withElsewhere: reply.entryID != nil))
             guard let answer = reply.answer(to: entry) else { throw Refusal("That’s not one of the answers.") }
             let data = try await send(ThreadBoard.rpc("answerQueue", answer))
             let receipt = try PluginAnswer.result(AttentionReceipt.self, data)
@@ -85,9 +86,9 @@ enum LinkAct: Equatable, Sendable {
     private static func thread(_ id: String) -> [URLQueryItem] { [.init(name: "thread", value: id)] }
 
     @MainActor
-    private static func entries(_ send: Send) async throws -> [Attention.Entry] {
-        try PluginAnswer.result(Attention.self, try await send(ThreadBoard.rpc("listQueue")))
-            .stops.flatMap(\.entries)
+    private static func entries(_ send: Send, withElsewhere: Bool = false) async throws -> [Attention.Entry] {
+        let all = try PluginAnswer.result(Attention.self, try await send(ThreadBoard.rpc("listQueue")))
+        return all.stops.flatMap(\.entries) + (withElsewhere ? all.elsewhere : [])
     }
 
     /// Something that waits, as the other app reads it.

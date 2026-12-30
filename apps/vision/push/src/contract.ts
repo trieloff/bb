@@ -12,6 +12,7 @@ export const registrationSchema = z
       .regex(/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/u),
     environment: z.enum(["development", "production"]),
     server: z.string().min(1).max(200),
+    kind: z.enum(["iphone", "ipad", "vision"]).optional(),
     start: token.nullable(),
     activity: token.nullable(),
     widgets: token.nullable(),

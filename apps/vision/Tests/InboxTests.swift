@@ -35,6 +35,24 @@ struct InboxFocusTests {
         for _ in 0..<2000 where !isSo() { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
+    /// They're no stop, so the Inbox is empty with only them. One that's ticked off stays there.
+    @Test func keepsWhatIsForOthersApart() async throws {
+        var mac = entry("m", .loose)
+        mac.devices = [.mac]
+        var attention = Attention()
+        attention.entries = [mac]
+        attention = attention.meant(for: .iphone)
+        focus.follow(attention, first: nil)
+        #expect(focus.stops.isEmpty && focus.shown == nil)
+        #expect(focus.elsewhere.map(\.id) == ["m"])
+        focus.showsElsewhere = true
+        focus.tick(mac, on: ThreadBoard())
+        focus.follow(attention.settling(["m"]), first: nil)
+        #expect(focus.stops.isEmpty && focus.elsewhere.map(\.id) == ["m"] && focus.isTicked(mac))
+        focus.clearTicks()
+        #expect(focus.elsewhere.isEmpty && !focus.showsElsewhere)
+    }
+
     @Test func goesOnToTheNextOnceOneIsAnswered() async {
         focus.follow(Attention(entries: all), first: nil)
         #expect(focus.shown?.id == "a" && focus.place == 1)

@@ -3,6 +3,7 @@
   "app": "app.example.bbvision",
   "environment": "production",
   "server": "server-one",
+  "kind": "iphone",
   "start": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "activity": null,
   "widgets": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"

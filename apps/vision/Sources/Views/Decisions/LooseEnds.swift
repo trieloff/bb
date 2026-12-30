@@ -4,7 +4,6 @@ import SwiftUI
 /// ticked stays for a moment, and a second tap takes the tick off again. The line below
 /// it opens its thread.
 struct LooseEnds<Card: View>: View {
-    @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let focus: InboxFocus
     let entries: [Attention.Entry]
@@ -40,11 +39,17 @@ struct LooseEnds<Card: View>: View {
                 }
                 if part != .card {
                     Section {
-                        ForEach(entries) { row($0).modifier(arriving) }
+                        ForEach(entries) { LooseEndRow(focus: focus, entry: $0).modifier(arriving) }
                     } footer: {
-                        if !focus.ticks.isEmpty { clear }
+                        if entries.contains(where: focus.isTicked) { clear }
                     }
                     .modifier(dimming)
+                    if !focus.elsewhere.isEmpty {
+                        Section { ElsewhereFold(focus: focus) }.modifier(BareRow())
+                        if focus.showsElsewhere {
+                            Section { ForEach(focus.elsewhere) { LooseEndRow(focus: focus, entry: $0) } }
+                        }
+                    }
                 }
                 if part != .answers {
                     Section { AheadBelow(focus: focus, place: isNearlyEmpty ? .alone : .below).padding(.top, 8) }
@@ -58,7 +63,7 @@ struct LooseEnds<Card: View>: View {
         .contentMargins(.top, pile == nil ? 6 : 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-        .animation(.unlessStill(), value: entries.map(\.id))
+        .animation(.unlessStill(), value: (entries + focus.elsewhere).map(\.id))
         .accessibilityIdentifier("loose-ends")
     }
 
@@ -66,15 +71,36 @@ struct LooseEnds<Card: View>: View {
     /// Without the pile, which was there before.
     private var arriving: Arrives { Arrives(places.isStacked ? focus.arrival : nil) }
 
-    private func isTicked(_ entry: Attention.Entry) -> Bool {
-        focus.ticks.contains { $0.id == entry.id }
+    private var clear: some View {
+        Button("Clear") { focus.clearTicks() }
+            .buttonStyle(
+                RoomyButtonStyle(
+                    width: InboxSize.target, height: InboxSize.target, alignment: .trailing)
+            )
+            .font(.subheadline.bold())
+            .foregroundStyle(Shade.link)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityHint("Takes what's ticked off out of view")
     }
+}
 
-    private func row(_ entry: Attention.Entry) -> some View {
-        let isTicked = isTicked(entry)
-        return HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Button { toggle(entry) } label: {
-                Image(systemName: isTicked ? "checkmark.circle.fill" : "circle")
+/// One of them, to tick off, with the thread it comes from.
+struct LooseEndRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    let focus: InboxFocus
+    let entry: Attention.Entry
+
+    private var isTicked: Bool { focus.isTicked(entry) }
+    /// Another device may have to answer a question, which nobody can tick off.
+    private var canTick: Bool { entry.kind == .loose }
+    /// One for this device needs no sign of it.
+    private var devices: [Device] { focus.elsewhere.contains { $0.id == entry.id } ? entry.devices : [] }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Button { act() } label: {
+                Image(systemName: canTick ? isTicked ? "checkmark.circle.fill" : "circle" : entry.kind.symbol)
                     .font(.title2)
                     .foregroundStyle(isTicked ? Shade.going : .softWords)
                     .contentTransition(.symbolEffect(.replace))
@@ -85,7 +111,7 @@ struct LooseEnds<Card: View>: View {
             // The words beside it do the same.
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Button { toggle(entry) } label: {
+                Button { act() } label: {
                     Text(entry.text)
                         .strikethrough(isTicked)
                         .foregroundStyle(isTicked ? Shade.softWords : .words)
@@ -93,11 +119,12 @@ struct LooseEnds<Card: View>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(.rect)
                 }
-                .accessibilityAddTraits(.isToggle)
-                .accessibilityValue(isTicked ? "1" : "0")
+                .accessibilityAddTraits(canTick ? .isToggle : [])
+                .accessibilityValue(canTick ? isTicked ? "1" : "0" : "")
                 .accessibilityIdentifier("loose-end")
-                threadLine(entry)
+                threadLine
             }
+            DeviceSigns(devices: devices)
         }
         .buttonStyle(.plain)
         .padding(.vertical, 4)
@@ -106,7 +133,7 @@ struct LooseEnds<Card: View>: View {
         .listRowBackground(Rectangle().fill(Shade.paper))
         .sensoryFeedback(.success, trigger: isTicked) { !$0 && $1 }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if !isTicked { ways(entry) }
+            if !isTicked, canTick { ways }
         }
         .contextMenu {
             if isTicked {
@@ -117,8 +144,10 @@ struct LooseEnds<Card: View>: View {
         }
     }
 
-    private func toggle(_ entry: Attention.Entry) {
-        if isTicked(entry) {
+    private func act() {
+        if !canTick {
+            open(entry)
+        } else if isTicked {
             focus.untick(entry, on: model.board)
         } else {
             focus.tick(entry, on: model.board)
@@ -126,7 +155,7 @@ struct LooseEnds<Card: View>: View {
     }
 
     /// Where it comes from, which leads there.
-    private func threadLine(_ entry: Attention.Entry) -> some View {
+    private var threadLine: some View {
         Button { open(entry) } label: {
             Text(entry.isWorkers ? "\(entry.name), \(entry.title)" : entry.name)
                 .font(.subheadline)
@@ -145,7 +174,7 @@ struct LooseEnds<Card: View>: View {
     }
 
     @ViewBuilder
-    private func ways(_ entry: Attention.Entry) -> some View {
+    private var ways: some View {
         Button("Hand back", systemImage: "arrow.uturn.backward") {
             focus.give(
                 entry.act(.handBack), to: entry, saying: "Back to \(entry.name)", on: model.board)
@@ -164,18 +193,6 @@ struct LooseEnds<Card: View>: View {
         places.open(
             ThreadReference(
                 profileID: server, threadID: entry.threadID, projectID: entry.projectID))
-    }
-
-    private var clear: some View {
-        Button("Clear") { focus.clearTicks() }
-            .buttonStyle(
-                RoomyButtonStyle(
-                    width: InboxSize.target, height: InboxSize.target, alignment: .trailing)
-            )
-            .font(.subheadline.bold())
-            .foregroundStyle(Shade.link)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityHint("Takes what's ticked off out of view")
     }
 }
 

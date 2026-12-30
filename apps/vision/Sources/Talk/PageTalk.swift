@@ -217,7 +217,7 @@ extension TalkCall {
     /// What waits that the talk is about, if it does.
     func entry(in attention: Attention?) -> Attention.Entry? {
         guard let subject, let attention else { return nil }
-        if let id = subject.entryId { return attention.entries.first { $0.id == id } }
+        if let id = subject.entryId { return (attention.entries + attention.elsewhere).first { $0.id == id } }
         return attention.stops(first: subject.threadId).first?.entries
             .first { $0.belongs(to: subject.threadId) }
     }
