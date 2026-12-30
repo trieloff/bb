@@ -54,7 +54,7 @@ private struct WithTile: ViewModifier {
     func body(content: Content) -> some View {
         HStack(spacing: 12) {
             if !typeSize.isAccessibilitySize {
-                ThreadTile(id: thread.id, name: thread.title, side: 30)
+                StandingTile(thread: thread, isQuiet: true)
             }
             content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
@@ -102,8 +102,11 @@ private struct FoundThread: View {
                 Text(title.attributed)
                     .bold(thread.isUnread && thread.archivedAt == nil)
                     .accessibilityLabel(
-                        (thread.isUnread && thread.archivedAt == nil ? "\(NewsSign.spoken), " : "")
-                            + String(title.attributed.characters))
+                        [
+                            model.board.standing(of: thread).spokenWaiting,
+                            thread.isUnread && thread.archivedAt == nil ? NewsSign.spoken : nil,
+                            String(title.attributed.characters),
+                        ].compactMap(\.self).joined(separator: ", "))
                     .lineLimit(2)
             }
             ViewThatFits(in: .horizontal) {

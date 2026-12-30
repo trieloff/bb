@@ -21,7 +21,7 @@ struct Arrivals {
 
 extension Attention.Entry.Kind {
     /// Whether an agent wants something and waits for it.
-    fileprivate var asks: Bool {
+    var asks: Bool {
         switch self {
         case .question, .secret, .approval, .plan: true
         case .stuck, .failed, .ready, .loose: false

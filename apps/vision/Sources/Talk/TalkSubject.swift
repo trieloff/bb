@@ -37,7 +37,7 @@ struct TalkSubject: View {
                     open(id)
                 } label: {
                     TalkCalmCard(
-                        title: thread.title, detail: thread.state.label, isLink: true)
+                        title: thread.title, detail: board.standing(of: thread).spoken, isLink: true)
                 }
                 .buttonStyle(.plain)
             } else if let attention {

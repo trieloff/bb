@@ -53,7 +53,7 @@ struct ThreadsLook: View {
 
     private func spoken(_ subjects: [Subject]) -> String {
         let names = subjects.map { subject in
-            [subject.title ?? "a thread", subject.thread?.standingLabel(board.ending)].compactMap(\.self).joined(separator: ", ")
+            [subject.title ?? "a thread", subject.thread.map(board.standing)?.spoken].compactMap(\.self).joined(separator: ", ")
         }
         return ([names.joined(separator: "; ")] + [look.text].compactMap(\.self)).joined(separator: ": ")
     }
@@ -146,31 +146,6 @@ extension CallLook.Threads.Did {
     }
 }
 
-extension ThreadSummary {
-    struct Standing {
-        let label: String
-        /// Nil if there's nothing to say.
-        let symbol: String?
-        let shade: Shade
-    }
-
-    /// How it stands, in a word. The sign has the thread's colour, unless the person has to act.
-    func standing(_ ending: Ending, in colours: SkyColours) -> Standing {
-        archivedAt == nil || state == .running
-            ? .init(
-                label: standingLabel(ending), symbol: state == .idle ? nil : state.symbol,
-                shade: state.shade ?? colours.ink)
-            : .init(label: standingLabel(ending), symbol: ending.symbol, shade: colours.ink)
-    }
-}
-
-extension ThreadSummary {
-    /// The same for who can't see it.
-    func standingLabel(_ ending: Ending) -> String {
-        archivedAt == nil || state == .running ? state.label : ending.word
-    }
-}
-
 /// Whom a thread works for, and how it stands.
 struct ThreadStanding: View {
     @Environment(AppModel.self) private var model
@@ -179,17 +154,19 @@ struct ThreadStanding: View {
     var body: some View {
         HStack(spacing: 4) {
             if let thread {
-                let standing = thread.standing(model.board.ending, in: model.board.colours(of: thread))
+                let standing = model.board.standing(of: thread)
                 // The sign says the rest, unless there's nothing else to say.
-                let tells = thread.state.wantsWord || thread.projectName.isEmpty
-                if thread.state == .unread, thread.archivedAt == nil {
+                let word = standing.word ?? (thread.projectName.isEmpty ? standing.spoken : nil)
+                if standing.isNews {
                     NewsDot().accessibilityHidden(true)
-                } else if let symbol = standing.symbol {
-                    Image(systemName: symbol).signed(in: standing.shade).imageScale(.small)
+                } else if let sign = standing.sign {
+                    Image(systemName: sign.symbol)
+                        .signed(in: sign.shade ?? model.board.colours(of: thread).ink)
+                        .imageScale(.small)
                         .accessibilityHidden(true)
                 }
-                Text([tells ? standing.label : "", thread.projectName].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .accessibilityLabel([standing.label, thread.projectName].filter { !$0.isEmpty }.joined(separator: ", "))
+                Text([word ?? "", thread.projectName].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .accessibilityLabel([standing.spoken, thread.projectName].filter { !$0.isEmpty }.joined(separator: ", "))
             } else {
                 Text(verbatim: " ")
             }

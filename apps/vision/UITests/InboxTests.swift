@@ -278,14 +278,14 @@ extension SmokeTests {
         #endif
         XCTAssertTrue(
             until(within: 20) {
-                if line.exists, line.label.contains("2 later") { return true }
+                if line.exists, line.label.contains("2 decisions snoozed") { return true }
                 // The server puts it off after five seconds. Coming to a list has the app ask at
                 // once, and not only every ten.
                 if !hasPanel { for tab in ["Work", "Inbox"] { choose(tab: tab) } }
                 return false
-            }, "It doesn't say what's for later")
+            }, "It doesn't say what's snoozed")
         press(line, "It's out of reach")
-        let back = app.buttons.matching(NSPredicate(format: "label == 'Bring back now'"))
+        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Wake '"))
         XCTAssertTrue(until { back.count == 2 }, "They aren't listed")
         back.firstMatch.tap()
         XCTAssertTrue(until { back.count == 1 }, "It stays put off")

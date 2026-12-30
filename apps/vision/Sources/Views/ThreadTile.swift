@@ -126,6 +126,22 @@ struct ThreadTile: View {
     }
 }
 
+/// The tile of a thread with how it stands.
+struct StandingTile: View {
+    @Environment(AppModel.self) private var model
+    let thread: ThreadSummary
+    var side = 30.0
+    /// Whether only what waits for the person has a sign.
+    var isQuiet = false
+
+    var body: some View {
+        let standing = model.board.standing(of: thread)
+        ThreadTile(
+            id: thread.id, name: thread.title, side: side,
+            sign: isQuiet ? standing.waitingSign : standing.sign)
+    }
+}
+
 /// A sign in a circle over the corner of a tile, which leaves the picture free.
 private struct CornerSign: View {
     let sign: ThreadTile.Sign

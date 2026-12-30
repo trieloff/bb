@@ -330,6 +330,7 @@ struct PaletteView: View {
 }
 
 private struct PaletteRow: View {
+    @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .subheadline) private var signs = 26.0
     let row: Palette.Row
     let isChosen: Bool
@@ -338,7 +339,10 @@ private struct PaletteRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                sign.frame(width: signs).accessibilityHidden(true)
+                sign.frame(width: signs)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(waiting ?? "")
+                    .accessibilityHidden(waiting == nil)
                 if row.isNew { NewsDot() }
                 Text(row.title.attributed).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
@@ -370,10 +374,20 @@ private struct PaletteRow: View {
         .accessibilityIdentifier("palette-row")
     }
 
+    private var waiting: String? {
+        guard case .thread(let id, _) = row.sign else { return nil }
+        return model.board.thread(id).flatMap { model.board.standing(of: $0).spokenWaiting }
+    }
+
     @ViewBuilder
     private var sign: some View {
         switch row.sign {
-        case .thread(let id, let name): ThreadTile(id: id, name: name, side: 26)
+        case .thread(let id, let name):
+            if let thread = model.board.thread(id) {
+                StandingTile(thread: thread, side: 26, isQuiet: true)
+            } else {
+                ThreadTile(id: id, name: name, side: 26)
+            }
         case .project(let id, let name): ProjectTile(id: id, name: name, side: 26)
         case .symbol(let name): Image(sign: name).foregroundStyle(Shade.softWords)
         }

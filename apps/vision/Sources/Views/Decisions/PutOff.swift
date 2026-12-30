@@ -11,12 +11,14 @@ struct SnoozedLine: View {
         let things = model.board.desk.attention?.later ?? []
         VStack(spacing: 0) {
             if let next = things.first {
-                line(Image(systemName: "clock"), "\(things.count) later", next: next.until) { focus.sheet = .later }
+                line(
+                    Image(systemName: "moon.zzz"), "\(things.count == 1 ? "1 decision" : "\(things.count) decisions") snoozed",
+                    next: next.until) { focus.sheet = .later }
                     .accessibilityIdentifier("put-off")
             }
             if let (count, next) = snoozed {
                 line(
-                    ProgressRing(sign: .snooze(since: next.since, until: next.until)), "\(count) snoozed",
+                    ProgressRing(sign: .snooze(since: next.since, until: next.until)), "\(count == 1 ? "1 thread" : "\(count) threads") snoozed",
                     next: next.until) { places.search(.snoozed) }
                     .accessibilityHint("Shows them in Search")
                     .accessibilityIdentifier("snoozed")
@@ -81,15 +83,15 @@ struct PutOffList: View {
                             .foregroundStyle(Shade.softWords)
                     }
                     Spacer(minLength: 0)
-                    Button("Now") { Task { await focus.bringBack(thing.entry, on: model.board) } }
+                    Button("Wake") { Task { await focus.bringBack(thing.entry, on: model.board) } }
                         .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
                         .disabled(model.board.deciding[thing.entry.threadID] != nil)
-                        .accessibilityLabel("Bring back now")
+                        .accessibilityLabel("Wake \(thing.entry.text)")
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("put-off-thing")
             }
-            .navigationTitle("Later")
+            .navigationTitle("Snoozed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

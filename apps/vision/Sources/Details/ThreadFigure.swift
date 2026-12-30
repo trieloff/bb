@@ -43,7 +43,7 @@ extension ThreadBoard {
             .decisions(waiting.filter { $0.kind != .loose }),
             .forYou(waiting.count { $0.kind == .loose }),
             .pulls(familyPulls(of: thread).map(\.pull)),
-            .workers(descendants(of: thread.id).map(\.state), agents: thread.agentCount),
+            .workers(descendants(of: thread.id).map(standing), agents: thread.agentCount),
             .queue(queue ?? (thread.hasQueue ? news.queues[thread.id] ?? 0 : 0)),
             .jobs(thread.jobCount),
             news.appointments[thread.id]?.first.map { .due($0.date, from: time) },
@@ -92,19 +92,19 @@ extension ThreadFigure {
 
     /// Those that need the person, or else those at work, or else all.
     /// - Parameter agents: how many work inside of the thread itself.
-    static func workers(_ states: [ThreadSummary.State], agents: Int) -> Self? {
+    static func workers(_ states: [ThreadSummary.Standing], agents: Int) -> Self? {
         func figure(_ count: Int, _ symbol: String, _ shade: Shade, _ standing: String = "") -> Self {
             .init(
                 kind: .workers, symbol: symbol, shade: shade, pieces: [.init(text: count.formatted())],
                 caption: Word.workers, spoken: Word.workers(count) + standing)
         }
-        let asking = states.count { $0 == .needsYou }
+        let asking = states.count(where: \.asks)
         if asking > 0 {
             let question = Attention.Entry.Kind.question
             return figure(asking, question.symbol, question.shade, " waiting")
         }
         let symbol = AppTab.work.symbol
-        let working = states.count { $0 == .running } + agents
+        let working = states.count(where: \.isWorking) + agents
         if working > 0 { return figure(working, symbol, .going, " \(Word.atWork.lowercased())") }
         return states.isEmpty ? nil : figure(states.count, symbol, .softWords)
     }

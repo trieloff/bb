@@ -320,14 +320,14 @@ extension WebShell {
         guard conversation.phase == .ready else { return subjects }
         let jobs = conversation.work.part(.jobs).flatMap(\.items)
         if !jobs.isEmpty { subjects.append(.jobs(jobs)) }
-        let threads = board.threads.atWork(for: conversation.threadID)
+        let threads = board.atWork(for: conversation.threadID)
         let others = conversation.work.part(.agents).flatMap(\.items)
         if !threads.isEmpty || !others.isEmpty {
             subjects.append(
                 .agents(
                     count: threads.count + others.count,
                     title: threads.first?.title ?? others.first?.title ?? "Worker",
-                    needsYou: threads.contains { $0.state == .needsYou }))
+                    needsYou: threads.contains { board.standing(of: $0).asks }))
         }
         return subjects
     }

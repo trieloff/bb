@@ -400,7 +400,7 @@ With the [Decisions](#plugins) plugin on the server:
   What could start has Run and Dismiss below its card. On the page of a card, the field for
   your own words floats at the bottom, over the keyboard. Each of several questions has its
   field right below it, and the page scrolls along as that grows.
-  "Later" puts off the one thing alone, which then waits behind a line below the
+  "Snooze" puts off the one thing alone, which then waits behind a line below the
   list; what concerns all of its thread is under "Whole thread". On an iPad and
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
   question and its answers unfolded in the message box.
@@ -1566,7 +1566,13 @@ with `signed(in:)`, and words beside it have `inWriting`. Checks that run have a
 
 A ring is a progress bar and nothing else: checks, test results and snoozes, from
 `ProgressSign`. `NewsSign` is the one dot for news, blue on plain ground and white on a colour.
-The to-do sign is for what only you can do, and the clock means later. To take newer signs of GitHub's:
+The to-do sign is for what only you can do, the moon for what was snoozed, and the clock for
+a time one picks.
+
+How a thread stands is one answer wherever it's named, `ThreadBoard.standing(of:)`: first what
+waits for you, as in the Inbox, and then its own state.
+
+To take newer signs of GitHub's:
 
 ```
 npm pack @primer/octicons && tar xf primer-octicons-*.tgz

@@ -149,13 +149,14 @@ struct ThreadDetails: View {
                 }
                 ForEach(isOpen.wrappedValue ? threads : Array(threads.prefix(max(0, Self.most - agents.count)))) { member in
                     TimelineView(.everyMinute) { time in
+                        let how = board.standing(of: member)
                         let age = member.time(at: time.date)
                         let standing = [
-                            member.isUnread && member.state != .unread ? NewsSign.spoken : nil, member.state.label, age,
+                            member.isUnread && !how.isNews ? NewsSign.spoken : nil, how.spoken, age,
                         ].compactMap(\.self).joined(separator: ", ")
                         DetailsRow(
                             thread: member, isNew: member.isUnread, title: member.title,
-                            detail: member.state.wantsWord ? standing : age,
+                            detail: [how.word, age].compactMap(\.self).joined(separator: ", ").nonEmpty,
                             spoken: "\(member.title), \(standing)"
                         ) { go(to: member.id) }
                     }
@@ -339,22 +340,6 @@ struct ThreadDetails: View {
                     .disabled(thread?.state == .running)
                     .opacity(thread?.state == .running ? 0.5 : 1)
             }
-        }
-    }
-}
-
-extension ThreadSummary.State {
-    /// At the corner of its picture; nil if there's nothing to say. News is a dot beside the title.
-    var signOnTile: ThreadTile.Sign? {
-        self == .idle || self == .unread ? nil : .init(symbol: symbol, shade: shade)
-    }
-
-    /// Its sign's, if the person has to act. Else that's in the thread's own colour.
-    var shade: Shade? {
-        switch self {
-        case .needsYou: .asking
-        case .failed: .alarming
-        case .running, .unread, .idle: nil
         }
     }
 }

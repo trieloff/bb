@@ -12,7 +12,7 @@ struct WorkPanel: View {
 
     var body: some View {
         let children =
-            part == .agents ? model.board.threads.atWork(for: conversation.threadID) : []
+            part == .agents ? model.board.atWork(for: conversation.threadID) : []
         let works = conversation.work.part(part)
         if part == .jobs {
             JobsPanel(works: works)
@@ -99,22 +99,24 @@ struct WorkItem: View {
 }
 
 private struct ChildRow: View {
+    @Environment(AppModel.self) private var model
     let thread: ThreadSummary
     let action: () -> Void
 
     var body: some View {
+        let standing = model.board.standing(of: thread)
         Button(action: action) {
             HStack(spacing: 12) {
-                ThreadTile(id: thread.id, name: thread.title, side: 30, sign: thread.state.signOnTile)
+                StandingTile(thread: thread)
                 if thread.isUnread { NewsDot().accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(thread.title).font(.subheadline).lineLimit(2)
-                        .accessibilityLabel("\(thread.title), \(thread.state.label)")
-                    if thread.state.wantsWord {
-                        Text(thread.state.label)
+                        .accessibilityLabel("\(thread.title), \(standing.spoken)")
+                    if let word = standing.word {
+                        Text(word)
                             .font(.footnote)
                             .foregroundStyle(
-                                thread.state == .needsYou
+                                standing.asks
                                     ? AnyShapeStyle(Shade.words) : AnyShapeStyle(.secondary))
                             .accessibilityHidden(true)
                     }

@@ -116,11 +116,16 @@ struct ThreadDetailsTests {
     }
 
     @Test func sumsUpWorkersAndChanges() {
+        func standings(_ states: ThreadSummary.State...) -> [ThreadSummary.Standing] {
+            states.map { .init(state: $0) }
+        }
+        let asked = [ThreadSummary.Standing(kind: .approval, state: .running), .init(kind: .loose, state: .idle)]
+        #expect(ThreadFigure.workers(asked, agents: 0)?.spoken == "1 worker waiting")
         #expect(ThreadFigure.forYou(0) == nil && ThreadFigure.forYou(3)?.spoken == "For you 3")
         #expect(ThreadFigure.workers([], agents: 0) == nil)
-        #expect(ThreadFigure.workers([.running, .idle, .running], agents: 2)?.spoken == "4 workers at work")
-        #expect(ThreadFigure.workers([.running, .needsYou], agents: 0)?.spoken == "1 worker waiting")
-        #expect(ThreadFigure.workers([.unread, .idle], agents: 0)?.spoken == "2 workers")
+        #expect(ThreadFigure.workers(standings(.running, .idle, .running), agents: 2)?.spoken == "4 workers at work")
+        #expect(ThreadFigure.workers(standings(.running, .needsYou), agents: 0)?.spoken == "1 worker waiting")
+        #expect(ThreadFigure.workers(standings(.unread, .idle), agents: 0)?.spoken == "2 workers")
         #expect(ThreadFigure.jobs(0) == nil && ThreadFigure.queue(1)?.spoken == "1 queued message")
         #expect(ThreadFigure.changes(.init()) == nil)
         #expect(

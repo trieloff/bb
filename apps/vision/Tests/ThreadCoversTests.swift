@@ -132,31 +132,4 @@ struct ThreadCoversTests {
             $0.fill(CGRect(x: 0, y: 0, width: 60, height: 30))
         }
     }
-
-    /// In a conversation and in a mention.
-    @Test func givesASignTheThreadsColour() {
-        let colours = SkyColours(hue: 40)
-        func standing(_ state: ThreadSummary.State, archivedAt: Date? = nil) -> ThreadSummary.Standing {
-            var thread = ThreadSummary(
-                id: "thr_a", projectID: "p", projectName: "Garden", title: "Beds", state: state,
-                isUnread: false, isPinned: false, updatedAt: .now)
-            thread.archivedAt = archivedAt
-            return thread.standing(.settled, in: colours)
-        }
-        for state in [ThreadSummary.State.running, .unread, .idle] {
-            #expect(standing(state).shade == colours.ink)
-        }
-        #expect(standing(.idle, archivedAt: .now).shade == colours.ink)
-        #expect(standing(.needsYou).shade == .asking)
-        #expect(standing(.failed).shade == .alarming)
-    }
-
-    @Test func tellsOnlyWhatWaitsForThePersonByColour() {
-        let working = ThreadSummary.State.running.signOnTile
-        #expect(working != nil && working?.shade == nil)
-        #expect(ThreadSummary.State.unread.signOnTile == nil, "News is a dot beside the title")
-        #expect(ThreadSummary.State.idle.signOnTile == nil)
-        #expect(ThreadSummary.State.needsYou.signOnTile?.shade == .asking)
-        #expect(ThreadSummary.State.failed.signOnTile?.shade == .alarming)
-    }
 }

@@ -22,9 +22,6 @@ struct ThreadSummary: Identifiable, Hashable, Sendable {
             case .idle: "Idle"
             }
         }
-
-        /// Whether a sign alone is too little, as the person has something to do.
-        var wantsWord: Bool { self == .needsYou || self == .failed }
     }
 
     let id: String
