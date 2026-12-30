@@ -1,6 +1,13 @@
 import type { DisplayGitHubItem, DisplayLook } from "../display.js";
-import { literal, optionOf, type Shell, subcommand } from "../shell.js";
+import {
+  eachTurn,
+  literal,
+  optionOf,
+  type Shell,
+  subcommand,
+} from "../shell.js";
 import { tidy } from "./bb.js";
+import { records } from "./records.js";
 
 type GitHubLook = Extract<DisplayLook, { kind: "github" }>;
 type Did = GitHubLook["did"];
@@ -23,6 +30,7 @@ const VERBS: Record<string, Did> = {
   comment: "commented",
   view: "seen",
 };
+const PARTS_SEEN = ["checks", "diff"];
 const ORDER: readonly Did[] = [
   "merged",
   "queued",
@@ -50,12 +58,16 @@ function addressesIn(text: string): (DisplayGitHubItem & { repo: string })[] {
   );
 }
 
-function verbsOf(shell: Shell): Verb[] {
-  return shell.pipelines.flat().flatMap(([name, ...words]): Verb[] => {
+function verbsOf(shell: Shell, withParts = false): Verb[] {
+  const calls = shell.pipelines.flat();
+  const turns = calls.flatMap((words) => eachTurn(words, shell));
+  return turns.flatMap(([name, ...words]): Verb[] => {
     if (name !== "gh") return [];
     const [group, verb = "", ...rest] = subcommand(words);
     if (group !== "pr" && group !== "issue") return [];
-    const did = VERBS[verb];
+    const did =
+      VERBS[verb] ??
+      (withParts && PARTS_SEEN.includes(verb) ? "seen" : undefined);
     if (did === undefined || rest.some((word) => UNDOES.includes(word))) {
       return [];
     }
@@ -100,10 +112,11 @@ function titlesIn(output: string): Map<number, string> {
   return titles;
 }
 
-function folderOf(shell: Shell): string | null {
+export function folderOf(shell: Shell): string | null {
   const paths = shell.pipelines
     .flat()
     .flatMap(([name, path]) => (name === "cd" && path ? [path] : []));
+  if (/[$`]/u.test(paths.at(-1) ?? "")) return null;
   return paths.at(-1)?.replace(/\/+$/u, "").split("/").at(-1) ?? null;
 }
 
@@ -182,14 +195,101 @@ export function changedOnGitHub(
   return null;
 }
 
-export function seenOnGitHub(shell: Shell, output: string): GitHubLook | null {
+export function seenOnGitHub(
+  shell: Shell,
+  output: string,
+  withParts = false,
+): GitHubLook | null {
   if (TROUBLE.test(output)) return null;
   return gathered(
     "seen",
-    verbsOf(shell).filter(({ did }) => did === "seen"),
+    verbsOf(shell, withParts).filter(({ did }) => did === "seen"),
     output,
     folderOf(shell),
   );
+}
+
+const MOST_LISTED = 30;
+
+interface Listing {
+  sort: DisplayGitHubItem["sort"];
+  repo: string | null;
+  isByNumber: boolean;
+}
+
+function listings(shell: Shell): Listing[] {
+  return shell.pipelines.flat().flatMap(([name, ...words]) => {
+    if (name !== "gh") return [];
+    const [group = "", verb = ""] = subcommand(words);
+    const what = group === "search" ? verb : verb === "list" ? group : "";
+    if (!/^(?:prs?|issues?)$/u.test(what)) return [];
+    const repo = optionOf(words, "-R", "--repo");
+    return [
+      {
+        sort: what.startsWith("pr") ? "pull" : "issue",
+        repo: repo !== null && REPO.test(repo) ? repo : null,
+        isByNumber: words.some((word) => word.includes(".number")),
+      },
+    ];
+  });
+}
+
+function listedIn(line: string): Pick<DisplayGitHubItem, "number" | "title"> {
+  const [first = "", ...cells] = line.split("\t");
+  const title = cells
+    .filter((cell) => /\p{L}{2,}.* /u.test(cell))
+    .sort((one, other) => other.length - one.length)[0];
+  return {
+    number: Number(/^#?(\d{1,6})\b/u.exec(first)?.[1] ?? 0),
+    title: tidy(title ?? null),
+  };
+}
+
+export function listed(
+  shell: Shell,
+  output: string,
+  isAlone: boolean,
+): GitHubLook | null {
+  const lists = listings(shell);
+  const [list] = lists;
+  if (list === undefined || lists.some(({ sort }) => sort !== list.sort)) {
+    return null;
+  }
+  const { sort } = list;
+  const repo = lists.every((one) => one.repo === list.repo) ? list.repo : null;
+  const known = records(output).flatMap((record): DisplayGitHubItem[] => {
+    const { number, title, url } = record;
+    if (typeof number !== "number") return [];
+    const [address] = typeof url === "string" ? addressesIn(url) : [];
+    return [
+      {
+        sort,
+        number,
+        repo: address?.repo ?? repo,
+        title: typeof title === "string" ? tidy(title) : null,
+      },
+    ];
+  });
+  const lines = output.split("\n").flatMap((line): DisplayGitHubItem[] => {
+    const isItem =
+      /^#?\d{1,6}\t/u.test(line) ||
+      ((isAlone || list.isByNumber) && /^#?\d{1,6}(?=[ |])/u.test(line));
+    return isItem ? [{ sort, repo, ...listedIn(line) }] : [];
+  });
+  const items = new Map(
+    (known.length > 0 ? known : lines).map((item) => [
+      `${item.repo ?? ""}#${item.number}`,
+      item,
+    ]),
+  );
+  return items.size === 0
+    ? null
+    : {
+        kind: "github",
+        did: "listed",
+        items: [...items.values()].slice(0, MOST_LISTED),
+        folder: folderOf(shell),
+      };
 }
 
 const CHECK =

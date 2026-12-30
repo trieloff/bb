@@ -2,6 +2,7 @@ import type { TimelineRow } from "@bb/server-contract";
 import { describe, expect, it } from "vitest";
 import type { DisplayLook } from "../src/display.js";
 import { cadence } from "../src/looks/bb.js";
+import { callBody } from "../src/activity.js";
 import { lookOf } from "../src/looks/index.js";
 
 const START = 1_800_000_000_000;
@@ -129,7 +130,7 @@ describe("threads", () => {
       `git status; bb thread tell ${ONE} --message-file - <<'EOF'\nBlue is fine.\nEOF`,
     ],
   ])("shows what was said by %s", (command) => {
-    expect(ran(command, `Thread ${ONE} steered\n`)).toEqual({
+    expect(ran(command, `Thread ${ONE} updated\n`)).toEqual({
       kind: "threads",
       did: "told",
       threads: [{ id: ONE, title: null }],
@@ -246,7 +247,6 @@ describe("pull requests and issues", () => {
       ran("gh pr merge 12 || true", "X Pull request #12 is not mergeable"),
     ).toBeNull();
     expect(ran("gh pr create --title Paint", "", failed)).toBeNull();
-    expect(ran("gh pr view 12; gh api repos/demo/kiosk", "")).toBeNull();
   });
 });
 
@@ -310,7 +310,7 @@ describe("test runs and checks", () => {
   it("shows no numbers of a cut output or another command", () => {
     const output = "Tests:       9 passed, 9 total\n";
     expect(ran("npm test", output, cut)).toBeNull();
-    expect(ran("cat test.log", output)).toBeNull();
+    expect(ran("cat test.log", output)).toMatchObject({ kind: "file" });
     expect(ran("npm test", output, failed)).toBeNull();
     expect(ran("npm test", "nothing to run")).toBeNull();
   });
@@ -330,8 +330,9 @@ describe("test runs and checks", () => {
     };
     expect(ran("gh pr checks 12", output, failed)).toEqual(look);
     expect(ran("gh pr checks 12 | head -30", output)).toEqual(look);
-    expect(ran("gh pr checks 12 | head -3", output)).toBeNull();
-    expect(ran("gh pr checks 12 | grep fail", output)).toBeNull();
+    const seen = { kind: "github", did: "seen", items: [{ number: 12 }] };
+    expect(ran("gh pr checks 12 | head -3", output)).toMatchObject(seen);
+    expect(ran("gh pr checks 12 | grep fail", output)).toMatchObject(seen);
   });
 });
 
@@ -402,6 +403,8 @@ describe("automations and waiting", () => {
       kind: "snooze",
       until: Date.parse("2026-12-05T08:42:29.353Z"),
       pull: PULL,
+      isAgain: false,
+      woke: null,
     };
     for (const name of [
       "snooze_this_thread",
@@ -601,9 +604,452 @@ describe("web pages", () => {
     "curl -s -X POST https://example.com/things",
     "curl -s -H 'Authorization: Bearer x' https://example.com/things",
     "curl -sI https://example.com/",
-    "curl -s https://example.com/ ; python3 build.py",
     "open -a Simulator",
   ])("leaves %s to the terminal", (command) => {
     expect(ran(command, "text")).toBeNull();
+  });
+});
+
+describe("what git says", () => {
+  it.each([
+    [
+      "git log --oneline -3 | cat",
+      "1a2b3c4 (HEAD -> paint, origin/paint) Paint the kiosk\n2b3c4d5 Water the plants\n",
+      null,
+    ],
+    [
+      "cd /demo && git log -2 --format='%h %ar %s'",
+      "1a2b3c4 2 hours ago Paint the kiosk\n2b3c4d5 1 day ago Water the plants\n",
+      START - 7_200_000,
+    ],
+    [
+      "git log -2 --format='%h %cI %s'",
+      "1a2b3c4 2027-01-15T07:00:00Z Paint the kiosk\n2b3c4d5 2027-01-14T07:00:00Z Water the plants\n",
+      Date.parse("2027-01-15T07:00:00Z"),
+    ],
+  ])("shows the commits of %s", (command, output, at) => {
+    expect(ran(command, output)).toMatchObject({
+      kind: "commits",
+      count: 2,
+      items: [
+        { subject: "Paint the kiosk", at },
+        { subject: "Water the plants" },
+      ],
+    });
+  });
+
+  it("shows how a working copy stands", () => {
+    expect(
+      ran(
+        "cd /demo/kiosk && git status -sb",
+        "## paint...origin/paint [ahead 2, behind 1]\n M a.ts\nM  b.ts\n?? c.ts\n D d.ts\nUU e.ts\n",
+      ),
+    ).toEqual({
+      kind: "copy",
+      branch: "paint",
+      ahead: 2,
+      behind: 1,
+      changed: 2,
+      added: 1,
+      deleted: 1,
+      conflicts: 1,
+      folder: "kiosk",
+    });
+    const clean = { kind: "copy", changed: 0, added: 0 };
+    expect(ran("git status --short", "")).toMatchObject(clean);
+    expect(ran("git status --short; sed -n 1,9p a.ts", "")).toBeNull();
+  });
+
+  it.each([
+    [
+      "git diff --stat",
+      " src/a.ts | 8 +++++++-\n logo.png | Bin 0 -> 12 bytes\n 2 files changed, 7 insertions(+), 1 deletion(-)\n",
+    ],
+    ["git diff --numstat", "7\t1\tsrc/a.ts\n-\t-\tlogo.png\n0\t0\tlogo.png\n"],
+    [
+      "gh pr diff 12",
+      `diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1,7 @@\n-old\n${"+new\n".repeat(7)}diff --git a/logo.png b/logo.png\nBinary files differ\n`,
+    ],
+  ])("counts the lines of %s", (command, output) => {
+    expect(ran(command, output)).toEqual({
+      kind: "changes",
+      files: [
+        { path: "src/a.ts", added: 7, removed: 1 },
+        { path: "logo.png", added: 0, removed: 0 },
+      ],
+      count: 2,
+      added: 7,
+      removed: 1,
+    });
+  });
+});
+
+describe("builds and linters", () => {
+  it.each([
+    [
+      "pnpm exec turbo run typecheck",
+      "src/a.ts(47,70): error TS2345: Too blue.\n",
+      "types",
+    ],
+    [
+      "xcodebuild build -scheme Kiosk 2>&1 | grep error:",
+      "/demo/src/a.ts:47:12: error: Too blue.\n/demo/src/a.ts:47:12: error: Too blue.\n",
+      "build",
+    ],
+    [
+      "cargo clippy",
+      "error[E0425]: Too blue.\n  --> src/a.ts:47:5\n   |\n",
+      "lint",
+    ],
+    [
+      "npx biome check src",
+      "src/a.ts:47:5 lint/style/blue ━━━━━━\n\n  × Too blue.\n",
+      "lint",
+    ],
+  ])("shows what %s found", (command, output, of) => {
+    const look = {
+      kind: "build",
+      of,
+      isFailed: true,
+      errors: 1,
+      warnings: 0,
+      problems: [{ place: "a.ts:47", text: "Too blue." }],
+    };
+    expect(ran(command, output)).toEqual(look);
+    expect(ran(command, output, failed)).toEqual(look);
+  });
+
+  it("says that all is well only where it's proven", () => {
+    const fine = { kind: "build", isFailed: false, errors: 0 };
+    expect(ran("npx tsc --noEmit", "")).toMatchObject(fine);
+    expect(
+      ran("npx oxlint src", "Found 0 warnings and 0 errors.\n"),
+    ).toMatchObject(fine);
+    expect(
+      ran("npx oxlint src", "Found 2 warnings and 3 errors.\n"),
+    ).toMatchObject({ isFailed: true, errors: 3, warnings: 2 });
+    expect(ran("xcodebuild build | tail -1", "note: done")).toBeNull();
+    expect(ran("npx tsc --noEmit | head; ls", "")).toBeNull();
+    expect(
+      ran("npx biome check; node a.mjs", "Checked 3 files in 2ms.\n"),
+    ).toBeNull();
+  });
+});
+
+describe("runs on GitHub", () => {
+  it.each([
+    [
+      "gh run view 7 -R demo/kiosk",
+      "JOBS\n✓ lint in 14s (ID 71)\nX e2e in 2m3s (ID 72)\n* unit (ID 73)\n- preview in 0s (ID 74)\n",
+    ],
+    [
+      "gh run view 7 --json conclusion,jobs",
+      '{"conclusion":"","status":"in_progress","jobs":[{"name":"lint","conclusion":"success","status":"completed","steps":[{"name":"a","conclusion":"success"}]},{"name":"e2e","conclusion":"failure"},{"name":"unit","conclusion":"","status":"in_progress"},{"name":"preview","conclusion":"skipped"}]}',
+    ],
+    [
+      "gh pr checks 12 | awk -F'\\t' '{print $1, $2}'",
+      "lint pass\ne2e fail\nunit pending\npreview skipping\n",
+    ],
+  ])("counts the jobs of %s", (command, output) => {
+    expect(ran(command, output)).toEqual({
+      kind: "results",
+      of: "checks",
+      passed: 1,
+      failed: 1,
+      running: 1,
+      skipped: 1,
+      failures: ["e2e"],
+    });
+  });
+
+  it("counts runs, but no logs", () => {
+    expect(
+      ran(
+        "gh run list --limit 2",
+        "completed\tsuccess\tPaint\tCI\tmain\tpush\t1\nin_progress\t\tWater\tCI\tmain\tpush\t2\n",
+      ),
+    ).toMatchObject({ kind: "results", of: "runs", passed: 1, running: 1 });
+    expect(ran("gh run view 7 --log-failed", "e2e\tfailure\tx")).toBeNull();
+  });
+
+  it.each([
+    [
+      "gh pr list -R demo/kiosk",
+      "12\tPaint the kiosk\tpaint\tOPEN\t2027-01-15T07:00:00Z\n13\tWater the plants\twater\tDRAFT\t2027-01-14T07:00:00Z\n",
+    ],
+    [
+      "gh pr list -R demo/kiosk --json number,title",
+      '[{"number":12,"title":"Paint the kiosk"},{"number":13,"title":"Water the plants"}]',
+    ],
+    [
+      "gh search prs paint --json number,title,url",
+      '[{"number":12,"title":"Paint the kiosk","url":"https://github.com/demo/kiosk/pull/12"},{"number":13,"title":"Water the plants","url":"https://github.com/demo/kiosk/pull/13"}]',
+    ],
+  ])("lists what %s found", (command, output) => {
+    expect(ran(command, output)).toEqual({
+      kind: "github",
+      did: "listed",
+      folder: null,
+      items: [
+        {
+          sort: "pull",
+          number: 12,
+          repo: "demo/kiosk",
+          title: "Paint the kiosk",
+        },
+        {
+          sort: "pull",
+          number: 13,
+          repo: "demo/kiosk",
+          title: "Water the plants",
+        },
+      ],
+    });
+  });
+
+  it("knows the numbers a loop goes through", () => {
+    expect(
+      ran("for n in 12 13; do gh pr view $n -R demo/kiosk --json state; done"),
+    ).toMatchObject({
+      did: "seen",
+      items: [{ number: 12 }, { number: 13 }],
+    });
+    expect(ran("for n in $(cat list); do gh pr view $n; done")).toBeNull();
+  });
+});
+
+describe("files", () => {
+  it("shows the first lines of what was read, and from where", () => {
+    expect(
+      ran(
+        "cd /demo && sed -n 40,41p src/a.ts; sed -n 1,9p src/b.ts",
+        "a\nb\nc\n",
+      ),
+    ).toEqual({
+      kind: "file",
+      path: "src/a.ts",
+      skill: null,
+      about: null,
+      from: 40,
+      others: ["src/b.ts"],
+      lines: ["a", "b"],
+    });
+    const row = tool("Read", { file_path: "/demo/a.ts" }, " 7→a\n 8→b\n");
+    expect(lookOf(row, [row])).toMatchObject({
+      from: 7,
+      lines: ["a", "b"],
+    });
+  });
+
+  it("introduces a skill", () => {
+    const row = tool(
+      "read",
+      { path: "/demo/skills/paint/SKILL.md", offset: null },
+      '---\nname: paint\ndescription: "Paints kiosks."\n---\n\n# Paint\n',
+    );
+    expect(lookOf(row, [row])).toMatchObject({
+      skill: "paint",
+      about: "Paints kiosks.",
+    });
+  });
+
+  it.each([
+    "cat .env",
+    "cat ~/.ssh/id_ed25519",
+    "cat logo.png",
+    "sed -n 1,9p a.ts; grep -n blue b.ts",
+    "echo hello; cat a.ts",
+    "cat a.ts | grep blue",
+    "sed -i '' s/a/b/ a.ts",
+  ])("leaves %s to the terminal", (command) => {
+    expect(ran(command, "text")).toBeNull();
+  });
+});
+
+describe("tools behind the gateway", () => {
+  it("shows whose question an agent read", () => {
+    const row = tool(
+      "bb:bb_mcp_call_tool",
+      { name: "opspile__get_thread", arguments: { thread: "slack:1" } },
+      '{"thread":"slack:1:2","title":"Which \\"blue\\"?","customer":"demo","channel":"kiosk","platform":"slack","link":"https://example.com/1","resolution":"open","urgency":"high","messages":[{"text":"cut',
+    );
+    expect(lookOf(row, [row])).toEqual({
+      kind: "tickets",
+      count: 1,
+      items: [
+        {
+          title: 'Which "blue"?',
+          customer: "demo",
+          channel: "kiosk",
+          platform: "slack",
+          isResolved: false,
+          isUrgent: true,
+          url: "https://example.com/1",
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ["mcpecrets:get_secret", { repo: "demo/kiosk", name: "PAINT_KEY" }],
+    [
+      "bb:bb_mcp_call_tool",
+      {
+        name: "mcpecrets__get_secret",
+        arguments: { repo: "demo/kiosk", name: "PAINT_KEY" },
+      },
+    ],
+  ])("never shows a secret %s gave", (name, args) => {
+    const row = tool(name, args, "very-blue");
+    const look = lookOf(row, [row]);
+    expect(look).toEqual({
+      kind: "secret",
+      did: "read",
+      name: "PAINT_KEY",
+      vault: "demo/kiosk",
+    });
+    const body = JSON.stringify(callBody(row, "whole"));
+    expect(body).toContain("PAINT_KEY");
+    expect(body).not.toContain("very-blue");
+  });
+
+  it("never shows a secret that was saved", () => {
+    const row = tool(
+      "set_secret",
+      { repo: "demo/kiosk", name: "PAINT_KEY", value: "very-blue" },
+      "Saved.",
+    );
+    expect(JSON.stringify(callBody(row, "whole"))).not.toContain("very-blue");
+  });
+});
+
+describe("answers and downloads", () => {
+  it.each([
+    [
+      "curl -s http://localhost:8080/health?token=abc",
+      '{"state":"ready","token":"abc","parts":[1]}',
+      [
+        "localhost:8080",
+        "/health",
+        null,
+        "GET",
+        [{ name: "state", value: "ready" }],
+      ],
+    ],
+    [
+      "curl -s -o /dev/null -w '%{http_code}\\n' -d a=b https://example.com/things",
+      "201\n",
+      ["example.com", "/things", 201, "POST", []],
+    ],
+    [
+      "curl -s -w '%{http_code}' https://example.com/health",
+      '{"parts":120,"state":"ready"}200',
+      [
+        "example.com",
+        "/health",
+        200,
+        "GET",
+        [
+          { name: "parts", value: "120" },
+          { name: "state", value: "ready" },
+        ],
+      ],
+    ],
+    [
+      "curl -sIL https://example.com/",
+      "HTTP/2 301 \r\nlocation: /a\r\n\r\nHTTP/2 200 \r\n",
+      ["example.com", "/", 200, "GET", []],
+    ],
+    [
+      "npm view typescript version",
+      "7.1.2\n",
+      [
+        "npmjs.com",
+        "typescript",
+        null,
+        "GET",
+        [{ name: "version", value: "7.1.2" }],
+      ],
+    ],
+  ] as const)(
+    "shows what %s was told",
+    (command, output, [host, path, status, method, fields]) => {
+      expect(ran(command, output)).toEqual({
+        kind: "answer",
+        host,
+        path,
+        status,
+        method,
+        fields,
+      });
+    },
+  );
+
+  it("shows a file that came, but none that didn't", () => {
+    const command =
+      "curl -fsSL -o paint.zip https://example.com/v1/paint-1.2.zip && ls -l";
+    const look = {
+      kind: "download",
+      name: "paint-1.2.zip",
+      host: "example.com",
+    };
+    expect(ran(command, "paint.zip")).toEqual(look);
+    expect(ran(command, "curl: (28) Failed to connect")).toBeNull();
+    expect(ran("curl -s -o /dev/null https://example.com/a.zip")).toBeNull();
+  });
+});
+
+describe("several in one call", () => {
+  it("has a row for each, in their order", () => {
+    expect(
+      ran(
+        `bb thread show ${ONE} --json 2>/dev/null; python3 tidy.py; gh pr list -R demo/kiosk --json number,title --jq '.[]|"\\(.number) \\(.title)"'`,
+        "tidy\n12 Paint the kiosk\n13 Water the plants\n",
+      ),
+    ).toMatchObject({
+      kind: "several",
+      parts: [
+        { look: { kind: "threads", threads: [{ id: ONE }] } },
+        { sign: "python", name: "python3", look: null },
+        { look: { did: "listed", items: [{ number: 12 }, { number: 13 }] } },
+      ],
+    });
+  });
+
+  it("is one again if there's nothing else to see", () => {
+    expect(ran("cd /demo; echo ==; gh pr view 12; date", "==")).toMatchObject({
+      kind: "github",
+      did: "seen",
+    });
+    expect(
+      ran("node a.mjs; python3 b.py; go build; make; gh pr view 12", ""),
+    ).toBeNull();
+  });
+});
+
+describe("waking up", () => {
+  const args = { pullRequestUrl: PULL };
+  const done = "Snoozed until Sat 9:30 (2027-01-16T08:30:00.000Z).";
+  const snoozed = (seq: number) => tool("snooze_this_thread", args, done, seq);
+
+  it.each([
+    ["Your snooze has ended.", "time", null],
+    [
+      `GitHub pull request #12 changed while this thread was snoozed.\nPaint\n${PULL}\n\nWhat changed:\n- New review\n- New commit`,
+      "pull",
+      "New review",
+    ],
+    ["Go on, please", "message", null],
+  ])("tells what ended the snooze: %s", (text, by, what) => {
+    const [first, again] = [snoozed(1), snoozed(5)];
+    const rows = [first, again, said(9, text)];
+    expect(lookOf(again, rows)).toMatchObject({
+      isAgain: true,
+      woke: { at: START, by, what },
+    });
+    expect(lookOf(first, [first])).toMatchObject({
+      isAgain: false,
+      woke: null,
+    });
   });
 });

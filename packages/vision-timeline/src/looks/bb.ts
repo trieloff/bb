@@ -1,5 +1,5 @@
-import type { DisplayLook } from "../display.js";
-import { fileText, literal, optionOf, type Shell } from "../shell.js";
+import type { DisplayLook, DisplayWaking } from "../display.js";
+import { eachTurn, fileText, literal, optionOf, type Shell } from "../shell.js";
 
 const THREAD = /^thr_[a-z0-9]{10,}$/u;
 const BB = /^(?:bb|\$\{?BB_CLI\}?)$/u;
@@ -34,7 +34,7 @@ const DID: Record<string, ThreadsLook["did"]> = {
 };
 
 const CONFIRMED: Partial<Record<ThreadsLook["did"], RegExp>> = {
-  told: /\bThread (thr_[a-z0-9]{10,}) (?:steered|messaged|queued|started|notified)/gu,
+  told: /\bThread (thr_[a-z0-9]{10,}) (?:steered|messaged|message queued|queued|updated|started|notified)/gu,
   archived: /\bThread (thr_[a-z0-9]{10,}) archived/gu,
   stopped: /\bThread (thr_[a-z0-9]{10,}) (?:stopped|stopping|interrupted)/gu,
 };
@@ -54,13 +54,16 @@ interface Verb {
 }
 
 function verbsOf(shell: Shell): Verb[] {
-  return shell.pipelines.flat().flatMap((words) => {
-    const [name = "", group, verb = "", ...rest] = words;
-    const did = BB.test(name) && group === "thread" ? DID[verb] : undefined;
-    return did === undefined || rest.includes("--help")
-      ? []
-      : [{ did, words: rest }];
-  });
+  const calls = shell.pipelines.flat();
+  return calls
+    .flatMap((words) => eachTurn(words, shell))
+    .flatMap((words) => {
+      const [name = "", group, verb = "", ...rest] = words;
+      const did = BB.test(name) && group === "thread" ? DID[verb] : undefined;
+      return did === undefined || rest.includes("--help")
+        ? []
+        : [{ did, words: rest }];
+    });
 }
 
 function idsIn(words: readonly string[]): string[] {
@@ -171,12 +174,14 @@ export function visited(shell: Shell): ThreadsLook | null {
 export function snooze(
   output: string,
   pull: string | null = null,
+  isAgain = false,
+  woke: DisplayWaking | null = null,
 ): DisplayLook | null {
   const last = [...output.matchAll(SNOOZED)].at(-1);
   const until = Date.parse(last?.[1] ?? "");
   return Number.isNaN(until)
     ? null
-    : { kind: "snooze", until, pull: last?.[2] ?? pull };
+    : { kind: "snooze", until, pull: last?.[2] ?? pull, isAgain, woke };
 }
 
 const UNITS: Record<string, number> = {

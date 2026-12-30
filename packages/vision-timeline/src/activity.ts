@@ -21,6 +21,7 @@ import type {
   DisplayTitle,
   DisplayTool,
 } from "./display.js";
+import { withoutSecret } from "./looks/secrets.js";
 import { type CallRow, linesOf, plainThought, wholeCommand } from "./runs.js";
 
 export type ActivityViewRow = Exclude<
@@ -264,15 +265,17 @@ export function callBody(
         output: row.output,
         note: outputNote(row.outputPreview, outputState),
       };
-    case "tool":
+    case "tool": {
+      const shown = withoutSecret(row.toolName, row.toolArgs ?? {}, row.output);
       return {
         kind: "tool",
         detail: row.presentation?.detail ?? null,
         name: row.toolName,
-        arguments: argumentsOf(row.toolArgs ?? {}),
-        output: row.output,
+        arguments: argumentsOf(shown.args),
+        output: shown.output,
         note: outputNote(row.outputPreview, outputState),
       };
+    }
     case "file-change":
       return {
         kind: "diff",
