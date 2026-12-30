@@ -140,10 +140,18 @@ struct AgendaTests {
         var isOn = true
         var refusal: String?
         var calls: [String] = []
+        /// What each list was asked for.
+        var lists: [String] = []
+        var isAway = false
 
         func answer(_ request: ThreadBoard.Request) throws -> Data {
             let method = String(request.path.split(separator: "_").last ?? "")
             calls.append(method)
+            if isAway { throw URLError(.networkConnectionLost) }
+            if method == "list" {
+                let input = try JSONDecoder().decode([String: String].self, from: request.body ?? Data())
+                lists += input.values
+            }
             let row = #"{"id":"a","projectId":"p","name":"Look","enabled":\#(isOn),"execution":{"mode":"agent"},"trigger":{"triggerType":"schedule","cron":"0 8 * * *","timezone":"UTC"},"updatedAt":\#(calls.count)}"#
             switch method {
             case "overview":
@@ -169,6 +177,47 @@ struct AgendaTests {
         #expect(await agenda.perform(.turn(true), on: one) == plugin.refusal)
         #expect(agenda.busy.isEmpty)
         #expect(plugin.calls == ["overview", "pause", "list", "resume", "list"])
+    }
+
+    /// All there ever was is megabytes on a bb with many of them.
+    @Test func asksOnlyForWhatAPageShows() async {
+        let (agenda, plugin) = (Agenda(), Plugin())
+        agenda.attach(sending: plugin.answer)
+        await agenda.read(AutomationScope(threadID: "t"))
+        #expect(plugin.lists == ["t"])
+        plugin.lists = []
+        let scope = AutomationScope(threadID: "c", projectIDs: ["p", "q"], workerProjectIDs: ["q", "r"])
+        await agenda.read(scope)
+        #expect(plugin.lists == ["p", "q", "r", "c"])
+        #expect(!plugin.calls.contains("overview"))
+    }
+
+    /// The details, the list and one that's opened follow the same ones.
+    @Test func asksAgainOnlyForWhatHasNews() async {
+        let (agenda, plugin) = (Agenda(), Plugin())
+        agenda.attach(sending: plugin.answer)
+        let scope = AutomationScope(threadID: "c", projectIDs: ["p", "q"])
+        func asked(anew: Bool = false) async -> [String] {
+            plugin.lists = []
+            async let first: Void = agenda.read(scope, anew: anew)
+            async let second: Void = agenda.read(scope)
+            _ = await (first, second)
+            return plugin.lists.sorted()
+        }
+        #expect(await asked() == ["c", "p", "q"])
+        #expect(await asked() == [])
+        agenda.hear(
+            #"{"type":"plugin-signal","pluginId":"automations","channel":"automations","payload":{"projectId":"q"}}"#)
+        #expect(await asked() == ["c", "q"])
+        agenda.reconnect()
+        #expect(await asked() == ["c", "p", "q"])
+        #expect(await asked(anew: true) == ["c", "p", "q"])
+
+        agenda.reconnect()
+        plugin.isAway = true
+        #expect(await asked() == [])
+        plugin.isAway = false
+        #expect(await asked() == ["c", "p", "q"], "A list that didn't come isn't asked for again")
     }
 
     /// A second one was dropped, and the sheet closed as if it had been saved.

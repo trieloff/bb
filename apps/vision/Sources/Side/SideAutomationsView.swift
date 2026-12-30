@@ -28,8 +28,7 @@ struct SideAutomationsView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .refreshedByPulling {
-            board.agenda.readSoon()
-            await board.agenda.read()
+            if let thread { await board.agenda.read(board.automationScope(of: thread), anew: true) }
         }
         .overlay {
             if list.isEmpty { ContentUnavailableView("No automations", systemImage: Agenda.symbol) }
