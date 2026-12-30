@@ -164,6 +164,8 @@ extension Shade {
     static let inWords = Shade(
         Color(hex: 0x0B5E9B), dark: Color(hex: 0x79BDF0), glass: Color(hex: 0xA9D6F7)
     ).following(\.inWords)
+    /// On `inWords` as a ground.
+    static let onWords = Shade(.white, dark: .black)
 
     /// Pull requests, as GitHub colours them.
     static let pullOpen = Shade(
