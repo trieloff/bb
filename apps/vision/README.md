@@ -995,6 +995,9 @@ room in its metal. `Sources/Vision` has it, and [Orb](Orb/README.md) how it gets
   larger or smaller. From then on that's its place, also for the next talk if it's at hand:
   `OrbWorld` keeps an anchor there, for which visionOS asks no permission. Holding the Digital
   Crown brings it back beside the window.
+- **Hands on it.** A tap or a finger dents it where it's touched, with a wave and a sound from the
+  orb's own place. A drag spins it, and it finds back. The numbers are `OrbPlay`'s, as on the iPhone.
+  With Reduce Motion a touch only changes its light.
 - **There and back** (`OrbJourney`): the icon's two drops come out of the bar with the button, and
   meet where it hangs. Only RealityKit says where a window is in the room, and only while the space
   is open, so `OrbWindow` has an empty scene in it.

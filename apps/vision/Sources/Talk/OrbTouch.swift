@@ -28,6 +28,17 @@ struct OrbReach: Shape {
     }
 }
 
+extension AVAudioSession {
+    /// The app's own session for the sound of a touch, beside the page's, which has the talk. It's one
+    /// that mixes and keeps still with the phone on silent, so it never interrupts nor lowers what's
+    /// heard. False if something else in the app listens or plays, which keeps it as it has it.
+    func allowsTouch() -> Bool {
+        guard [.ambient, .soloAmbient].contains(category) else { return false }
+        if category != .ambient { try? setCategory(.ambient) }
+        return true
+    }
+}
+
 #if !os(visionOS)
     private struct PlaysWithOrb: ViewModifier {
         @Environment(\.accessibilityReduceMotion) private var isStill
@@ -156,13 +167,8 @@ struct OrbReach: Shape {
             #endif
         }
 
-        /// In the app's own session, beside the page's, which has the talk. It's one that mixes and
-        /// keeps still with the phone on silent, so it never interrupts nor lowers what's heard.
         private func sound(_ strength: Double, isSpeaking: Bool) {
-            let audio = AVAudioSession.sharedInstance()
-            // Something else in the app listens or plays, and keeps it as it has it.
-            guard [.ambient, .soloAmbient].contains(audio.category) else { return }
-            if audio.category != .ambient { try? audio.setCategory(.ambient) }
+            guard AVAudioSession.sharedInstance().allowsTouch() else { return }
             let samples = OrbSound.drop.samples(
                 strength: strength, chance: (.random(in: 0...1), .random(in: 0...1)))
             player = try? AVAudioPlayer(data: OrbSound.wave(samples))

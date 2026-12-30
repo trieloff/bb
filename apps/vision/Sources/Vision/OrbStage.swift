@@ -96,13 +96,12 @@ final class OrbStage {
         seat.addChild(figure.root)
         seat.addChild(lamp)
         figure.root.components.set(GroundingShadowComponent(castsShadow: true))
+        seat.components.set([
+            OrbSkin(), InputTargetComponent(),
+            CollisionComponent(shapes: [.generateSphere(radius: OrbFigure.unit * 0.66)]),
+            HoverEffectComponent(.highlight(.init(strength: 0.25))),
+        ])
         if home == .room {
-            ManipulationComponent.configureEntity(
-                seat, hoverEffect: .highlight(.init(strength: 0.25)),
-                collisionShapes: [.generateSphere(radius: OrbFigure.unit * 0.66)])
-            var growing = Self.taking
-            growing.dynamics.translationBehavior = .none
-            seat.components.set(growing)
             var moving = Self.taking
             moving.dynamics.scalingBehavior = .none
             bar.components.set(moving)
@@ -115,7 +114,7 @@ final class OrbStage {
         stand.components.set(OpacityComponent(opacity: 0))
     }
 
-    /// It has one side for the person, whom it turns to by itself.
+    /// It has one side for the person, whom all of it turns to by itself.
     private static var taking: ManipulationComponent {
         var taking = ManipulationComponent()
         taking.releaseBehavior = .stay
@@ -193,9 +192,66 @@ final class OrbStage {
 
     func letGo() {
         (isTaken, reach) = (false, nil)
-        let size = min(Self.sizes.upperBound, max(Self.sizes.lowerBound, seat.scale.x))
-        if size != seat.scale.x { seat.scale = .init(repeating: size) }
         keep()
+    }
+
+    // MARK: - Hands on it
+
+    private var play: OrbPlay { talk.orb.play }
+    private var time: Double { Date.now.timeIntervalSince(talk.orb.began) }
+    private var isTouched = false
+    /// How large it was before both hands took it.
+    private var size: Float?
+    /// With Reduce Motion a touch only changes its light, which goes again.
+    private var gleam: Float = 0
+    private let chime = OrbChime()
+
+    /// A finger on it, or a pinch while they look at it: it gives way there, and spins along.
+    /// - Parameter place: in the scene.
+    func touch(at place: SIMD3<Float>) {
+        guard size == nil, let (place, way) = grip(place) else { return }
+        guard isTouched else {
+            guard talk.isFull, !isOnWay || isCalm else { return }
+            (isTouched, isTaken) = (true, true)
+            // The system doesn't say how hard.
+            let strength = 0.6
+            chime.ring(from: seat, strength: strength, isSpeaking: talk.call?.state == .speaking)
+            if isCalm { gleam = 1 } else { play.touch(at: place, on: way, strength: strength, time: time) }
+            return
+        }
+        if !isCalm { play.drag(to: place, on: way, time: time) }
+    }
+
+    func leaveIt() {
+        guard isTouched else { return }
+        (isTouched, isTaken) = (false, size != nil)
+        play.release(at: time)
+    }
+
+    /// With both hands, in the room. A volume has the size it has.
+    func grow(by factor: Double) {
+        guard home == .room, talk.isFull else { return }
+        if size == nil {
+            // The first hand was there a moment before.
+            leaveIt()
+            (size, isTaken) = (seat.scale.x, true)
+        }
+        guard let size else { return }
+        seat.scale = .init(repeating: Self.sizes.clamp(size * Float(factor)))
+    }
+
+    func leaveSize() {
+        guard size != nil else { return }
+        size = nil
+        letGo()
+    }
+
+    /// Where it is for the person who looks at it, and as seen from its middle.
+    private func grip(_ place: SIMD3<Float>) -> (SIMD2<Double>, SIMD3<Double>)? {
+        let own = SIMD3<Double>(figure.root.convert(position: place, from: nil))
+        let far = length(own)
+        guard far.isFinite, far > 0.01 else { return nil }
+        return (SIMD2(own.x, own.y), own / far)
     }
 
     private func keep() {
@@ -268,7 +324,7 @@ final class OrbStage {
             if now - (began ?? now) > 0.25 { journey.go(on: past, become: way) }
             began = began ?? now
             move()
-            make(step, shown: shown, way: way, at: now)
+            make(step, shown: shown, way: way, at: now, life: play.life(level: isAway ? 0 : level, at: now))
             stand.components.set(OpacityComponent(opacity: isOver ? Float(max(0, 2 * way - 1)) : Float(way)))
             shine(state, level: step.levels[1], opacity: way)
         }
@@ -301,19 +357,21 @@ final class OrbStage {
         figure.root.scale = .init(repeating: OrbFigure.unit * Float(journey.size))
     }
 
-    private func make(_ step: OrbMemory.Step, shown: OrbState, way: Double, at now: Double) {
+    private func make(_ step: OrbMemory.Step, shown: OrbState, way: Double, at now: Double, life: OrbLife) {
         let isChanging = step.from != step.to || way > 0 && way < 1 || isOnWay
         let isLit = subject != talk.mirrored
         let mirror = talk.orb.mirror(talk.mirrored, at: now)
-        let isInFlux = isChanging || mirror.melt < 1 || isLit
-        let isQuick = isInFlux || shown != .listening || step.levels[0] > 0.04
+        let isInFlux = isChanging || mirror.melt < 1 || isLit || play.isMoving
+        let isHeard = shown == .listening && life.isHeard
+        let isQuick = isInFlux || isHeard || shown != .listening
         let pace = OrbPace(
-            isAway: isAway, moves: shown.moves || isInFlux || wasChanging || made < 0, isQuick: isQuick,
+            isAway: isAway, moves: shown.moves || isInFlux || wasChanging || made < 0, isQuick: isQuick, isHeard: isHeard,
             distance: (eyes.map { distance($0, seat.position) } ?? 1) / seat.scale.x, isHot: Self.isHot)
         guard let pace, now - made >= pace.interval - 0.004 else { return }
         (made, wasChanging) = (now, isInFlux)
         var frame = OrbFigure.Frame(cells: pace.cells)
         frame.look = OrbLook(step, time: now, mirror: mirror, way: way)
+        (frame.look.alive, frame.look.spin, frame.life) = (1, life.spin, life)
         frame.apart = way < 1 ? Float(journey.apart) : 0
         hang(mirror)
         figure.draw(frame)
@@ -345,7 +403,8 @@ final class OrbStage {
         let mirror = talk.orb.mirror(talk.mirrored, at: 0, isCalm: true)
         let still = OrbMemory.Step(from: shown, to: shown, levels: .init(repeating: 0.5, count: 8))
         hang(mirror)
-        figure.light = 1 + 0.3 * level
+        gleam = isTouched ? 1 : max(0, gleam - Float(past / 0.4))
+        figure.light = 1 + 0.3 * level + 0.35 * gleam
         figure.draw(.init(look: OrbLook(still, time: shown.loop * shown.still, mirror: mirror, way: 1)))
         shine(shown, level: level, opacity: calm.opacity)
     }
@@ -403,6 +462,13 @@ final class OrbStage {
         words.value = "\(state.title)"
         seat.components.set(words)
     }
+}
+
+/// What answers to hands.
+struct OrbSkin: Component {}
+
+extension ClosedRange<Float> {
+    fileprivate func clamp(_ value: Float) -> Float { Swift.min(upperBound, Swift.max(lowerBound, value)) }
 }
 
 extension Entity {

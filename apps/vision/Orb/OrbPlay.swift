@@ -10,6 +10,9 @@ struct OrbLife: Equatable {
     /// How far it's turned, as a quaternion.
     var spin: SIMD4<Float>
 
+    /// Whether a voice still runs over it.
+    var isHeard: Bool { values.prefix(OrbTimes.voiceSteps).contains { abs($0) > 0.0005 } }
+
     static let none = OrbLife(
         values: .init(repeating: 0, count: OrbTimes.voiceSteps + OrbTimes.touches * 6), spin: [0, 0, 0, 1])
 }
@@ -38,9 +41,11 @@ final class OrbPlay {
 
     // MARK: - Fingers
 
-    /// - Parameter strength: from 0, hardly touched, to 1.
-    func touch(at place: SIMD2<Double>, strength: Double, time: Double) {
-        let onBall = Self.onBall(place)
+    /// - Parameters:
+    ///   - way: where it's touched as seen from its middle, if it's a body with sides and a back.
+    ///   - strength: from 0, hardly touched, to 1.
+    func touch(at place: SIMD2<Double>, on way: SIMD3<Double>? = nil, strength: Double, time: Double) {
+        let onBall = way ?? Self.onBall(place)
         var dent = Dent(place: onBall)
         // One that's there already gives way further.
         if let index = dents.firstIndex(where: { simd_distance($0.place, onBall) < 0.35 }) {
@@ -58,9 +63,9 @@ final class OrbPlay {
         isMoving = true
     }
 
-    func drag(to place: SIMD2<Double>, time: Double) {
+    func drag(to place: SIMD2<Double>, on way: SIMD3<Double>? = nil, time: Double) {
         guard let held, dents.indices.contains(held) else { return }
-        dents[held].place = Self.onBall(place)
+        dents[held].place = way ?? Self.onBall(place)
         turn.drag(to: place, time: time)
     }
 

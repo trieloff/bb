@@ -159,6 +159,9 @@ struct OrbRoomTests {
         #expect(pace(false, true, true)?.interval == 0)
         #expect((pace(false, true, false)?.interval ?? 0) > 0.02)
         #expect(pace(false, true, true)?.cells == OrbBody.fine && pace(false, true, true, 3)?.cells == OrbBody.coarse)
+        // The rings of a voice may be smaller than all else.
+        let heard = OrbPace(moves: true, isQuick: true, isHeard: true, distance: 1, isHot: false)
+        #expect(heard?.cells == OrbBody.finest)
         let hot = pace(false, true, true, hot: true)
         #expect(hot?.cells == OrbBody.coarse && (hot?.interval ?? 0) > 0.03)
     }
@@ -225,12 +228,12 @@ struct OrbBodyTests {
         return (device, try OrbBody(device, library: device.makeLibrary(source: source, options: nil)))
     }
 
-    private func mesh(_ look: OrbLook, apart: Float = 0, cells: Int = OrbBody.fine) throws -> Mesh {
+    private func mesh(_ look: OrbLook, _ life: OrbLife = .none, apart: Float = 0, cells: Int = OrbBody.fine) throws -> Mesh {
         let (device, body) = try Self.maker.get()
         let points = try #require(device.makeBuffer(length: OrbBody.points * OrbBody.Point.stride))
         let indices = try #require(device.makeBuffer(length: OrbBody.indices * 4))
         let buffer = try #require(body.queue.makeCommandBuffer())
-        body.make(look, apart: apart, cells: cells, points: points, indices: indices, using: buffer)
+        body.make(look, life: life, apart: apart, cells: cells, points: points, indices: indices, using: buffer)
         buffer.commit()
         buffer.waitUntilCompleted()
         let counts = body.counts.contents().bindMemory(to: UInt32.self, capacity: 2)
@@ -265,7 +268,7 @@ struct OrbBodyTests {
             for look in looks {
                 let mesh = try mesh(look, cells: cells)
                 #expect(mesh.open == 0, "It has a gap at \(time) on the way to \(look.to)")
-                #expect(mesh.places.allSatisfy { abs($0).max() < 0.97 }, "It goes beyond its room")
+                #expect(mesh.places.allSatisfy { abs($0).max() < OrbBody.reach - 0.02 }, "It goes beyond its room")
                 #expect(mesh.turned * 100 < mesh.faces.count, "Some of it looks inward")
             }
         }
@@ -279,6 +282,63 @@ struct OrbBodyTests {
             #expect(mesh.open == 0, "At \(way), \(apart) apart")
             if apart == 1 { #expect(mesh.parts == 2, "The icon's drops aren't by themselves") }
         }
+    }
+
+    private func alive(_ state: OrbState, _ life: OrbLife, at time: Float = 0.8, level: Float = 0) -> OrbLook {
+        var look = look(state, at: time, level: level)
+        (look.alive, look.spin) = (1, life.spin)
+        return look
+    }
+
+    /// Also with all fingers on it and shouted at.
+    @Test(arguments: OrbState.allCases) func holdsTogetherWhenPlayedWith(_ state: OrbState) throws {
+        let play = OrbPlay()
+        for (index, way) in [[0.0, 0, 1], [0.8, 0.6, 0], [-0.6, 0, -0.8], [0, -1, 0]].enumerated() {
+            play.touch(at: [way[0] * 0.6, way[1] * 0.6], on: SIMD3(way[0], way[1], way[2]), strength: 1, time: 0.01 * Double(index))
+        }
+        for frame in 0..<40 {
+            let time = 0.04 + Double(frame) / 60
+            play.hear((0..<4).map { $0 % 2 == 0 ? 1 : -1 }, level: 1, at: time)
+            if frame == 12 { play.drag(to: [0.5, 0.4], time: time) }
+            if frame == 14 { play.release(at: time) }
+            var life = play.life(level: 1, at: time)
+            guard frame % 6 == 3 else { continue }
+            if frame > 20 { life.spin = SIMD4<Float>(simd_quatf(angle: 2, axis: normalize([1, 1, 0])).vector) }
+            let mesh = try mesh(alive(state, life, level: 1), life, cells: OrbBody.finest)
+            #expect(mesh.open == 0, "It has a gap after \(frame) frames")
+            #expect(mesh.places.allSatisfy { abs($0).max() < OrbBody.reach - 0.02 }, "It goes beyond its room")
+        }
+    }
+
+    /// How far its skin is from the middle, in a direction.
+    private func far(_ mesh: Mesh, _ way: SIMD3<Float>) -> Float {
+        mesh.places.max { dot(normalize($0), way) < dot(normalize($1), way) }.map(length) ?? 0
+    }
+
+    @Test func givesWayWhereItIsTouched() throws {
+        let ways: [SIMD3<Double>] = [[0, 0, 1], normalize([1, 0.2, 0.1]), normalize([0.2, 0.5, -1])]
+        for way in ways {
+            let play = OrbPlay()
+            play.touch(at: [way.x * 0.6, way.y * 0.6], on: way, strength: 1, time: 0)
+            _ = play.life(level: 0, at: 0)
+            let life = play.life(level: 0, at: 0.08)
+            let mesh = try mesh(alive(.listening, life), life)
+            let way = SIMD3<Float>(way)
+            #expect(far(mesh, way) < far(mesh, -way) - 0.05, "There's no dent at \(way)")
+        }
+    }
+
+    @Test func turnsItsShapeAndNotTheVoice() throws {
+        var life = OrbLife.none
+        life.spin = SIMD4<Float>(simd_quatf(angle: .pi / 2, axis: [0, 1, 0]).vector)
+        // Muted it's flat, and now stands with its side to the person.
+        let flat = try mesh(alive(.muted, life), life).size
+        #expect(flat.x < flat.z * 0.35)
+        // A ring in the middle, whichever way it's turned.
+        for index in 40..<OrbTimes.voiceSteps { life.values[index] = 0.04 }
+        let mesh = try mesh(alive(.listening, life), life)
+        let ring = normalize(SIMD3<Float>(0.25, 0, 1))
+        #expect(far(mesh, ring) > far(mesh, [1, 0, 0]) + 0.01)
     }
 
     @Test func saysItsStateByItsShape() throws {

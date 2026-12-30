@@ -189,10 +189,11 @@ struct OrbPace: Equatable {
     /// Nil while there's nothing to be made.
     /// - Parameters:
     ///   - isQuick: whether it's on its way, or changes, speaks or turns, and not only breathes.
+    ///   - isHeard: whether a voice runs over it, whose rings may be small.
     ///   - distance: from the eyes, in metres, for one as large as at first.
-    init?(isAway: Bool = false, moves: Bool, isQuick: Bool, distance: Float, isHot: Bool) {
+    init?(isAway: Bool = false, moves: Bool, isQuick: Bool, isHeard: Bool = false, distance: Float, isHot: Bool) {
         guard !isAway, moves else { return nil }
-        cells = isHot || distance > 2.2 ? OrbBody.coarse : OrbBody.fine
+        cells = isHot || distance > 2.2 ? OrbBody.coarse : isHeard ? OrbBody.finest : OrbBody.fine
         interval = isHot ? 1 / 30 : isQuick ? 0 : 1 / 45
     }
 }

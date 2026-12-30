@@ -11,6 +11,8 @@ struct OrbRoom: View {
     @State private var stage: OrbStage?
     @State private var watches: [EventSubscription] = []
     @State private var isThere = false
+    @GestureState private var isTouching = false
+    @GestureState private var isGrowing = false
 
     private enum Part { case below, beside }
 
@@ -50,6 +52,10 @@ struct OrbRoom: View {
                 if home == .room, let shell { OrbSide(shell: shell) }
             }
         }
+        .gesture(touching.simultaneously(with: growing))
+        // Also when the system takes the hands away.
+        .onChange(of: isTouching) { if !isTouching { stage?.leaveIt() } }
+        .onChange(of: isGrowing) { if !isGrowing { stage?.leaveSize() } }
         .onChange(of: state) { stage?.say(state) }
         .onChange(of: isCalm) { stage?.isCalm = isCalm }
         .onChange(of: phase) { stage?.isAway = phase == .background }
@@ -58,6 +64,20 @@ struct OrbRoom: View {
         .environment(\.colorScheme, .dark)
         .accessibilityHidden(!isThere)
         .accessibilityAction(.escape) { host.move(to: .volume) }
+    }
+}
+
+extension OrbRoom {
+    private var touching: some Gesture {
+        DragGesture(minimumDistance: 0).targetedToEntity(where: .has(OrbSkin.self))
+            .updating($isTouching) { _, isTouching, _ in isTouching = true }
+            .onChanged { stage?.touch(at: $0.convert($0.location3D, from: .local, to: .scene)) }
+    }
+
+    private var growing: some Gesture {
+        MagnifyGesture().targetedToEntity(where: .has(OrbSkin.self))
+            .updating($isGrowing) { _, isGrowing, _ in isGrowing = true }
+            .onChanged { stage?.grow(by: $0.magnification) }
     }
 }
 
