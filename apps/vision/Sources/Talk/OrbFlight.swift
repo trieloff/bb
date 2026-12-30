@@ -1,17 +1,20 @@
 import SwiftUI
 
 /// The way of a talk's orb from the button that began it to where it's shown, and back once
-/// the talk is over. Bars, sheets and what covers the window each have views of their own, which
-/// nothing can grow across, so there's one orb over all of them for that long (`OrbSky`). The
-/// others keep their places free meanwhile (`TalkSign`).
+/// the talk is over. The talk's ground grows out of the button with it, and becomes the full
+/// view. Bars, sheets and what covers the window each have views of their own, which nothing can
+/// grow across, so there's one orb over all of them for that long (`OrbSky`). The others keep
+/// their places free meanwhile (`TalkSign`).
 @MainActor
 @Observable
 final class OrbFlight {
     struct Trip: Equatable {
         let kind: OrbWay
         var isHere = true
-        /// Whether the talk's ground is behind it, over all of the app.
+        /// Whether the talk's ground goes along, to the full view or from there.
         var hasGround = false
+        /// Whether the full view is there behind it.
+        var showsFull = false
     }
 
     /// Where an orb is shown, in the window.
@@ -31,16 +34,31 @@ final class OrbFlight {
     @ObservationIgnored private var button: CGRect?
     /// Whether it still has to be found again, now that the talk is over.
     @ObservationIgnored private var seeksButton = false
+    /// How wide the window was then. The button keeps its distance from the trailing edge.
+    @ObservationIgnored private var width: Double?
     /// Looks for the button in the window.
     @ObservationIgnored var find: () -> CGRect? = { nil }
+    /// Whether the full view has a place beside the app, and where. Else it has all the window.
+    @ObservationIgnored var isBeside = false
+    @ObservationIgnored var panel: CGRect?
     @ObservationIgnored private var pressed: ContinuousClock.Instant?
     @ObservationIgnored private var limit: Task<Void, Never>?
     @ObservationIgnored private let isCalm: () -> Bool
 
-    /// How large the sign is on the button.
-    nonisolated static let sign = 24.0
+    /// On a Mac only a click tells where it is.
+    private func findAgain() -> CGRect? {
+        #if targetEnvironment(macCatalyst)
+            nil
+        #else
+            find()
+        #endif
+    }
+
+    /// How large the sign is on the button, in its picture `TalkSign`.
+    nonisolated static let sign = 26.0
     /// And by itself, on the first picture of the app.
     nonisolated static let largeSign = 150.0
+    nonisolated static let panelCorner = 38.0
     /// A page that still loads may take as long for the button.
     private static let patience = Duration.seconds(20)
     /// However it goes, nothing is in the way for longer.
@@ -65,6 +83,12 @@ final class OrbFlight {
         button = find() ?? button
     }
 
+    /// Whether the button was pressed for the talk that begins now.
+    func takePress(at time: ContinuousClock.Instant = .now) -> Bool {
+        defer { pressed = nil }
+        return pressed.map { $0.duration(to: time) < Self.patience } ?? false
+    }
+
     func sit(_ id: UUID, at seat: Seat) {
         guard !seat.frame.isEmpty else { return }
         if let index = seats.firstIndex(where: { $0.id == id }) {
@@ -81,23 +105,22 @@ final class OrbFlight {
     // MARK: - There and back
 
     /// The app was opened for a talk: the icon's circles meet over its first picture.
-    func arrive() { go(.meets, hasGround: true) }
+    func arrive() { go(.meets, hasGround: true, fillsAll: true) }
 
     /// A talk began. Its orb comes out of the button, if that was pressed for it.
-    func begin(at time: ContinuousClock.Instant = .now) {
-        let isFromButton = pressed.map { $0.duration(to: time) < Self.patience } ?? false
-        pressed = nil
-        if isFromButton || trip != nil {
-            go(.opens)
+    func begin(isPressed: Bool) {
+        if isPressed || trip != nil {
+            go(.opens, hasGround: isPressed)
         } else {
             memory.stand(isHere: true)
         }
     }
 
-    private func go(_ kind: OrbWay, hasGround: Bool = false) {
+    private func go(_ kind: OrbWay, hasGround: Bool, fillsAll: Bool = false) {
         guard trip == nil else {
             // It turns round where it is.
             trip?.isHere = true
+            if hasGround { trip?.hasGround = true }
             path.seat = seats.last?.seat ?? path.seat
             return hurry()
         }
@@ -112,24 +135,28 @@ final class OrbFlight {
             }
             return
         }
-        path = OrbPath(home: hasGround ? nil : button, seat: seats.last?.seat)
-        if hasGround { path.ground = 1 }
-        trip = Trip(kind: kind, hasGround: hasGround)
+        path = OrbPath(home: fillsAll ? nil : button, seat: seats.last?.seat)
+        path.fillsAll = fillsAll
+        if hasGround { path.veil = 1 }
+        set(Trip(kind: kind, hasGround: hasGround, showsFull: fillsAll))
         hurry()
     }
 
     /// The talk is over.
-    /// - Parameter isGone: whether nothing is left to show of it.
-    func end(isGone: Bool) {
+    /// - Parameters:
+    ///   - isGone: whether nothing is left to show of it.
+    ///   - isFull: whether it had the full view.
+    func end(isGone: Bool, isFull: Bool) {
         limit?.cancel()
         inPlace = nil
         if trip == nil {
             guard isGone, Self.flies, !isCalm(), let seat = seats.last?.seat else { return }
             memory.stand(isHere: true)
             path = OrbPath(home: button, seat: seat)
-            trip = Trip(kind: .opens, isHere: false)
+            set(Trip(kind: .opens, isHere: false, hasGround: isFull, showsFull: isFull))
         } else {
             trip?.isHere = false
+            path.fillsAll = false
             path.home = button ?? path.home
         }
         seeksButton = true
@@ -142,7 +169,14 @@ final class OrbFlight {
         limit = nil
         guard let trip else { return }
         memory.arrive(isHere: trip.isHere)
-        self.trip = nil
+        set(nil)
+    }
+
+    /// What's behind the ground comes and goes at once.
+    private func set(_ next: Trip?) {
+        var change = Transaction()
+        change.disablesAnimations = true
+        withTransaction(change) { trip = next }
     }
 
     private func hurry() {
@@ -155,80 +189,174 @@ final class OrbFlight {
 
     // MARK: - Each frame
 
-    struct Moment {
+    struct Moment: Equatable {
         var frame: CGRect
         /// How large the orb is once it's there.
         var side: Double
         var isLight: Bool
         var opacity: Double
-        var ground: Double
+        /// The talk's ground, and how much there is of it; nil if it doesn't go along.
+        var ground: CGRect?
+        var corner = 0.0
+        var veil = 0.0
+        /// Whether the full view is to be there behind it.
+        var showsFull: Bool
         var isDone: Bool
     }
 
     func moment(_ trip: Trip, way: Double, at time: Double, in window: CGSize) -> Moment {
-        if trip.hasGround, path.home == nil {
+        let all = CGRect(origin: .zero, size: window)
+        if path.fillsAll, path.home == nil {
             let side = Self.largeSign
             path.home = CGRect(
                 x: (window.width - side) / 2, y: (window.height - side) / 2, width: side, height: side)
         }
-        if !trip.isHere, seeksButton, let found = find() {
-            (button, path.home, seeksButton) = (found, found, false)
+        if !trip.isHere, seeksButton {
+            if let found = findAgain() {
+                (button, path.home, seeksButton) = (found, found, false)
+            } else if let button, let width {
+                path.home = button.offsetBy(dx: window.width - width, dy: 0)
+            }
         }
-        #if targetEnvironment(macCatalyst)
-            // Nobody can say where in the window's toolbar the button is: about there.
-            if path.home == nil { path.home = CGRect(x: window.width - 134, y: 4, width: 44, height: 44) }
-        #endif
-        let frame = path.frame(way: way, isHere: trip.isHere, at: time)
+        if trip.isHere { width = window.width }
+        if trip.hasGround { path.card = isBeside && !path.fillsAll ? panel : all }
+        let isSeated = !seats.isEmpty
+        if trip.hasGround, path.seat == nil, let card = path.card {
+            // About there, until it's laid out.
+            let side = min(card.width * 0.55, 220)
+            path.seat = Seat(frame: CGRect(
+                x: card.midX - side / 2, y: card.minY + card.height * 0.27 - side / 2, width: side, height: side))
+        }
+        let places = path.places(way: way, isHere: trip.isHere, showsFull: trip.showsFull && isSeated, at: time)
         let isThere = way == (trip.isHere ? 1 : 0) && path.isStill
+        let appears = path.fillsAll ? 1 : min(1, way / 0.12)
         return Moment(
-            frame: frame, side: path.seat.map { Double($0.frame.width) } ?? 28, isLight: path.seat?.isLight ?? false,
+            frame: places.orb, side: path.seat.map { Double($0.frame.width) } ?? 28,
+            isLight: !trip.hasGround && path.seat?.isLight == true,
             // On the button it takes the place of the button's own sign.
-            opacity: trip.hasGround && trip.isHere ? 1 : min(1, way / 0.12), ground: path.ground,
-            isDone: isThere && (!trip.isHere || path.seat != nil))
+            opacity: appears, ground: places.ground, corner: corner(way, in: window), veil: path.veil * appears,
+            showsFull: trip.isHere ? trip.showsFull || path.isFilled(way) : trip.showsFull && path.veil < 1,
+            isDone: isThere && (!trip.isHere || isSeated && path.veil < 0.01))
+    }
+
+    /// Tells what the full view does behind the ground.
+    func show(full isShown: Bool) {
+        guard var trip, trip.hasGround, trip.showsFull != isShown else { return }
+        trip.showsFull = isShown
+        set(trip)
+    }
+
+    /// Round as the button, and in the end as the full view. A display may have no round corners.
+    private func corner(_ way: Double, in window: CGSize) -> Double {
+        let fill = path.fill(way)
+        let start = min(path.home?.height ?? 36, 44) / 2
+        guard path.card?.size == window else { return start + (Self.panelCorner - start) * fill }
+        return path.fillsAll ? 0 : (start + (48 - start) * min(1, fill * 2)) * (1 - max(0, fill - 0.9) * 10)
     }
 }
 
-/// Where the orb is between two places, either of which may turn out to be another on the way.
+/// Where the orb and the talk's ground are on their way. Each end may turn out to be another
+/// meanwhile.
 struct OrbPath {
+    /// The button, or the sign by itself.
     var home: CGRect?
+    /// Where the orb is shown.
     var seat: OrbFlight.Seat?
+    /// The full view, if the talk's ground goes along.
+    var card: CGRect?
+    /// Whether the ground is all over the app from the start.
+    var fillsAll = false
     /// How much there is of the ground, from 0 to 1.
-    var ground = 0.0
+    var veil = 0.0
 
-    /// The middle, and the side.
-    private typealias Spot = SIMD3<Double>
-    private var known: (home: CGRect?, seat: CGRect?)?
-    /// How far it still is from where it should be since one of them changed.
+    /// The middle, the width and the height.
+    private typealias Spot = SIMD4<Double>
+    private struct Ends: Equatable {
+        var home, seat, card: CGRect?
+        var fillsAll = false
+    }
+    private var known: Ends?
+    /// How far both still are from where they should be since an end changed.
     private var slip = Spot()
+    private var groundSlip = Spot()
     private var last: Double?
+
+    /// From here on the ground is all there, and only becomes the full view.
+    private static let filled = 0.75
 
     init(home: CGRect? = nil, seat: OrbFlight.Seat? = nil) { (self.home, self.seat) = (home, seat) }
 
-    var isStill: Bool { abs(slip.x) + abs(slip.y) + abs(slip.z) < 0.3 && ground < 0.01 }
+    var isStill: Bool { [slip.x, slip.y, slip.z].map(abs).reduce(0, +) < 0.3 }
 
-    mutating func frame(way: Double, isHere: Bool, at time: Double) -> CGRect {
+    func isFilled(_ way: Double) -> Bool { fillsAll || way >= Self.filled }
+
+    /// How far the ground has grown.
+    func fill(_ way: Double) -> Double { fillsAll ? 1 : Self.smooth(way / Self.filled) }
+
+    mutating func places(way: Double, isHere: Bool, showsFull: Bool, at time: Double) -> (orb: CGRect, ground: CGRect?) {
         let past = min(0.1, max(0, time - (last ?? time)))
         last = max(last ?? time, time)
         slip *= exp(-past / 0.06)
-        let spot = Self.spot(home, seat?.frame, way)
-        if let known, known.home != home || known.seat != seat?.frame {
-            slip += Self.spot(known.home, known.seat, way) - spot
+        groundSlip *= exp(-past / 0.06)
+        let ends = Ends(home: home, seat: seat?.frame, card: card, fillsAll: fillsAll)
+        let (orb, ground) = (spot(ends, way), groundSpot(ends, way))
+        if let known, known != ends {
+            slip += spot(known, way) - orb
+            if let ground {
+                // One that only comes now grows out of the button all the same.
+                groundSlip += (groundSpot(known, way) ?? groundSpot(ends, 0) ?? ground) - ground
+            }
         }
-        known = (home, seat?.frame)
-        // It goes once what's behind it is there.
-        let wanted = !isHere ? 0 : seat == nil ? 1 : 1 - min(1, max(0, (way - 0.5) / 0.4))
-        ground = min(ground, max(wanted, ground - past / 0.25))
-        let shown = spot + slip
-        return CGRect(x: shown.x - shown.z / 2, y: shown.y - shown.z / 2, width: shown.z, height: shown.z)
+        known = ends
+        if isHere {
+            // It goes once the full view is there behind it.
+            let wanted = showsFull ? 1 - Self.smooth((way - Self.filled) / (1 - Self.filled)) : 1
+            veil = min(veil, max(wanted, veil - past / 0.15))
+            if !isFilled(way) { veil = 1 }
+        } else {
+            veil = isFilled(way) ? min(1, veil + past / 0.1) : 1
+        }
+        return (Self.rect(orb + slip), ground.map { Self.rect($0 + groundSlip) })
     }
 
-    private static func spot(_ home: CGRect?, _ seat: CGRect?, _ way: Double) -> Spot {
-        let there = seat.map { Spot($0.midX, $0.midY, $0.width) }
-        let here = home.map { Spot($0.midX, $0.midY, $0.width > 100 ? $0.width : OrbFlight.sign) }
+    private func groundSpot(_ ends: Ends, _ way: Double) -> Spot? {
+        guard let card = ends.card else { return nil }
+        if ends.fillsAll { return Self.spot(card) }
+        // Without a button it grows out of its corner, which is below that.
+        let home = ends.home ?? CGRect(x: card.maxX - 60, y: card.minY + 16, width: 44, height: 44)
+        return Self.mix(Self.spot(home), Self.spot(card), Self.smooth(way / Self.filled))
+    }
+
+    private func spot(_ ends: Ends, _ way: Double) -> Spot {
+        let there = ends.seat.map(Self.spot)
+        if let card = ends.card, !ends.fillsAll, let ground = groundSpot(ends, way) {
+            guard let there, card.width > 0, card.height > 0 else { return Spot(ground.x, ground.y, sign, sign) }
+            // It keeps its place in what grows, from the middle of the button on.
+            let fill = Self.smooth(way / Self.filled)
+            let x = (there.x - card.midX) / card.width * fill, y = (there.y - card.midY) / card.height * fill
+            let side = sign + (there.z - sign) * fill
+            return Spot(ground.x + x * ground.z, ground.y + y * ground.w, side, side)
+        }
+        let here = ends.home.map { home in
+            let side = home.width > 100 ? Double(home.width) : sign
+            return Spot(home.midX, home.midY, side, side)
+        }
         // Without a button it grows where it is.
-        guard let from = here ?? there.map({ Spot($0.x, $0.y, min($0.z, OrbFlight.sign)) }) else { return Spot() }
+        guard let from = here ?? there.map({ Spot($0.x, $0.y, min($0.z, sign), min($0.z, sign)) }) else { return Spot() }
         guard let there else { return from }
-        return from + (there - from) * (way * way * (3 - 2 * way))
+        return Self.mix(from, there, Self.smooth(way))
+    }
+
+    private var sign: Double { OrbFlight.sign }
+
+    private static func smooth(_ x: Double) -> Double {
+        let x = min(1, max(0, x))
+        return x * x * (3 - 2 * x)
+    }
+    private static func mix(_ a: Spot, _ b: Spot, _ share: Double) -> Spot { a + (b - a) * share }
+    private static func spot(_ rect: CGRect) -> Spot { Spot(rect.midX, rect.midY, rect.width, rect.height) }
+    private static func rect(_ spot: Spot) -> CGRect {
+        CGRect(x: spot.x - spot.z / 2, y: spot.y - spot.w / 2, width: max(0, spot.z), height: max(0, spot.w))
     }
 }
 
@@ -238,12 +366,15 @@ struct OrbSky: View {
     let shell: WebShell
 
     private var talk: PageTalk { shell.talk }
+    private var trip: OrbFlight.Trip? { talk.flight.trip }
+    /// Nobody means to touch what the ground lies over. Once the full view is there, it's in use.
+    private var covers: Bool { trip.map { $0.hasGround && $0.isHere && !$0.showsFull } ?? false }
 
     var body: some View {
         #if os(visionOS)
             EmptyView()
         #else
-            OrbLayer(shell: shell, isOn: talk.flight.trip != nil)
+            OrbLayer(shell: shell, isOn: trip != nil, covers: covers)
                 .accessibilityHidden(true)
                 .onChange(of: phase) { if phase == .background { talk.flight.settle() } }
         #endif
@@ -255,6 +386,7 @@ struct OrbSky: View {
     private struct OrbLayer: UIViewRepresentable {
         let shell: WebShell
         let isOn: Bool
+        let covers: Bool
 
         func makeUIView(context: Context) -> Anchor { Anchor() }
 
@@ -263,6 +395,7 @@ struct OrbSky: View {
                 let button = shell?.toolbar.items.first(where: \.beginsTalk)
                 return button.flatMap { anchor?.window?.frame(ofBarButton: $0.title) }
             }
+            anchor.covers = covers
             anchor.talk = isOn ? shell.talk : nil
             anchor.show()
         }
@@ -275,6 +408,7 @@ struct OrbSky: View {
 
         final class Anchor: UIView {
             var talk: PageTalk?
+            var covers = false { didSet { layerView?.isUserInteractionEnabled = covers } }
             private var layerView: UIView?
             private var host: UIViewController?
 
@@ -295,13 +429,17 @@ struct OrbSky: View {
                 guard let view = host.view else { return }
                 view.backgroundColor = .clear
                 view.isUserInteractionEnabled = false
-                view.accessibilityElementsHidden = true
-                view.frame = window.bounds
-                view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                let layer = UIView(frame: window.bounds)
+                layer.isUserInteractionEnabled = covers
+                layer.accessibilityElementsHidden = true
+                layer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
                 // Sheets that open later go below it.
-                view.layer.zPosition = 1000
-                window.addSubview(view)
-                (layerView, self.host) = (view, host)
+                layer.layer.zPosition = 1000
+                view.frame = layer.bounds
+                view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                layer.addSubview(view)
+                window.addSubview(layer)
+                (layerView, self.host) = (layer, host)
             }
         }
     }
@@ -327,7 +465,13 @@ struct OrbSky: View {
             let step = talk.orb.step(to: talk.orb.shown(state, arrival), level: talk.level, at: time)
             let moment = talk.flight.moment(trip, way: way, at: time, in: window)
             return ZStack {
-                Rectangle().fill(Shade.talkGround).opacity(moment.ground)
+                if let ground = moment.ground {
+                    RoundedRectangle(cornerRadius: moment.corner, style: .continuous).fill(Shade.talkGround)
+                        .shadow(color: .black.opacity(0.4), radius: 35, y: 12)
+                        .frame(width: ground.width, height: ground.height)
+                        .opacity(moment.veil)
+                        .position(x: ground.midX, y: ground.midY)
+                }
                 OrbPicture(
                     side: moment.side, step: step, time: time, mirror: talk.orb.mirror(talk.mirrored, at: time),
                     arrival: arrival, way: way
@@ -337,6 +481,7 @@ struct OrbSky: View {
                 .position(x: moment.frame.midX, y: moment.frame.midY)
             }
             .environment(\.colorScheme, moment.isLight ? .light : .dark)
+            .onChange(of: moment.showsFull) { talk.flight.show(full: moment.showsFull) }
             .onChange(of: moment.isDone) { if moment.isDone { talk.flight.settle() } }
         }
     }
@@ -351,6 +496,26 @@ extension UIWindow {
     /// Where a button of the bars is, by its name. SwiftUI makes one of the system's of it, and
     /// only the system knows where that lies.
     func frame(ofBarButton name: String) -> CGRect? {
+        #if targetEnvironment(macCatalyst)
+            // There it's in the window's own toolbar, and only the pointer tells.
+            clickInToolbar()
+        #else
+            frame(ofItem: name)
+        #endif
+    }
+
+    #if targetEnvironment(macCatalyst)
+        /// Where the pointer is, if it's in the toolbar. All of its buttons are at one height.
+        private func clickInToolbar() -> CGRect? {
+            guard let click = CGEvent(source: nil)?.location, let place = windowScene?.effectiveGeometry.systemFrame
+            else { return nil }
+            let x = click.x - place.minX, height = max(safeAreaInsets.top, 40)
+            guard (0...bounds.width).contains(x), (0...height).contains(click.y - place.minY) else { return nil }
+            return CGRect(x: x - 18, y: height / 2 - 18, width: 36, height: 36)
+        }
+    #endif
+
+    private func frame(ofItem name: String) -> CGRect? {
         for bar in bars(in: self) {
             guard let top = bar.topItem else { continue }
             let items = top.trailingItemGroups.flatMap(\.barButtonItems) + (top.rightBarButtonItems ?? [])

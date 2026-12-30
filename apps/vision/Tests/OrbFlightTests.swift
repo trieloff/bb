@@ -21,66 +21,118 @@ struct OrbFlightTests {
 
     /// Draws on as the layer does, until it's there or for so long.
     @discardableResult
-    private func fly(_ talk: PageTalk, from start: Double, for seconds: Double = 3) -> [CGRect] {
-        var frames: [CGRect] = []
+    private func fly(_ talk: PageTalk, from start: Double, for seconds: Double = 3) -> [OrbFlight.Moment] {
+        var moments: [OrbFlight.Moment] = []
         for time in stride(from: start, to: start + seconds, by: 1 / 60) {
             guard let trip = talk.flight.trip else { break }
             let arrival = OrbArrival(kind: trip.kind, isHere: trip.isHere, from: OrbFlight.sign)
             let way = talk.orb.way(arrival, OrbState(talk.call), at: time)
             let moment = talk.flight.moment(trip, way: way, at: time, in: window)
-            frames.append(moment.frame)
+            moments.append(moment)
+            talk.flight.show(full: moment.showsFull)
             if moment.isDone { talk.flight.settle() }
         }
-        return frames
+        return moments
     }
 
     private func isNear(_ frame: CGRect?, _ place: CGRect) -> Bool {
         frame.map { hypot($0.midX - place.midX, $0.midY - place.midY) < 0.5 } ?? false
     }
 
-    private func expectSmooth(_ frames: [CGRect]) {
-        for (one, next) in zip(frames, frames.dropFirst()) {
-            #expect(hypot(one.midX - next.midX, one.midY - next.midY) < 90, "It jumps from \(one) to \(next)")
+    private func expectSmooth(_ moments: [OrbFlight.Moment]) {
+        for (one, next) in zip(moments, moments.dropFirst()) {
+            #expect(
+                hypot(one.frame.midX - next.frame.midX, one.frame.midY - next.frame.midY) < 90,
+                "The orb jumps from \(one.frame) to \(next.frame)")
+            guard let before = one.ground, let after = next.ground else { continue }
+            #expect(abs(before.width - after.width) < 60, "The ground jumps from \(before) to \(after)")
         }
     }
 
-    @Test(.disabled(if: Self.isVision)) func goesFromTheButtonToTheBarAndBack() throws {
+    private func pressed() throws -> PageTalk {
         let talk = PageTalk()
         talk.flight.find = { [button] in button }
         talk.flight.press()
         talk.receive(try call("connecting"))
-        #expect(talk.flight.trip == .init(kind: .opens))
-        talk.flight.sit(id, at: .init(frame: bar))
-        let there = fly(talk, from: 0)
-        #expect(talk.flight.trip == nil, "It never gets there")
-        #expect(there.first?.midX == button.midX && isNear(there.last, bar))
-        talk.receive(try call("listening"))
+        return talk
+    }
+
+    private var full: CGRect { CGRect(origin: .zero, size: window) }
+    private let large = CGRect(x: 100, y: 120, width: 200, height: 200)
+
+    @Test(.disabled(if: Self.isVision)) func growsOutOfTheButtonIntoTheFullViewAndBack() throws {
+        let talk = try pressed()
+        #expect(talk.isFull && !talk.showsFull && talk.flight.trip == .init(kind: .opens, hasGround: true))
+        var there = fly(talk, from: 0, for: 0.3)
+        #expect(!talk.showsFull, "The full view is there before the ground covers its place")
+        there += fly(talk, from: 0.3, for: 0.2)
+        #expect(talk.showsFull && talk.flight.trip != nil)
+        // Only now it's laid out, a little elsewhere than thought.
+        talk.flight.sit(id, at: .init(frame: large))
+        there += fly(talk, from: 0.5)
+        #expect(talk.flight.trip == nil && talk.showsFull, "It never gets there")
+        #expect(isNear(there.first?.frame, button) && isNear(there.last?.frame, large))
+        #expect(isNear(there.first?.ground, button) && there.last?.ground == full)
+        #expect(there.allSatisfy { $0.ground?.insetBy(dx: -1, dy: -1).contains($0.frame) == true })
+
+        talk.receive(try call("speaking"))
         talk.receive(try call("idle"))
-        talk.flight.rise(id)
-        #expect(talk.flight.trip?.isHere == false)
+        #expect(talk.showsFull && talk.staged?.state == .speaking, "It says something else on its way out")
         let back = fly(talk, from: 60)
-        #expect(talk.flight.trip == nil && isNear(back.first, bar) && isNear(back.last, button))
+        talk.flight.rise(id)
+        #expect(!talk.showsFull && talk.flight.trip == nil)
+        #expect(back.allSatisfy { $0.veil == 1 || $0.ground == full || $0.opacity < 1 }, "The app shows through")
+        #expect(isNear(back.first?.frame, large) && isNear(back.last?.frame, button))
+        #expect(isNear(back.last?.ground, button))
         expectSmooth(there + back)
     }
 
-    @Test(.disabled(if: Self.isVision)) func turnsRoundOnTheWay() throws {
+    @Test(.disabled(if: Self.isVision)) func growsIntoThePanelBesideTheApp() throws {
         let talk = PageTalk()
+        let panel = CGRect(x: 60, y: 110, width: 320, height: 500)
+        talk.flight.isBeside = true
         talk.flight.find = { [button] in button }
         talk.flight.press()
         talk.receive(try call("connecting"))
-        talk.flight.sit(id, at: .init(frame: bar))
-        var frames = fly(talk, from: 0, for: 0.3)
-        talk.receive(try call("idle"))
+        // It's laid out a frame later.
+        var there = fly(talk, from: 0, for: 0.02)
+        talk.flight.panel = panel
+        talk.flight.sit(id, at: .init(frame: CGRect(x: 130, y: 180, width: 180, height: 180)))
+        there += fly(talk, from: 0.02)
+        #expect(isNear(there.last?.ground, panel) && talk.flight.trip == nil)
+        #expect(abs((there.last?.ground?.height ?? 0) - panel.height) < 1)
+        expectSmooth(there)
+    }
+
+    @Test(.disabled(if: Self.isVision)) func goesBackFromTheBarWithoutTheGround() throws {
+        let talk = try pressed()
+        talk.flight.sit(id, at: .init(frame: large))
+        fly(talk, from: 0)
+        talk.isFull = false
         talk.flight.rise(id)
-        frames += fly(talk, from: 0.3, for: 0.2)
+        talk.flight.sit(id, at: .init(frame: bar))
+        talk.receive(try call("idle"))
+        #expect(talk.flight.trip == .init(kind: .opens, isHere: false))
+        let back = fly(talk, from: 60)
+        #expect(back.allSatisfy { $0.ground == nil })
+        #expect(isNear(back.first?.frame, bar) && isNear(back.last?.frame, button))
+        expectSmooth(back)
+    }
+
+    @Test(.disabled(if: Self.isVision), arguments: [0.15, 0.3, 0.5]) func turnsRoundOnTheWay(after time: Double) throws {
+        let talk = try pressed()
+        var moments = fly(talk, from: 0, for: time)
+        talk.receive(try call("idle"))
+        moments += fly(talk, from: time, for: 0.07)
         #expect(talk.flight.trip?.isHere == false)
         talk.flight.press()
         talk.receive(try call("connecting"))
-        // The bar comes again a little elsewhere.
-        talk.flight.sit(UUID(), at: .init(frame: bar.offsetBy(dx: 0, dy: -60)))
-        frames += fly(talk, from: 0.5)
-        #expect(talk.flight.trip == nil && isNear(frames.last, bar.offsetBy(dx: 0, dy: -60)))
-        expectSmooth(frames)
+        #expect(talk.isFull && talk.flight.trip?.isHere == true)
+        moments += fly(talk, from: time + 0.07, for: 0.4)
+        talk.flight.sit(id, at: .init(frame: large))
+        moments += fly(talk, from: time + 0.47)
+        #expect(talk.flight.trip == nil && talk.showsFull && isNear(moments.last?.frame, large))
+        expectSmooth(moments)
     }
 
     @Test(.disabled(if: Self.isVision)) func goesBackIfTheTalkFailsOnTheWay() throws {
@@ -97,17 +149,17 @@ struct OrbFlightTests {
     @Test(.disabled(if: Self.isVision)) func findsTheButtonAfterATalkThatWasntBegunWithIt() throws {
         let talk = PageTalk()
         talk.expect()
-        #expect(talk.flight.trip == .init(kind: .meets, hasGround: true))
-        talk.flight.sit(id, at: .init(frame: CGRect(x: 100, y: 120, width: 200, height: 200)))
+        #expect(talk.flight.trip == .init(kind: .meets, hasGround: true, showsFull: true))
+        talk.flight.sit(id, at: .init(frame: large))
         let there = fly(talk, from: 0)
-        #expect(there.first?.midY == window.height / 2 && talk.flight.trip == nil)
+        #expect(there.first?.frame.midY == window.height / 2 && there.first?.ground == full && talk.flight.trip == nil)
         talk.receive(try call("speaking"))
         talk.receive(try call("idle"))
         // The bar has it again a moment later.
         var back = fly(talk, from: 9, for: 0.1)
         talk.flight.find = { [button] in button }
         back += fly(talk, from: 9.1)
-        #expect(isNear(back.last, button))
+        #expect(isNear(back.last?.frame, button))
         expectSmooth(there + back)
     }
 
@@ -124,10 +176,10 @@ struct OrbFlightTests {
     @Test func growsNowhereWithoutMotion() {
         let flight = OrbFlight(OrbMemory(), isCalm: { true })
         flight.press()
-        flight.begin()
+        flight.begin(isPressed: flight.takePress())
         #expect(flight.trip == nil && flight.inPlace?.isHere == true)
         flight.sit(id, at: .init(frame: bar))
-        flight.end(isGone: true)
+        flight.end(isGone: true, isFull: true)
         #expect(flight.trip == nil && flight.inPlace == nil)
     }
 

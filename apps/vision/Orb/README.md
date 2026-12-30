@@ -12,6 +12,8 @@ language that is both Metal and WebGL 2. All else only feeds them:
 | `tools/watch.swift`             | Writes the watch's pictures                                                                   |
 | `tools/orb.swift`               | Writes what's written from `orb.json` and the frames, and checks seams, edges and sizes       |
 
+`orb sign . ../Resources/Assets.xcassets/TalkSign.imageset` draws the sign of the button to talk.
+
 After a change to `orb.json`, build the tool as its first line says and run `orb tokens .`; a unit test
 fails until then. A change of the states, colours or times also needs CarPlay's frames and the watch's pictures
 anew.

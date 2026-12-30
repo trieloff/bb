@@ -259,7 +259,7 @@ struct TalkView: View {
 
     /// What was said last, and faintly what came before.
     private func captions(_ font: Font) -> some View {
-        let lines = Array((talk.call?.lines ?? []).suffix(2))
+        let lines = Array((talk.staged?.lines ?? []).suffix(2))
         return VStack(alignment: .leading, spacing: 14) {
             ForEach(lines) { line in
                 let isLast = line.id == lines.last?.id
@@ -267,11 +267,11 @@ struct TalkView: View {
                     .opacity(isLast ? 1 : 0.65)
             }
             // The orb says all else.
-            if lines.isEmpty, OrbState(talk.call) == .listening {
+            if lines.isEmpty, OrbState(talk.staged) == .listening {
                 Text("Say something").font(font).foregroundStyle(Shade.softWords)
             }
             TimelineView(.periodic(from: .now, by: 1)) { time in
-                if let call = talk.call, call.isConnected {
+                if let call = talk.staged, call.isConnected {
                     if let silence = call.silence(at: time.date) {
                         status(silence, "moon.zzz.fill")
                     }
@@ -288,7 +288,7 @@ struct TalkView: View {
 
     private var receipts: some View { TalkReceipts(talk: talk, desk: model.board.desk) }
 
-    private var isMuted: Bool { talk.call?.muted == true }
+    private var isMuted: Bool { talk.staged?.muted == true }
 
     @ViewBuilder
     private func controls(side: Double = 64) -> some View {
@@ -309,7 +309,7 @@ struct TalkView: View {
                 Button { isTyping = true } label: {
                     TalkButtonLabel(title: "Type", symbol: "keyboard", side: side)
                 }
-                .disabled(talk.call?.isConnected != true)
+                .disabled(talk.staged?.isConnected != true)
                 .accessibilityIdentifier("talk-type")
                 Spacer(minLength: 4)
                 sound { TalkButtonLabel(title: "Sound", symbol: "speaker.wave.2.fill", side: side) }
@@ -408,9 +408,9 @@ private struct TalkClock: View {
             if hasOrb {
                 TalkSign(talk: talk, side: 28)
                     .accessibilityElement()
-                    .accessibilityLabel(OrbState(talk.call).title)
+                    .accessibilityLabel(OrbState(talk.staged).title)
                     // It's written beside it then.
-                    .accessibilityHidden(OrbState(talk.call) == .connecting)
+                    .accessibilityHidden(OrbState(talk.staged) == .connecting)
             }
             times
         }
@@ -420,7 +420,7 @@ private struct TalkClock: View {
 
     private var times: some View {
         TimelineView(.periodic(from: .now, by: 1)) { time in
-            if let call = talk.call {
+            if let call = talk.staged {
                 VStack(spacing: 0) {
                     if hasOrb, !call.isConnected {
                         Text(call.brief(at: time.date)).font(.headline)
@@ -449,7 +449,7 @@ private struct TalkReceipts: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { time in
-            let answers = (talk.call?.answers ?? []).filter { $0.isOpen(at: time.date) }
+            let answers = (talk.staged?.answers ?? []).filter { $0.isOpen(at: time.date) }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(answers) { answer in
                     receipt("\(answer.label), to \(answer.to)") { talk.undo(answer) }
@@ -483,7 +483,7 @@ private struct TalkText: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                ForEach(talk.call?.lines ?? []) {
+                ForEach(talk.staged?.lines ?? []) {
                     TalkCaption(line: $0, font: .headline)
                 }
             }

@@ -25,6 +25,9 @@ final class PageTalk {
     }
 
     private(set) var call: TalkCall?
+    /// What the full view shows: the call, also while the view goes after its end.
+    var staged: TalkCall? { call?.isLive == true ? call : last }
+    private var last: TalkCall?
     /// Apart from the call: only what moves with the sound follows it.
     private(set) var levels = Levels()
     /// What it's about, for the orb's metal to mirror; see `OrbAbout`.
@@ -34,6 +37,11 @@ final class PageTalk {
     @ObservationIgnored private(set) lazy var flight = OrbFlight(orb)
     /// Whether the person wants all of it in view and not only the bar.
     var isFull = false
+    /// Whether that's in view. It comes and goes behind the ground that grows out of the button.
+    var showsFull: Bool {
+        guard let trip = flight.trip, trip.hasGround else { return isFull }
+        return trip.showsFull && (isFull || !trip.isHere)
+    }
     /// Whether the full view shows all that was said in place of the card.
     var showsText = false
     /// Nil until they were asked for, or if the server didn't say.
@@ -74,15 +82,17 @@ final class PageTalk {
         }
         var next = report.call
         next.lines = report.lines.applied(to: call?.lines ?? [])
+        if before?.isLive == true, !next.isLive { last = before }
         if next != before { call = next }
         if before?.isLive != true, next.isLive {
-            isFull = Self.beginsFull || wantsFull
+            let isPressed = flight.takePress()
+            isFull = Self.beginsFull || wantsFull || isPressed
             showsText = false
-            flight.begin()
+            flight.begin(isPressed: isPressed)
         }
         if next.isLive { wantsFull = false }
         if !next.isLive {
-            if before?.isLive == true { flight.end(isGone: next.state == .idle) }
+            if before?.isLive == true { flight.end(isGone: next.state == .idle, isFull: isFull) }
             isFull = false
             levels = Levels()
         }
@@ -132,7 +142,8 @@ final class PageTalk {
         guard isAwaited else { return }
         stopWaiting()
         wantsFull = false
-        flight.end(isGone: true)
+        last = call
+        flight.end(isGone: true, isFull: isFull)
         isFull = false
         call = nil
     }

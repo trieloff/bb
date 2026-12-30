@@ -461,8 +461,9 @@ And with any server:
 
 - **Plugins' buttons**: a plugin can put a button in the app's toolbar; see
   [below](#buttons-from-plugins).
-- **Talking with DoubbleV**, through the Audio plugin: a bar above the tabs, or the head of the message box,
-  shows who speaks and what was said last. A tap opens all of it, with the card
+- **Talking with DoubbleV**, through the Audio plugin: its button, with the app's icon, opens all of it. Made
+  small, it's a bar above the tabs, or the head of the message box, that shows who speaks and
+  what was said last. A tap opens all of it again, with the card
   the talk is about, the text of both sides, time and price. The microphone turns
   off with a tap, and holding it hangs up. What the voice answered can be taken
   back for a few seconds. It never takes keys and passwords: the card opens the
@@ -927,11 +928,14 @@ the talk goes on whatever the app shows.
   card and what's said get their room first (`TalkRoom`): the orb takes what they leave, and
   without enough for it, it's small beside the time. [Orb](Orb/README.md) has its shapes, times
   and colours for every surface.
-- `OrbFlight` has the orb's way from the button that began a talk, and back once it's over. Bars,
-  sheets and covers can't grow into each other, so one orb goes over all of them (`OrbSky`), and
-  `TalkSign` keeps its place free meanwhile. It turns round wherever it is, and is gone after
-  2.5 s whatever happens. The system says where the button is (`frame(ofBarButton:)`). With Reduce
-  Motion, and on Apple Vision Pro, it becomes the orb where it's shown.
+- The button to talk has the app's icon as its sign (`TalkSign`, a picture from `orb sign`). A tap
+  opens the full view: the talk's ground grows out of the button, with the orb that opens in it,
+  and hanging up there shrinks it again. `OrbFlight` has the way. Bars, sheets and covers can't
+  grow into each other, so ground and orb go over all of them (`OrbSky`), and the full view comes
+  and goes behind the ground (`PageTalk.showsFull`). From the bar the orb goes back alone. The
+  orb's places are free meanwhile. It turns round wherever it is, and is gone after 2.5 s whatever
+  happens. The system says where the button is (`frame(ofBarButton:)`), and on a Mac the click.
+  With Reduce Motion, and on Apple Vision Pro, it becomes the orb where it's shown.
 - Opened for a talk by Siri, Shortcuts or the Action button, the app shows the talk right away
   (`PageTalk.expect`), with the icon over it that becomes the orb. The page starts the call as soon
   as it can. If it can't within 20 seconds, or you hang up before, the talk is gone again.

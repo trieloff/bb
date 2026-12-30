@@ -52,7 +52,7 @@ struct TalkOrb: View {
                         TalkSign(talk: talk, side: min(place.size.width, place.size.height))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    Text(OrbState(talk.call).title)
+                    Text(OrbState(talk.staged).title)
                         .font(.title3.bold())
                         .fixedSize()
                         .accessibilityIdentifier("talk-state")
