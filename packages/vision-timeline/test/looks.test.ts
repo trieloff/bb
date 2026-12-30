@@ -660,6 +660,67 @@ describe("what git says", () => {
     expect(ran("git status --short; sed -n 1,9p a.ts", "")).toBeNull();
   });
 
+  it("reads git's long words, too", () => {
+    expect(
+      ran(
+        "git status",
+        `On branch paint
+Your branch and 'origin/paint' have diverged,
+and have 2 and 1 different commits each, respectively.
+
+You have unmerged paths.
+
+Changes to be committed:
+	modified:   a.ts
+	renamed:    b.ts -> c.ts
+
+Unmerged paths:
+	both modified:   d.ts
+
+Changes not staged for commit:
+	modified:   a.ts
+	deleted:    e.ts
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	f.ts
+	docs/
+`,
+      ),
+    ).toMatchObject({
+      branch: "paint",
+      ahead: 2,
+      behind: 1,
+      changed: 2,
+      added: 2,
+      deleted: 1,
+      conflicts: 1,
+    });
+  });
+
+  it("calls a copy clean only if git says so", () => {
+    const clean = { changed: 0, added: 0, deleted: 0, conflicts: 0 };
+    const long = (rest: string) => `On branch paint\n\n${rest}\n`;
+    const untracked = long(
+      'Untracked files:\n  (use "git add <file>...")\n\ta.ts\n\nnothing added to commit but untracked files present',
+    );
+    expect(ran("git status", untracked)).toMatchObject({ ...clean, added: 1 });
+    expect(
+      ran("git status", long("nothing to commit, working tree clean")),
+    ).toMatchObject(clean);
+    expect(ran("git status -sb", "## paint\n")).toMatchObject(clean);
+    for (const [command, output] of [
+      ["git status | head -1", "On branch paint\n"],
+      ["git status -uno", long("nothing to commit (use -u to show …)")],
+      ["git status -sb | head -1", "## paint\n"],
+      ["git status --short -uno", ""],
+      ["git status --short src", ""],
+      ["git status --short | grep blue", ""],
+    ] as const) {
+      expect(ran(command, output)).toBeNull();
+    }
+  });
+
   it.each([
     [
       "git diff --stat",
@@ -870,7 +931,7 @@ describe("tools behind the gateway", () => {
   it("shows whose question an agent read", () => {
     const row = tool(
       "bb:bb_mcp_call_tool",
-      { name: "opspile__get_thread", arguments: { thread: "slack:1" } },
+      { name: "helpdesk__get_thread", arguments: { thread: "slack:1" } },
       '{"thread":"slack:1:2","title":"Which \\"blue\\"?","customer":"demo","channel":"kiosk","platform":"slack","link":"https://example.com/1","resolution":"open","urgency":"high","messages":[{"text":"cut',
     );
     expect(lookOf(row, [row])).toEqual({
@@ -891,11 +952,11 @@ describe("tools behind the gateway", () => {
   });
 
   it.each([
-    ["mcpecrets:get_secret", { repo: "demo/kiosk", name: "PAINT_KEY" }],
+    ["vault:get_secret", { repo: "demo/kiosk", name: "PAINT_KEY" }],
     [
       "bb:bb_mcp_call_tool",
       {
-        name: "mcpecrets__get_secret",
+        name: "vault__get_secret",
         arguments: { repo: "demo/kiosk", name: "PAINT_KEY" },
       },
     ],

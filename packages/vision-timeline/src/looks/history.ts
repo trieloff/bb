@@ -82,6 +82,70 @@ const BRANCH =
   /^## (?:No commits yet on )?(?<name>.+?)(?:\.\.\.\S+)?(?: \[(?<apart>[^\]]+)\])?$/mu;
 const ENTRY = /^(?<state>[ MADRCTU?]{2}) (?=\S)/gmu;
 
+const LONG =
+  /^(?:On branch |HEAD detached |Untracked files:$|Changes (?:not staged|to be committed))/mu;
+const LONG_ENTRY =
+  /^\t(?<word>modified|renamed|copied|typechange|new file|deleted|both \w+|(?:added|deleted) by \w+): +(?<path>\S.*)$/gmu;
+const UNTRACKED =
+  /^Untracked files:\n(?: +\(.*\)\n)*(?<paths>(?:\t.+(?:\n|$))+)/mu;
+const LONG_SORTS: Record<string, Sort> = {
+  modified: "changed",
+  renamed: "changed",
+  copied: "changed",
+  typechange: "changed",
+  "new file": "added",
+  deleted: "deleted",
+};
+
+type Sort = "changed" | "added" | "deleted" | "conflicts";
+
+function shortSort(state: string): Sort {
+  if (/U|^AA$|^DD$/u.test(state)) return "conflicts";
+  if (/^\?\?$|^A/u.test(state)) return "added";
+  return state.includes("D") ? "deleted" : "changed";
+}
+
+function longSorts(output: string): Sort[] {
+  const files = new Map(
+    [...output.matchAll(LONG_ENTRY)].map(({ groups }) => [
+      groups?.path ?? "",
+      LONG_SORTS[groups?.word ?? ""] ?? "conflicts",
+    ]),
+  );
+  const untracked = UNTRACKED.exec(output)?.groups?.paths?.trim().split("\n");
+  return [...files.values(), ...(untracked ?? []).map(() => "added" as const)];
+}
+
+function apartIn(output: string, short: string | undefined) {
+  const [, ours, theirs] =
+    /^and have (\d+) and (\d+) different commits/mu.exec(output) ?? [];
+  const count = (word: string) =>
+    Number(
+      new RegExp(`${word} (\\d+)`, "u").exec(short ?? "")?.[1] ??
+        new RegExp(`^Your branch is ${word} .* by (\\d+) commits?`, "mu").exec(
+          output,
+        )?.[1] ??
+        0,
+    );
+  return {
+    ahead: Number(ours ?? count("ahead")),
+    behind: Number(theirs ?? count("behind")),
+  };
+}
+
+function looksAtAll(shell: Shell): boolean {
+  return shell.pipelines.some((pipeline) => {
+    const [[name, ...words] = []] = pipeline;
+    const [verb, ...rest] = subcommand(words);
+    return (
+      name === "git" &&
+      verb === "status" &&
+      pipeline.slice(1).every(([filter]) => filter === "cat") &&
+      rest.every((word) => /^-(?!uno$|-untracked-files=no$)/u.test(word))
+    );
+  });
+}
+
 export function workingCopy(
   shell: Shell,
   output: string,
@@ -89,37 +153,29 @@ export function workingCopy(
   folder: string | null,
 ): Look<"copy"> | null {
   if (callsGit(shell, "status").length === 0) return null;
+  const isLong = LONG.test(output);
   const branch =
     BRANCH.exec(output)?.groups ??
     /^On branch (?<name>\S+)$/mu.exec(output)?.groups;
-  const states = [...output.matchAll(ENTRY)].map(
-    ({ groups }) => groups?.state ?? "",
-  );
-  const isClean = isAlone && output.trim() === "";
-  const isLong = output.includes("nothing to commit");
-  if (states.length === 0 && branch === undefined && !isClean && !isLong) {
-    return null;
-  }
-  const long = (word: string) =>
-    [...output.matchAll(new RegExp(`^\\t${word}: `, "gmu"))].length;
-  const count = (pattern: RegExp) =>
-    states.filter((state) => pattern.test(state)).length;
-  const apart = (word: string) =>
-    Number(
-      new RegExp(`${word} (\\d+)`, "u").exec(branch?.apart ?? "")?.[1] ?? 0,
-    );
-  const conflicts = count(/U|^AA$|^DD$/u);
-  const added = count(/^\?\?$|^A[^AU]$/u);
-  const deleted = count(/^(?:D[^DU]|[^DU]D)$/u);
+  const sorts = isLong
+    ? longSorts(output)
+    : [...output.matchAll(ENTRY)].map(({ groups }) =>
+        shortSort(groups?.state ?? ""),
+      );
+  const isClean = isLong
+    ? /^nothing to commit, working tree clean$/mu.test(output)
+    : looksAtAll(shell) &&
+      (branch !== undefined || (isAlone && output.trim() === ""));
+  if (sorts.length === 0 && !isClean) return null;
+  const count = (sort: Sort) => sorts.filter((one) => one === sort).length;
   return {
     kind: "copy",
     branch: branch?.name ?? null,
-    ahead: apart("ahead"),
-    behind: apart("behind"),
-    changed: states.length - conflicts - added - deleted + long("modified"),
-    added: added + long("new file"),
-    deleted: deleted + long("deleted"),
-    conflicts,
+    ...apartIn(output, branch?.apart),
+    changed: count("changed"),
+    added: count("added"),
+    deleted: count("deleted"),
+    conflicts: count("conflicts"),
     folder,
   };
 }

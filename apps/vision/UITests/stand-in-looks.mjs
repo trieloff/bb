@@ -350,13 +350,13 @@ description: Measure how well words can be read on their ground, and find a colo
     tool(
       "mcp__bb__bb_mcp_call_tool",
       {
-        name: "opspile__get_thread",
+        name: "helpdesk__get_thread",
         arguments: { thread: "slack:demo:1" },
       },
       `{"thread":"slack:demo:1","title":"Can our shop follow the system's dark theme?","customer":"Example Shop","channel":"help-shop","platform":"slack","link":"https://example.com/help/1","resolution":"open","messages":[]}`,
     ),
     tool(
-      "mcpecrets:get_secret",
+      "vault:get_secret",
       { repo: "example/vault", name: "STAGING_API_KEY" },
       "not-to-be-seen",
     ),
