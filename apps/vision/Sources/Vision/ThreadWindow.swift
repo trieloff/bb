@@ -17,6 +17,7 @@ struct ThreadWindow: View {
                 ContentUnavailableView("This server was removed", systemImage: "server.rack")
             }
         }
+        .keepsKeysOut()
         .modifier(TalkStage(shell: shell))
         .environment(places)
         .frame(minWidth: 520, minHeight: 480)

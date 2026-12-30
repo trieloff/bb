@@ -220,6 +220,10 @@ struct SettingsMenu: View {
                     places.press(.settings)
                     model.isShowingServers = true
                 }
+                Button("Key for links…", systemImage: "key") {
+                    places.press(.settings)
+                    model.isShowingLinkKey = true
+                }
             }
             Section {
                 #if os(visionOS)

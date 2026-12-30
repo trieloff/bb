@@ -31,6 +31,7 @@ final class AppModel {
     var offeredPairing: ConnectPairing?
     var isShowingServers = false
     var isShowingOpenSource = false
+    var isShowingLinkKey = false
     /// Whether the eye is on the table, on Apple Vision Pro.
     var isEyeOpen = false
     #if os(visionOS)
@@ -260,7 +261,7 @@ final class AppModel {
     /// `work`, `projects`, `window/` and a thread's path for a window of its own,
     /// `x-callback-url/` and an action, or a page's path.
     static func link(_ url: URL, on profileID: String? = nil) -> Link? {
-        guard AppLink.isOne(url), let host = url.host() else { return nil }
+        guard AppLink.isOne(url), let host = url.host()?.lowercased() else { return nil }
         switch host {
         // The official app's word for it is the second.
         case "pair", "connect": return .pair(ConnectPairing.parse(url.absoluteString))

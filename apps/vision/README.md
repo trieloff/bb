@@ -827,10 +827,42 @@ bb://x-callback-url/new-thread?project=proj_a&text=Fix%20the%20login&x-success=d
 - `x-cancel` is for a new thread that's closed without sending. Whoever leaves a reply for
   something else in the app stays there.
 - `x-error` gets `errorCode` and `errorMessage`: 1 for an unknown action, 2 for something
-  missing or wrong, 3 without a server, 4 while another message is being sent there.
+  missing or wrong, 3 without a server, 4 while another message is being sent there, 5 for a
+  missing or wrong key, 6 for a key sent to `bb://`, 7 if the server didn't do it.
 - A Mac asks before it goes to another app, unless the person has just sent the message or
   closed the new thread. iOS asks by itself.
 - These three can lead to a website or another app, but not to `bb://`, `bbvision://` or a file.
+
+### Without asking
+
+**Key for links…** in the settings menu makes a key. A link that has it as `key` acts at once.
+It takes `bbvision://`, as another app may get what's sent to `bb://`:
+
+```
+bbvision://x-callback-url/reply?key=…&thread=thr_a&text=Ship%20it&x-success=shortcuts://
+```
+
+| Action       | Parameters                                           | What it does                                  | `x-success` gets           |
+| ------------ | ---------------------------------------------------- | --------------------------------------------- | -------------------------- |
+| `reply`      | `thread`, `text`                                     | sends it; an agent at work gets it afterwards | `thread`                   |
+| `new-thread` | `text`, `project` if it's for one                    | starts the thread                             | `thread`                   |
+| `settle`     | `thread`                                             | settles it, and those under it                | `thread`                   |
+| `snooze`     | `thread`, and `minutes` or `until` as ISO 8601       | snoozes it                                    | `thread`                   |
+| `read`       | `thread`                                             | nothing                                       | `thread`, `status`, `text` |
+| `waiting`    |                                                      | nothing                                       | `items`, a list as JSON    |
+| `answer`     | `entry` or `thread`, and `choice` or `text`, or both | answers what waits                            | `thread`                   |
+
+- `read` has what the agent said last. While `status` isn't `idle`, that may be from before.
+- Each of the `items` has an `entry`, its `thread`, `kind`, `title` and `text`, and the
+  `choices` it takes. `choice` is the `value` of one or its `label`; where it `takesSeveral`,
+  name each with a `choice` of its own.
+- `answer` also allows what an agent asks permission for. It never guesses: if several things
+  wait in a thread, it needs the `entry`. Keys, passwords and several questions at once need the
+  app.
+- What's in threads goes to apps only. `read` and `waiting` refuse a website in `x-success`.
+- There's one key for all, on this device only. A new one ends the one before. Whoever sees a
+  shortcut with it can use it, so an agent that can read your shortcuts can, too. In the app's
+  own threads and files such links do nothing.
 
 ## Buttons from plugins
 
