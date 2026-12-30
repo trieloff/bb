@@ -54,10 +54,19 @@ targets:
       # CarPlay, with the watch's own way to talk: a page has no microphone while the
       # iPhone is locked.
       - path: Sources/Car
+        excludes: [Orb]
+        destinationFilters: [iOS]
+      # Its frames for CarPlay, which nothing else of the app needs.
+      - path: Sources/Car/Orb
+        type: folder
+        buildPhase: resources
         destinationFilters: [iOS]
       - path: Watch/Talk
         excludes: [Trial.swift]
         destinationFilters: [iOS]
+      # The sign of a talk. OrbTokens.h and orb.shader are part of Orb.metal.
+      - path: Orb
+        includes: [Orb.metal, OrbState.swift, OrbOrder.swift]
       # Only for the tests, which can't look into the widgets.
       - path: Widgets
         includes: [FlockActivityViews.swift]
@@ -181,6 +190,10 @@ targets:
       - Watch/Views
       - Watch/Talk
       - Watch/Assets.xcassets
+      # What the talk's orb says, and its pictures, both made by Orb/tools.
+      - path: Orb
+        includes: [OrbState.swift, OrbOrder.swift]
+      - Watch/Orb
       - Resources/AppIcon.icon
       - path: Sources/Shell/VoiceRecorder.swift
       - &watchCommon
@@ -255,6 +268,8 @@ targets:
     sources:
       - path: Tests
         excludes: [Surfaces]
+      # Tells whether what's written from orb.json is up to date.
+      - Orb/OrbRenderer.swift
       # The samples that bb's plugin a2ui is tested with, as a folder.
       - path: Tests/Surfaces
         type: folder

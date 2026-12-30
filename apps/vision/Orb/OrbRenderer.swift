@@ -1,0 +1,206 @@
+import CoreGraphics
+import Foundation
+import Metal
+
+/// orb.json, as far as drawing needs it.
+struct OrbSpec: Decodable {
+    struct State: Decodable {
+        let index: Int
+        let title: String
+        /// How long a loop takes, in seconds; 0 if it doesn't move.
+        let loop: Double
+        /// Where in its loop it says most, for a still.
+        let still: Double
+        let glow: Double
+        let carPlayFPS: Double
+
+        var frames: Int { max(1, Int((loop * carPlayFPS).rounded())) }
+    }
+    struct Ground: Decodable {
+        /// How far it leans to day, from 0 to 1.
+        let value: Double
+    }
+    let states: [String: State]
+    let colors: [String: String]
+    let carPlayGround: Ground
+
+    init(_ file: URL) throws {
+        self = try JSONDecoder().decode(OrbSpec.self, from: Data(contentsOf: file))
+    }
+
+    /// What goes in front of orb.shader.
+    var prelude: String {
+        var lines = [
+            "#include <metal_stdlib>", "using namespace metal;", "#define vec2 float2", "#define vec3 float3",
+            "#define vec4 float4",
+        ]
+        for (name, state) in states.sorted(by: { $0.key < $1.key }) {
+            lines.append("#define LOOP_\(name.uppercased()) \(max(state.loop, 1))")
+            lines.append("#define GLOW_\(name.uppercased()) \(state.glow)")
+        }
+        for (name, code) in colors.sorted(by: { $0.key < $1.key }) {
+            let hex = Int(code.dropFirst(), radix: 16) ?? 0
+            let parts = [16, 8, 0].map { String(Double(hex >> $0 & 255) / 255) }
+            lines.append("#define \(name) vec3(\(parts.joined(separator: ", ")))")
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// OrbTokens.h, the prelude for the app's own shader.
+    var header: String { "// Written from orb.json by tools/orb.swift.\n#pragma once\n" + prelude }
+
+    /// OrbState.swift, what the views know of the states.
+    var swift: String {
+        let sorted = states.sorted { $0.value.index < $1.value.index }
+        func each(_ value: (State) -> String) -> String {
+            sorted.map { "        case .\($0.key): \(value($0.value))\n" }.joined()
+        }
+        return """
+            // Written from orb.json by tools/orb.swift.
+
+            /// What the orb says. The same on every surface.
+            enum OrbState: Int, CaseIterable, Sendable {
+                case \(sorted.map(\.key).joined(separator: ", "))
+
+                var title: String {
+                    switch self {
+            \(each { "\"\($0.title)\"" })        }
+                }
+
+                /// How long a loop takes, in seconds; 0 if it doesn't move.
+                var loop: Double {
+                    switch self {
+            \(each { "\($0.loop)" })        }
+                }
+
+                /// Where in its loop it says most, for a still.
+                var still: Double {
+                    switch self {
+            \(each { "\($0.still)" })        }
+                }
+            }
+
+            """
+    }
+}
+
+/// One picture of the orb. Same layout as `Orb` in orb.shader.
+struct OrbLook {
+    var from: Float = 1
+    var to: Float = 1
+    var blend: Float = 0
+    var time: Float = 0
+    var day: Float = 0
+    var fine: Float = 0.01
+    var small: Float = 0
+    var early = SIMD4<Float>()
+    var late = SIMD4<Float>()
+
+    /// The level now and at the seven moments before.
+    mutating func hear(_ level: (Double) -> Double, at time: Double, spacing: Double = 0.045) {
+        for i in 0..<4 {
+            early[i] = Float(level(time - Double(i) * spacing))
+            late[i] = Float(level(time - Double(i + 4) * spacing))
+        }
+    }
+
+    /// The level a loop has without anyone to hear. It closes with the loop.
+    static func loopLevel(_ state: Int, loop: Double) -> (Double) -> Double {
+        { time in
+            guard state == 3 else { return 0.35 }
+            let t = 2 * Double.pi * time / loop
+            return 0.58 + 0.26 * sin(t) + 0.14 * sin(3 * t + 1)
+        }
+    }
+}
+
+/// Draws the orb into pictures, away from any view: CarPlay's frames, the watch's sheet,
+/// stills for widgets. In a view the same shader runs as a colorEffect (OrbView.swift).
+final class OrbRenderer {
+    let spec: OrbSpec
+    private let device: any MTLDevice
+    private let queue: any MTLCommandQueue
+    private let pipeline: any MTLComputePipelineState
+    /// How long the GPU took for the last one.
+    private(set) var seconds = 0.0
+
+    init(spec: OrbSpec, shader: String) throws {
+        self.spec = spec
+        guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
+            throw CocoaError(.featureUnsupported)
+        }
+        (self.device, self.queue) = (device, queue)
+        let kernel = """
+
+            kernel void draw(constant Orb &o [[buffer(0)]], constant float &zoom [[buffer(1)]],
+                             device uchar4 *out [[buffer(2)]], constant uint &side [[buffer(3)]],
+                             uint2 at [[thread_position_in_grid]]) {
+                float2 p = (float2(at) + 0.5) / float(side) * 2.0 - 1.0;
+                float4 c = saturate(orb(o, float2(p.x, -p.y) / zoom));
+                out[at.y * side + at.x] = uchar4(round(c * 255.0));
+            }
+            """
+        let library = try device.makeLibrary(source: spec.prelude + shader + kernel, options: nil)
+        guard let function = library.makeFunction(name: "draw") else { throw CocoaError(.featureUnsupported) }
+        pipeline = try device.makeComputePipelineState(function: function)
+    }
+
+    func picture(_ look: OrbLook, side: Int, zoom: Double = 1) -> CGImage? {
+        var look = look
+        var zoom = Float(zoom)
+        var pixels = UInt32(side)
+        look.fine = 2 / Float(side) / zoom
+        guard let out = device.makeBuffer(length: side * side * 4, options: .storageModeShared),
+            let buffer = queue.makeCommandBuffer(), let encoder = buffer.makeComputeCommandEncoder()
+        else { return nil }
+        encoder.setComputePipelineState(pipeline)
+        encoder.setBytes(&look, length: MemoryLayout<OrbLook>.stride, index: 0)
+        encoder.setBytes(&zoom, length: 4, index: 1)
+        encoder.setBuffer(out, offset: 0, index: 2)
+        encoder.setBytes(&pixels, length: 4, index: 3)
+        encoder.dispatchThreads(
+            MTLSize(width: side, height: side, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
+        encoder.endEncoding()
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        seconds = buffer.gpuEndTime - buffer.gpuStartTime
+        let data = Data(bytes: out.contents(), count: side * side * 4) as CFData
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let provider = CGDataProvider(data: data) else {
+            return nil
+        }
+        return CGImage(
+            width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4, space: space,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider,
+            decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+
+    /// One frame of a state's loop, as CarPlay plays it.
+    func frame(_ index: Int, of name: String, side: Int, day: Double, zoom: Double = 1, small: Double = 0)
+        -> CGImage?
+    {
+        guard let state = spec.states[name] else { return nil }
+        return picture(
+            loopLook(state, at: state.loop * Double(index) / Double(state.frames), day, small), side: side,
+            zoom: zoom)
+    }
+
+    /// The one picture that says the state without moving.
+    func still(_ name: String, side: Int, day: Double, zoom: Double = 1, small: Double = 0) -> CGImage? {
+        guard let state = spec.states[name] else { return nil }
+        return picture(loopLook(state, at: state.loop * state.still, day, small), side: side, zoom: zoom)
+    }
+
+    private func loopLook(_ state: OrbSpec.State, at time: Double, _ day: Double, _ small: Double)
+        -> OrbLook
+    {
+        var look = OrbLook()
+        look.from = Float(state.index)
+        look.to = look.from
+        look.time = Float(time)
+        look.day = Float(day)
+        look.small = Float(small)
+        look.hear(OrbLook.loopLevel(state.index, loop: max(state.loop, 1)), at: time)
+        return look
+    }
+}

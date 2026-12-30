@@ -13,6 +13,11 @@ final class CarScreen: NSObject {
     private let desk: CarDesk
     private let list = CPListTemplate(title: "DoubbleVision", sections: [])
     private var voice: (template: CPVoiceControlTemplate, isLarge: Bool)?
+    /// What CarPlay was last told to show of the talk, and when.
+    private var look: (state: CarPlan.Voice, since: ContinuousClock.Instant)?
+    private var turning: Task<Void, Never>?
+    /// CarPlay ignores a state that comes too soon after another, and says nothing of it.
+    private static let calm = Duration.seconds(0.5)
     /// Whether the talk has the whole screen, rather than a corner of it.
     private var isLarge = true
     /// While one template makes room for another, CarPlay takes no third.
@@ -254,13 +259,30 @@ final class CarScreen: NSObject {
             if voice != nil { hideVoice() } else if alert == nil { showVoice() }
             return
         }
-        if let voice, let state { voice.template.activateVoiceControlState(withIdentifier: state.rawValue) }
+        if let state { turn(to: state) }
         if alert == nil, voice?.isLarge != true { showTrouble() }
     }
 
+    /// Shows the latest state, once CarPlay takes another.
+    private func turn(to state: CarPlan.Voice) {
+        turning?.cancel()
+        guard let voice, state != look?.state else { return }
+        let rest = look.map { Self.calm - ($0.since.duration(to: .now)) } ?? .zero
+        guard rest <= .zero else {
+            turning = Task { [weak self] in
+                try? await Task.sleep(for: rest)
+                if !Task.isCancelled { self?.turn(to: state) }
+            }
+            return
+        }
+        look = (state, .now)
+        voice.template.activateVoiceControlState(withIdentifier: state.rawValue)
+    }
+
     private func showVoice() {
-        let template = CPVoiceControlTemplate(voiceControlStates: CarPlan.Voice.allCases.map(look))
+        let template = CPVoiceControlTemplate(voiceControlStates: CarPlan.Voice.allCases.map(picture))
         voice = (template, isLarge)
+        look = nil
         isMoving = true
         showVoiceButtons()
         let done: (Bool, (any Error)?) -> Void = { [weak self] isThere, _ in
@@ -316,15 +338,15 @@ final class CarScreen: NSObject {
         if #available(iOS 27, *) { showTalk() } else { desk.line.hangUp() }
     }
 
-    private func look(_ state: CarPlan.Voice) -> CPVoiceControlState {
+    private func picture(of state: CarPlan.Voice) -> CPVoiceControlState {
         guard isLarge, #available(iOS 27, *) else {
             // In its corner it has CarPlay's own button to end it.
             return CPVoiceControlState(
-                identifier: state.rawValue, titleVariants: [state.words], image: CarSign.voice(state),
+                identifier: state.rawValue, titleVariants: [state.orb.title], image: CarSign.voice(state),
                 repeats: true)
         }
         return CPVoiceControlState(
-            identifier: state.rawValue, titleVariants: [state.words], image: CarSign.voice(state),
+            identifier: state.rawValue, titleVariants: [state.orb.title], image: CarSign.voice(state),
             backgroundImage: CarSign.backdrop, repeats: true)
     }
 

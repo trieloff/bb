@@ -18,6 +18,8 @@ struct TalkBar: View {
     /// Whether there's something to show.
     static func isOn(_ shell: WebShell) -> Bool { shell.talk.shown != nil && !shell.talk.isFull }
 
+    private static let orb = 28.0
+
     #if os(visionOS)
         static let height = 64.0
         private static let side = 60.0
@@ -35,7 +37,9 @@ struct TalkBar: View {
             .frame(minHeight: isAboveTabs ? nil : Self.height)
             .frame(maxHeight: isAboveTabs ? .infinity : nil)
             .background(isInBox ? Shade(.clear) : Shade.talkBar, in: shape)
-            .modifier(TalkBarEdge(talk: talk, shape: shape, isThere: !isInBox))
+            .overlay {
+                if !isInBox { shape.strokeBorder(Shade.talkEdge, lineWidth: 1.5).allowsHitTesting(false) }
+            }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("talk-bar")
             .transition(.opacity)
@@ -59,7 +63,7 @@ struct TalkBar: View {
                 withAnimation(.unlessStill(.snappy)) { talk.isFull = true }
             } label: {
                 HStack(spacing: 11) {
-                    TalkWave(talk: talk, isOnPaper: isInBox)
+                    OrbView(talk, side: Self.orb).modifier(Darkened(isDark: !isInBox))
                     TimelineView(.periodic(from: .now, by: 1)) { time in
                         Text(call.brief(at: time.date))
                             .font(.subheadline.bold())
@@ -67,9 +71,10 @@ struct TalkBar: View {
                             .minimumScaleFactor(isAboveTabs ? 0.8 : 1)
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityLabel(call.spoken(at: time.date))
                     }
                 }
-                .padding(.leading, 16)
+                .padding(.leading, 14)
                 .padding(.vertical, isAboveTabs ? 0 : 6)
                 .frame(minHeight: isAboveTabs ? Self.side : Self.height)
                 .contentShape(.rect)
@@ -93,9 +98,12 @@ struct TalkBar: View {
     /// Why it's over, if there's something to say about that.
     private func ending(_ call: TalkCall) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: call.state == .failed ? "exclamationmark.triangle.fill" : "phone.down.fill")
-                .foregroundStyle(call.state == .failed ? Shade.warning : isInBox ? .words : Shade(.white))
-                .accessibilityHidden(true)
+            if call.state == .failed {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Shade.warning)
+                    .accessibilityHidden(true)
+            } else {
+                OrbView(talk, side: Self.orb)
+            }
             Text(call.reason ?? "Ended")
                 .font(.subheadline.bold())
                 .minimumScaleFactor(isAboveTabs ? 0.7 : 1)
@@ -147,21 +155,6 @@ private struct EndTalkStyle: ButtonStyle {
     }
 }
 
-/// Follows who speaks, without the rest of the bar being laid out again.
-private struct TalkBarEdge<Outline: InsettableShape>: ViewModifier {
-    let talk: PageTalk
-    let shape: Outline
-    let isThere: Bool
-
-    func body(content: Content) -> some View {
-        let voice = TalkVoice(talk)
-        content.overlay {
-            shape.strokeBorder(voice.shade.opacity(voice == .nobody ? 0.35 : 0.8), lineWidth: isThere ? 1.5 : 0)
-                .allowsHitTesting(false)
-        }
-    }
-}
-
 extension TalkCall {
     /// What the bar says: the last thing said, or why nothing is.
     func brief(at date: Date) -> String {
@@ -171,8 +164,15 @@ extension TalkCall {
         default: break
         }
         if let silence = silence(at: date) { return silence }
-        if muted, state != .speaking { return "Muted" }
+        if OrbState(self) == .muted { return OrbState.muted.title }
         return lines.last?.text ?? "Say something"
+    }
+
+    /// The same with the state before it, unless it says that itself.
+    func spoken(at date: Date) -> String {
+        let words = brief(at: date)
+        let state = OrbState(self)
+        return state == .connecting || words == state.title ? words : "\(state.title), \(words)"
     }
 }
 

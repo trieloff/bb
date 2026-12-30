@@ -106,10 +106,20 @@
             #expect(CarPlan.Voice(line) == .connecting)
             line.receive(#"{"type":"ready"}"#)
             #expect(CarPlan.Voice(line) == .listening)
+            line.receive(#"{"type":"working","isWorking":true}"#)
+            #expect(CarPlan.Voice(line) == .working)
+            line.receive(#"{"type":"working","isWorking":false}"#)
+            #expect(CarPlan.Voice(line) == .listening)
             line.setMuted(true)
             #expect(CarPlan.Voice(line) == .muted)
             line.hangUp()
             #expect(CarPlan.Voice(line) == nil)
+        }
+
+        /// CarPlay shows nothing for a picture that's missing, and takes no more than five states.
+        @Test func hasTheOrbForEveryState() {
+            #expect(CarPlan.Voice.allCases.map { CarSign.files(of: $0).count } == [30, 24, 30, 36, 1])
+            #expect(CarSign.voice(.muted).size == CGSize(width: 150, height: 150))
         }
 
         @Test func saysWhatKeepsItFromTheServer() async {

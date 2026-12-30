@@ -181,8 +181,7 @@ extension Shade {
     static let talkGround = Shade(
         Color(hex: 0x06121C), dark: Color(hex: 0x06121C), glass: .black.opacity(0.5))
     static let talkBar = Shade(Color(hex: 0x0E2438))
-    /// Around it all while bb speaks, and its words.
-    static let talkRing = Shade(Color(hex: 0x79BDF0))
+    static let talkEdge = Shade(Color(hex: 0x79BDF0)).opacity(0.35)
     static let talkWords = Shade(Color(hex: 0xD3E9FA))
     static let hangUp = Shade(Color(hex: 0xD93025))
 }

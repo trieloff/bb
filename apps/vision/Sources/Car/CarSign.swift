@@ -6,28 +6,22 @@ import SwiftUI
 enum CarSign {
     // MARK: - The talk
 
-    /// As on the watch: a disc that's largest while bb speaks. CarPlay takes 150 points.
+    /// The orb, by the states of the talk. The frames are files, as iOS may refuse to draw
+    /// them while the iPhone is locked. One set goes with light and dark.
     static func voice(_ state: CarPlan.Voice) -> UIImage {
-        switch state {
-        case .connecting: disc("ellipsis", 116, in: quiet)
-        case .listening: disc("waveform", 128, in: .suggestion)
-        case .speaking: disc("waveform", 150, in: .suggestion)
-        case .muted: disc("microphone.slash.fill", 116, in: quiet)
+        let frames = files(of: state).compactMap { file in
+            (try? Data(contentsOf: file)).flatMap { UIImage(data: $0, scale: 2) }
         }
+        guard frames.count > 1, !UIAccessibility.isReduceMotionEnabled else {
+            return frames.isEmpty ? UIImage() : frames[Int(state.orb.still * Double(frames.count))]
+        }
+        return UIImage.animatedImage(with: frames, duration: state.orb.loop) ?? frames[0]
     }
 
-    private static let quiet = Shade(Color(hex: 0x5B6B78), dark: Color(hex: 0x4A5865))
-
-    private static func disc(_ name: String, _ size: Double, in shade: Shade) -> UIImage {
-        both { style in
-            let sign = draw(name, size: size * 0.36, side: size, .white)
-            return UIGraphicsImageRenderer(size: CGSize(width: 150, height: 150)).image { context in
-                let place = CGRect(x: (150 - size) / 2, y: (150 - size) / 2, width: size, height: size)
-                UIColor(shade.color(in: style)).setFill()
-                context.cgContext.fillEllipse(in: place)
-                sign.draw(in: place)
-            }
-        }
+    static func files(of state: CarPlan.Voice) -> [URL] {
+        (Bundle.main.urls(forResourcesWithExtension: "heic", subdirectory: "Orb") ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("\(state.rawValue)-") }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
     /// The icon's blue and green, softly behind the talk.
@@ -134,16 +128,5 @@ enum CarSign {
         both.register(picture(.light), with: UITraitCollection(userInterfaceStyle: .light))
         both.register(picture(.dark), with: UITraitCollection(userInterfaceStyle: .dark))
         return both.image(with: .current)
-    }
-
-    /// In the middle of a square.
-    private static func draw(_ name: String, size: Double, side: Double, _ color: UIColor) -> UIImage {
-        let look = UIImage.SymbolConfiguration(pointSize: size, weight: .semibold)
-        guard let sign = UIImage(systemName: name, withConfiguration: look)?.withTintColor(color) else { return UIImage() }
-        let scale = min(1, side / max(sign.size.width, sign.size.height))
-        let (width, height) = (sign.size.width * scale, sign.size.height * scale)
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
-            sign.draw(in: CGRect(x: (side - width) / 2, y: (side - height) / 2, width: width, height: height))
-        }
     }
 }
