@@ -103,4 +103,6 @@ In the app `OrbView` takes an `OrbArrival`. With one it fills the room it's give
 - `.meets` gives way once the state is more than connecting: at once if it was so from the start, else in 0.12 s.
 - Until there's a talk it's connecting, and on its way back it stays what it was. So end the talk and set `isHere`
   to false together, and take the view away after `OrbWay.back`.
+- All orbs of a talk share an `OrbMemory`, so that one takes over from another unseen. `OrbFlight` moves the one
+  that goes from a button to its place and back.
 - With Reduce Motion the sign and the orb fade into each other.

@@ -9,11 +9,34 @@ extension OrbState {
     }
 }
 
-extension OrbView {
-    init(_ talk: PageTalk, side: Double, arrival: OrbArrival? = nil) {
-        self.init(state: OrbState(talk.call), side: side, subject: talk.mirrored, arrival: arrival) {
-            talk.call?.state == .speaking ? talk.levels.output : talk.levels.input
+extension PageTalk {
+    /// Of whoever is heard.
+    var level: Double { call?.state == .speaking ? levels.output : levels.input }
+}
+
+/// The orb where a talk is shown. While it's on its way from the button or back, this keeps
+/// its place free.
+struct TalkSign: View {
+    @Environment(\.colorScheme) private var scheme
+    let talk: PageTalk
+    let side: Double
+    @State private var id = UUID()
+
+    private var flight: OrbFlight { talk.flight }
+
+    var body: some View {
+        OrbView(
+            state: OrbState(talk.call), side: side, subject: talk.mirrored, arrival: flight.inPlace,
+            memory: talk.orb
+        ) { talk.level }
+        .frame(width: side, height: side)
+        .opacity(flight.trip == nil ? 1 : 0)
+        // Both would be seen while one fades.
+        .animation(nil, value: flight.trip == nil)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            flight.sit(id, at: .init(frame: $0, isLight: scheme == .light))
         }
+        .onDisappear { flight.rise(id) }
     }
 }
 
@@ -26,7 +49,7 @@ struct TalkOrb: View {
             if room.size.height >= 1 {
                 VStack(spacing: TalkRoom.gap) {
                     GeometryReader { place in
-                        OrbView(talk, side: min(place.size.width, place.size.height))
+                        TalkSign(talk: talk, side: min(place.size.width, place.size.height))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     Text(OrbState(talk.call).title)

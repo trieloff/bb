@@ -63,7 +63,7 @@ struct TalkBar: View {
                 withAnimation(.unlessStill(.snappy)) { talk.isFull = true }
             } label: {
                 HStack(spacing: 11) {
-                    OrbView(talk, side: Self.orb).modifier(Darkened(isDark: !isInBox))
+                    TalkSign(talk: talk, side: Self.orb).modifier(Darkened(isDark: !isInBox))
                     TimelineView(.periodic(from: .now, by: 1)) { time in
                         Text(call.brief(at: time.date))
                             .font(.subheadline.bold())
@@ -102,7 +102,7 @@ struct TalkBar: View {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Shade.warning)
                     .accessibilityHidden(true)
             } else {
-                OrbView(talk, side: Self.orb)
+                TalkSign(talk: talk, side: Self.orb)
             }
             Text(call.reason ?? "Ended")
                 .font(.subheadline.bold())

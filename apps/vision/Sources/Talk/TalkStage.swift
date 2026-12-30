@@ -13,7 +13,10 @@ struct TalkStage: ViewModifier {
     /// Once for a window, whose sheet has the same talk.
     @ViewBuilder
     private var about: some View {
-        if let shell, !isInSheet { OrbAbout(shell: shell).id(ObjectIdentifier(shell)) }
+        if let shell, !isInSheet {
+            OrbAbout(shell: shell).id(ObjectIdentifier(shell))
+            OrbSky(shell: shell)
+        }
     }
 
     #if os(visionOS)
@@ -67,11 +70,14 @@ struct TalkStage: ViewModifier {
                     if let shell { TalkCover(shell: shell) }
                 }
                 // Whoever has the voice open a page or a thread wants to see it.
-                .onChange(of: hasSheet) { if hasSheet, !isInSheet { shell?.talk.isFull = false } }
+                .onChange(of: hasSheet) { if hasSheet, !isInSheet { makeSmall() } }
                 .onChange(of: shell?.thread?.threadID) {
-                    if coversAll { shell?.talk.isFull = false }
+                    if coversAll { makeSmall() }
                 }
         }
+
+        /// The window still opens the thread it had while the talk it was opened for is awaited.
+        private func makeSmall() { if shell?.talk.isAwaited == false { shell?.talk.isFull = false } }
 
         private var covering: Binding<Bool> {
             // The system also lets it go when an iPhone Duo opens, and the talk is

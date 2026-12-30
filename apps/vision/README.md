@@ -927,6 +927,14 @@ the talk goes on whatever the app shows.
   card and what's said get their room first (`TalkRoom`): the orb takes what they leave, and
   without enough for it, it's small beside the time. [Orb](Orb/README.md) has its shapes, times
   and colours for every surface.
+- `OrbFlight` has the orb's way from the button that began a talk, and back once it's over. Bars,
+  sheets and covers can't grow into each other, so one orb goes over all of them (`OrbSky`), and
+  `TalkSign` keeps its place free meanwhile. It turns round wherever it is, and is gone after
+  2.5 s whatever happens. The system says where the button is (`frame(ofBarButton:)`). With Reduce
+  Motion, and on Apple Vision Pro, it becomes the orb where it's shown.
+- Opened for a talk by Siri, Shortcuts or the Action button, the app shows the talk right away
+  (`PageTalk.expect`), with the icon over it that becomes the orb. The page starts the call as soon
+  as it can. If it can't within 20 seconds, or you hang up before, the talk is gone again.
 - `OrbAbout` reads what the talk is about, once for a window, and leaves it in `PageTalk.mirrored`
   for every orb: the metal mirrors the thread's pictures, or its drawing, in its colours. About no
   thread, or one of another server than the one in view, it has the icon's light.

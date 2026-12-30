@@ -64,11 +64,11 @@ private struct PluginToolbarButton: View {
                 } label: {
                     label
                 } primaryAction: {
-                    shell.run(item)
+                    press()
                 }
             } else {
                 Button(role: item.isDestructive ? .destructive : nil) {
-                    shell.run(item)
+                    press()
                 } label: {
                     label
                 }
@@ -79,6 +79,11 @@ private struct PluginToolbarButton: View {
         .accessibilityLabel(item.title)
         .accessibilityAddTraits(item.isOn ? .isSelected : [])
         .help(item.title)
+    }
+
+    private func press() {
+        if item.beginsTalk { shell.talk.flight.press() }
+        shell.run(item)
     }
 
     private var label: some View {

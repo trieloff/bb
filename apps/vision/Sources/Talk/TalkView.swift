@@ -406,7 +406,7 @@ private struct TalkClock: View {
     var body: some View {
         HStack(spacing: 8) {
             if hasOrb {
-                OrbView(talk, side: 28)
+                TalkSign(talk: talk, side: 28)
                     .accessibilityElement()
                     .accessibilityLabel(OrbState(talk.call).title)
                     // It's written beside it then.
