@@ -226,10 +226,12 @@ private final class Server: @unchecked Sendable {
 
 @MainActor
 struct SearcherTests {
-    private static func row(_ id: String, _ title: String, archivedAt: String = "null") -> String {
+    private static func row(
+        _ id: String, _ title: String, archivedAt: String = "null", at time: Int = 1_800_000_000_000
+    ) -> String {
         """
         {"id":"\(id)","projectId":"a","title":"\(title)","runtime":{"displayStatus":"idle"},
-         "latestAttentionAt":1800000000000,"lastReadAt":1800000000000,"updatedAt":0,"archivedAt":\(archivedAt)}
+         "latestAttentionAt":\(time),"lastReadAt":1800000000000,"updatedAt":0,"archivedAt":\(archivedAt)}
         """
     }
 
@@ -281,6 +283,37 @@ struct SearcherTests {
         #expect(searcher.parts[.files]?.found?.places == ["A"])
         #expect(server.paths.contains { $0.contains("projects/b/paths") })
         #expect(server.paths.contains { $0.hasSuffix("environmentId=env_t1") })
+    }
+
+    @Test func archivedThreadsStandAmongTheOthers() async {
+        func result(_ id: String, _ time: Int, isArchived: Bool = false, saidAt seq: Int) -> String {
+            """
+            {"thread":\(Self.row(id, id, archivedAt: isArchived ? "1" : "null", at: time)),"matches":[
+              {"sourceKind":"title","text":"\(id)","highlightRanges":[],"sourceSeq":null},
+              {"sourceKind":"user_message","text":"dark","highlightRanges":[],"sourceSeq":\(seq)}]}
+            """
+        }
+        server.set(
+            "threads/search",
+            .success(
+                """
+                {"active":{"total":2,"totalCapped":false,"results":[
+                  \(result("new", 4, saidAt: 900)),\(result("old", 2, saidAt: 70))]},
+                 "archived":{"total":2,"totalCapped":false,"results":[
+                  \(result("done", 3, isArchived: true, saidAt: 8)),
+                  \(result("about", 1, isArchived: true, saidAt: 1))]}}
+                """))
+        await find(.init("dark"))
+        #expect(ids(.threads) == ["new", "done", "old", "about"].map(Finding.ID.thread))
+        // A title with all the words comes before later ones with some.
+        await find(.init("bo ab"))
+        #expect(ids(.threads) == ["about", "new", "done", "old"].map(Finding.ID.thread))
+        await find(.init("dark"))
+        // What began with the words comes before what only mentions them.
+        #expect(
+            ids(.messages) == [
+                .message("about", 1), .message("new", 900), .message("done", 8), .message("old", 70),
+            ])
     }
 
     @Test func oneThatFailsLeavesTheOthersAlone() async {

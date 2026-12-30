@@ -122,11 +122,7 @@ final class SharingDesk: Identifiable {
             case .new:
                 guard let projectID else { return nil }
                 struct Begun: Decodable { let id, projectId: String }
-                // Everything else is as the project usually has it.
-                let body: [String: Any] = [
-                    "projectId": projectID, "origin": "app", "input": try await input(in: projectID),
-                    "environment": ["type": "project-default"],
-                ]
+                let body = Self.opening(try await input(in: projectID), in: projectID)
                 let answer = try await server.post("threads", Self.json(body))
                 AppGroup.sharingProject = projectID
                 let begun = try JSONDecoder().decode(Begun.self, from: answer)
@@ -136,6 +132,14 @@ final class SharingDesk: Identifiable {
             problem = error.localizedDescription
             return nil
         }
+    }
+
+    /// What begins a thread, with everything else as the project usually has it.
+    static func opening(_ input: [[String: Any]], in project: String) -> [String: Any] {
+        [
+            "projectId": project, "origin": "app", "input": input,
+            "environment": ["type": "project-default"],
+        ]
     }
 
     /// The message as bb takes it.

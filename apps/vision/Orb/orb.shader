@@ -1,0 +1,209 @@
+// DoubbleV's orb, for Metal and for WebGL 2 alike. What differs between the two is in
+// the few lines the host puts in front (OrbTokens.h, or OrbRenderer.swift by itself), along
+// with the colours and times of orb.json.
+//
+// A drop of liquid metal whose skin carries the voice.
+//
+// `p` is the place in the picture: -1 to 1 both ways, y up. All motion comes from whole
+// cycles per loop, so every loop closes by itself.
+
+struct Orb {
+    float from, to;  // two states, and how far it is from one to the other
+    float blend;
+    float time;      // seconds
+    float day;       // 1 on a light ground
+    float fine;      // one pixel, in units of p
+    float small;     // 1 below 32 points
+    vec4 early, late; // the level now, and at 7 moments before
+};
+
+#define TAU 6.2831853
+
+float loopOf(float s) {
+    return s < 0.5 ? LOOP_CONNECTING : s < 1.5 ? LOOP_LISTENING : s < 2.5 ? LOOP_WORKING : LOOP_SPEAKING;
+}
+float phaseOf(float s, float time) { return fract(time / loopOf(s)); }
+float glowOf(float s) {
+    return s < 0.5 ? GLOW_CONNECTING : s < 1.5 ? GLOW_LISTENING : s < 2.5 ? GLOW_WORKING : s < 3.5 ? GLOW_SPEAKING : 0.0;
+}
+float dullOf(float s) { return s > 3.5 ? 1.0 : 0.0; }
+
+/// The level a while ago; 0 is now, 1 the oldest.
+float levelAt(Orb o, float ago) {
+    float x = clamp(ago, 0.0, 1.0) * 7.0;
+    float sum = 0.0, all = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float d = abs(x - float(i));
+        float w = d < 0.5 ? 0.75 - d * d : d < 1.5 ? 0.5 * (1.5 - d) * (1.5 - d) : 0.0;
+        sum += w * (i < 4 ? o.early[i] : o.late[i - 4]);
+        all += w;
+    }
+    return sum / all;
+}
+
+float softMin(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+float capsule(vec2 p, vec2 a, vec2 b, float r) {
+    vec2 q = p - a, d = b - a;
+    return length(q - d * clamp(dot(q, d) / max(dot(d, d), 1e-5), 0.0, 1.0)) - r;
+}
+
+/// A crossed-out microphone, about 1 high: x is the sign, y the gap around its stroke.
+vec2 microphone(vec2 p) {
+    float head = capsule(p, vec2(0.0, 0.0), vec2(0.0, 0.26), 0.135);
+    vec2 q = p - vec2(0.0, 0.03);
+    float cup = abs(length(q) - 0.265) - 0.036;
+    cup = max(cup, q.y);
+    float foot = capsule(p, vec2(0.0, -0.26), vec2(0.0, -0.40), 0.036);
+    foot = min(foot, capsule(p, vec2(-0.13, -0.41), vec2(0.13, -0.41), 0.036));
+    float sign = min(head, min(cup, foot));
+    float gap = capsule(p, vec2(-0.40, 0.42), vec2(0.40, -0.42), 0.088);
+    float stroke = capsule(p, vec2(-0.40, 0.42), vec2(0.40, -0.42), 0.042);
+    return vec2(min(max(sign, -gap), stroke), stroke);
+}
+
+vec4 over(vec4 a, vec4 b) { return a + b * (1.0 - a.a); }
+
+/// The light around it, gone before the edge of the picture.
+vec4 glow(Orb o, vec2 p, float away, float strength) {
+    float r = length(p);
+    float near = exp(-max(away, 0.0) * mix(6.5, 8.0, o.day));
+    float a = near * (1.0 - smoothstep(0.70, 0.985, r)) * strength * (1.0 - o.small);
+    vec3 blue = mix(BLUE, BLUE_DEEP, o.day), green = mix(GREEN, GREEN_DEEP, o.day);
+    vec3 c = mix(green, blue, smoothstep(-0.5, 0.5, p.y));
+    return vec4(c, 1.0) * a * mix(0.75, 0.55, o.day);
+}
+
+float dropOf(float s, vec3 p, Orb o) {
+    float t = TAU * phaseOf(s, o.time);
+    if (s < 0.5) {
+        // Five drops touch the one in the middle and part again. They are never quite one:
+        // that is what listening looks like, and what comes next.
+        float apart = 0.80 + 0.20 * cos(t);
+        float d = length(p) - mix(0.40, 0.15, apart);
+        for (int i = 0; i < 5; i++) {
+            float a = TAU * (float(i) + phaseOf(s, o.time)) / 5.0 + 0.3;
+            vec3 c = vec3(cos(a), sin(a), 0.0) * mix(0.10, 0.52, apart);
+            d = softMin(d, length(p - c) - mix(0.20, 0.155, apart), 0.20);
+        }
+        return d;
+    }
+    if (s < 1.5) {
+        // Round. Rings run from the edge to the middle: it takes in what it hears.
+        float R = 0.545 + 0.010 * sin(t);
+        float u = length(p.xy) / R;
+        float heard = levelAt(o, 1.0 - u);
+        float ring = sin(TAU * 1.45 * u * (0.72 + 0.28 * u) + t);
+        float height = (0.010 + 0.046 * heard) * ring * smoothstep(0.05, 0.62, u) * (1.0 - 0.7 * smoothstep(0.8, 1.0, u));
+        return length(p) - R - height * (1.0 - o.small);
+    }
+    if (s < 2.5) {
+        // It lets go of the middle and runs around as a ring, thick on one side.
+        float a = atan2(p.y, p.x) + t;
+        // The middle has no side, which matters while it closes into a ball.
+        float side = 0.5 + 0.5 * cos(a);
+        float thick = 0.105 + 0.075 * side * side * smoothstep(0.05, 0.30, length(p.xy)) + 0.02 * o.small;
+        vec2 q = vec2(length(p.xy) - 0.43, p.z);
+        return length(q) - thick;
+    }
+    if (s < 3.5) {
+        // It swells, and its skin swings.
+        float r = length(p);
+        vec3 n = p / max(r, 0.001);
+        float u = length(n.xy);
+        float loud = levelAt(o, 0.15 + 0.6 * u);
+        float a = atan2(p.y, p.x);
+        float edge = u * u * u;
+        // Few, wide bulges that swap places, so that it stays a bubble and never a star.
+        float swing = edge * (0.52 * cos(2.0 * a + 0.9) * sin(2.0 * t) + 0.58 * cos(3.0 * a - 1.1) * cos(3.0 * t)
+                            + 0.40 * cos(4.0 * a + 0.4) * sin(4.0 * t + 1.0) + 0.20 * cos(6.0 * a + 2.0) * cos(5.0 * t));
+        float skin = sin(4.0 * n.x + 1.3 + t) * sin(4.4 * n.y - 2.0 * t + 0.2) * (1.0 - 0.7 * edge);
+        float R = 0.565 + 0.065 * loud - 0.09 * o.small;
+        return r - R - (0.012 + 0.118 * loud) * (1.0 * swing + 0.34 * skin);
+    }
+    if (s < 4.5) {
+        // Sunk down, flat and still.
+        vec3 e = vec3(0.60, 0.485, 0.17);
+        vec3 q = p - vec3(0.0, -0.03, 0.0);
+        float k = length(q / e);
+        return k * (k - 1.0) / max(length(q / (e * e)), 0.001);
+    }
+    return length(p) - 0.15;
+}
+
+float drop(vec3 p, Orb o) {
+    float scale = 1.1;
+    p /= scale;
+    float a = dropOf(o.from, p, o);
+    if (o.blend <= 0.0) { return a * scale; }
+    float b = dropOf(o.to, p, o);
+    // On the way, both flow into each other instead of crossing over.
+    float m = o.blend;
+    return (mix(a, b, m) - 0.05 * m * (1.0 - m)) * scale;
+}
+
+/// What the metal mirrors: the icon's blue above, its green below, a dark line between
+/// them, and two lamps.
+vec3 room(vec3 r, float day) {
+    float y = r.y + 0.10 * r.x;
+    // Steep steps from light to dark are what makes it metal.
+    vec3 sky = mix(LIGHT, BLUE_PALE, smoothstep(0.00, 0.12, y));
+    sky = mix(sky, BLUE, smoothstep(0.10, 0.34, y));
+    sky = mix(sky, NAVY, smoothstep(0.34, 0.72, y));
+    sky = mix(sky, BLUE_LIGHT, smoothstep(0.80, 1.0, y));
+    vec3 ground = mix(NAVY_DEEP, GREEN_RIM, smoothstep(0.12, 0.36, -y));
+    ground = mix(ground, GREEN, smoothstep(0.34, 0.56, -y));
+    ground = mix(ground, GREEN_PALE, 0.80 * smoothstep(0.60, 0.80, -y));
+    ground = mix(ground, GREEN_DEEP, smoothstep(0.84, 1.0, -y));
+    vec3 c = mix(ground, sky, smoothstep(-0.03, 0.03, y));
+    // Behind the viewer it is dim, so that the middle has depth.
+    c *= mix(1.0, 0.72, smoothstep(0.55, 1.0, r.z));
+    float lamp = smoothstep(0.30, 0.16, abs(r.x + 0.42)) * smoothstep(0.34, 0.16, abs(r.y - 0.60)) * smoothstep(-0.1, 0.2, r.z);
+    float strip = smoothstep(0.16, 0.05, abs(r.x - 0.78)) * smoothstep(0.75, 0.35, abs(r.y - 0.05)) * smoothstep(-0.5, 0.0, r.z);
+    c = mix(c, vec3(1.0), 0.96 * lamp);
+    c = mix(c, LIGHT, 0.75 * strip);
+    // The far side: dark against a light ground, bright against a dark one.
+    float rim = smoothstep(-0.35, -0.95, r.z);
+    return mix(c, mix(mix(BLUE_LIGHT, GREEN_LIGHT, smoothstep(0.25, -0.25, r.y)), mix(BLUE_RIM, GREEN_RIM, smoothstep(0.25, -0.25, r.y)) * 0.55, day), rim * mix(0.6, 0.85, day));
+}
+
+vec4 orb(Orb o, vec2 p) {
+    float z = 0.80, nearest = 10.0, at = 0.0;
+    for (int i = 0; i < 40; i++) {
+        float d = drop(vec3(p, z), o);
+        if (d < nearest) { nearest = d; at = z; }
+        if (d < 0.0015 || z < -0.3) { break; }
+        z -= max(d * 0.72, 0.004);
+    }
+    float body = 1.0 - smoothstep(0.0, 1.6 * o.fine, nearest - 0.0015);
+    float dull = mix(dullOf(o.from), dullOf(o.to), o.blend);
+    float loud = levelAt(o, 0.2);
+    float shine = mix(glowOf(o.from), glowOf(o.to), o.blend) * (0.65 + 0.5 * loud);
+    vec4 light = glow(o, p, nearest, shine);
+    // Something light needs a shadow by day.
+    light = over(light, vec4(NAVY_DEEP, 1.0) * 0.16 * o.day * exp(-max(nearest, 0.0) * 22.0) * (1.0 - smoothstep(0.7, 0.95, length(p))) * (1.0 - o.small));
+    if (body <= 0.0) { return light; }
+
+    vec3 q = vec3(p, at);
+    float e = 0.004;
+    float here = drop(q, o);
+    vec3 n = normalize(vec3(
+        drop(q + vec3(e, 0.0, 0.0), o) - here, drop(q + vec3(0.0, e, 0.0), o) - here,
+        drop(q + vec3(0.0, 0.0, e), o) - here));
+    vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
+    vec3 c = room(r, o.day);
+
+    // Dull: it mirrors nothing, and only has a light side.
+    float lit = 0.5 + 0.5 * dot(n, normalize(vec3(-0.35, 0.75, 0.55)));
+    vec3 lead = mix(DULL_DEEP * mix(0.75, 0.95, o.day), DULL, lit * lit);
+    c = mix(c, lead, dull);
+    float isMuted = (abs(o.from - 4.0) < 0.5 ? 1.0 - o.blend : 0.0) + (abs(o.to - 4.0) < 0.5 ? o.blend : 0.0);
+    if (isMuted > 0.0) {
+        float sign = microphone((p + vec2(0.0, 0.03)) / 0.72).x * 0.72;
+        c = mix(c, vec3(1.0), isMuted * (1.0 - smoothstep(-o.fine, o.fine, sign)));
+    }
+    return over(vec4(c, 1.0) * body, light);
+}

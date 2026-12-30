@@ -78,7 +78,6 @@ struct TalkStage: ViewModifier {
                 TalkView(shell: shell, layout: .panel)
                     .frame(width: 440)
                     .background(Shade.talkGround, in: shape)
-                    .overlay { TalkRing(talk: shell.talk, shape: shape) }
                     .shadow(color: .black.opacity(0.4), radius: 35, y: 12)
                     // Below the bar, whose buttons stay in use.
                     .padding(.top, max(60, places.barEnd - frame.minY + 8))
@@ -88,10 +87,7 @@ struct TalkStage: ViewModifier {
             } else {
                 TalkView(shell: shell, layout: .screen)
                     .frame(width: fold?.frame.minX ?? frame.width / 2)
-                    .background {
-                        Rectangle().fill(Shade.talkGround).ignoresSafeArea()
-                            .overlay { TalkRing(talk: shell.talk, shape: Rectangle()).ignoresSafeArea() }
-                    }
+                    .background { Rectangle().fill(Shade.talkGround).ignoresSafeArea() }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.move(edge: .leading))
             }
@@ -110,10 +106,6 @@ struct TalkStage: ViewModifier {
                 TalkCoverContent(shell: shell, fold: fold)
             }
             .background { Rectangle().fill(Shade.talkGround).ignoresSafeArea() }
-            .overlay {
-                TalkRing(talk: shell.talk, shape: ConcentricRectangle(corners: .concentric, isUniform: false))
-                    .ignoresSafeArea()
-            }
             // The page keeps its microphone only while it's in a window, and this
             // one takes the place of the one it's in.
             .background { PageParking(shell: shell) }

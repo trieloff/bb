@@ -1,0 +1,74 @@
+# DoubbleV's orb
+
+`orb.json` has the states, titles, colours, times and sizes. `orb.shader` has the shapes and the light, in a
+language that is both Metal and WebGL 2. All else only feeds them:
+
+| File                            | For                                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------------------- |
+| `OrbTokens.h`, `OrbState.swift` | Written from `orb.json`: the shader's colours and times, the views' states                    |
+| `Orb.metal`                     | iPhone, iPad, Mac, Apple Vision Pro: SwiftUI's `colorEffect`, for `OrbView` in `Sources/Talk` |
+| `OrbOrder.swift`                | Which state shows when several are true                                                       |
+| `OrbRenderer.swift`             | Pictures: CarPlay's frames, the watch's sheet, stills                                         |
+| `tools/watch.swift`             | Writes the watch's pictures                                                                   |
+| `tools/orb.swift`               | Writes what's written from `orb.json` and the frames, and checks seams, edges and sizes       |
+
+After a change to `orb.json`, build the tool as its first line says and run `orb tokens .`; a unit test
+fails until then. A change of the states, colours or times also needs CarPlay's frames and the watch's pictures
+anew.
+
+`orb.json` and `orb.shader` are the one source for every surface. The browser's control in bb-audio has a copy of them.
+
+## States
+
+|            | It does                                               | Loop  | CarPlay's frames                     |
+| ---------- | ----------------------------------------------------- | ----- | ------------------------------------ |
+| Connecting | six drops touch and part, never quite one             | 2.4 s | 30 (12.5 a second)                   |
+| Listening  | round; rings run from the edge to the middle          | 2.0 s | 24 (12)                              |
+| Working    | a ring with a thick side that runs around             | 2.4 s | 30 (12.5)                            |
+| Speaking   | large; the skin swings, from the middle out           | 2.4 s | 36 (15)                              |
+| Muted      | flat, dull and still, with the crossed-out microphone | –     | 1                                    |
+| Ended      | one small dull drop                                   | –     | not in CarPlay: its talk view closes |
+
+When several are true: connecting, speaking, working, muted, listening.
+
+## CarPlay
+
+`UIImage.animatedImage(with: frames, duration: loop)` at scale 2, also on a 3x screen, `repeats: true`. No
+`UIImageAsset`: the one set works on both grounds. Five states are the most CarPlay takes, and these are five.
+Order them connecting first. With Reduce Motion, give it the frame at `still * frames` alone.
+
+The frames lie in `../Sources/Car/Orb`. After a change to `orb.json` or `orb.shader`, make them anew there with
+`orb frames`; the top of `tools/orb.swift` says how.
+
+Send the frames as files. Drawing them in the app needs the GPU, which iOS may refuse while the phone is locked.
+
+## Apple Watch
+
+SwiftUI's shaders are unavailable on watchOS, so the watch has pictures of 222 px with alpha, in `Watch/Orb`: ten
+phases a second, and for listening and speaking at four levels (0, 1/3, 2/3, 1). They're 225 in 3 MB. A state is
+one HEIC with many pictures in it. The watch decodes one when it's first shown and keeps those of the state in view,
+19 MB for speaking, the largest. `OrbReel.swift` picks two and fades between them. With the wrist down it's
+the still at 45 %.
+
+After a change to `orb.json` or `orb.shader`, make them anew, here in `Orb`:
+
+```sh
+tool=$(mktemp -d)/orb
+swiftc -O -parse-as-library OrbRenderer.swift tools/*.swift -o "$tool"
+"$tool" watch . ../Watch/Orb
+```
+
+## Where the level comes from
+
+| Surface                    | Level                               | Working                                                |
+| -------------------------- | ----------------------------------- | ------------------------------------------------------ |
+| App (`PageTalk.levels`)    | input and output, about 15 a second | there, as `.thinking`                                  |
+| Watch (`OpenLine.level`)   | about 10 a second                   | there, as `OpenLine.isWorking`                         |
+| CarPlay (`OpenLine`)       | known, but CarPlay can't show it    | the same                                               |
+| Browser (`voice.levels()`) | at any time                         | `state.thinking` is there; `statusText` doesn't use it |
+| Live Activity, widgets     | none needed                         | the app has none for the talk yet                      |
+
+## Widgets
+
+In a tinted widget keep the picture in full colour (`widgetAccentedRenderingMode(.fullColor)`), or its light and
+dark go.
