@@ -1,0 +1,900 @@
+{
+  "ok": true,
+  "result": {
+    "diagram": {
+      "title": "Buying a ticket",
+      "box": [-10, -10, 485, 640.9],
+      "shapes": [
+        {
+          "kind": "text",
+          "x": 80,
+          "y": 24.2,
+          "size": 12,
+          "weight": 600,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Customer", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": null
+        },
+        {
+          "kind": "text",
+          "x": 308.5,
+          "y": 24.2,
+          "size": 12,
+          "weight": 600,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Travel agency", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M156,8 L156,590.5",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": [8, 6],
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M80,54.4 L80,79.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 0
+        },
+        {
+          "kind": "path",
+          "d": "M80,111.3 L80,120.3 Q80,130.5 90.2,130.5 L193.8,130.5 Q204,130.5 204,140.7 L204,149.7",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 1
+        },
+        {
+          "kind": "path",
+          "d": "M204,165.7 L204,190.7",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 2
+        },
+        {
+          "kind": "path",
+          "d": "M232,222.7 L232,247.7",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 3
+        },
+        {
+          "kind": "path",
+          "d": "M232,263.7 L232,272.7 Q232,287.7 247,287.7 L337.6,287.7 Q357.6,287.7 357.6,307.7 L357.6,323.2",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 4
+        },
+        {
+          "kind": "path",
+          "d": "M232,263.7 L232,311.7",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 5
+        },
+        {
+          "kind": "path",
+          "d": "M340.1,332.2 L340.1,341.2 Q340.1,356.1 325.2,356.1 L283.2,356.1 Q277,356.1 277,362.4 L277,368.6",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 6
+        },
+        {
+          "kind": "path",
+          "d": "M277,384.6 L277,409.6",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 7
+        },
+        {
+          "kind": "path",
+          "d": "M204,441.6 L204,466.6",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 8
+        },
+        {
+          "kind": "path",
+          "d": "M374,332.2 L374,368.6",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 9
+        },
+        {
+          "kind": "path",
+          "d": "M374,384.6 L374,409.6",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 10
+        },
+        {
+          "kind": "path",
+          "d": "M385,441.6 L385,447.9 Q385,454.1 378.7,454.1 L321.2,454.1 Q315,454.1 315,460.3 L315,466.6",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 11
+        },
+        {
+          "kind": "path",
+          "d": "M315,482.6 L315,491.6 Q315,500.6 306,500.6 L105.9,500.6 Q101.4,500.6 101.4,505.1 L101.4,509.6",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 12
+        },
+        {
+          "kind": "path",
+          "d": "M204,482.6 L204,487.1 Q204,491.6 199.5,491.6 L67.6,491.6 Q58.6,491.6 58.6,500.6 L58.6,509.6",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 13
+        },
+        {
+          "kind": "path",
+          "d": "M80,541.6 L80,566.5",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 14
+        },
+        {
+          "kind": "path",
+          "d": "M80,79.4 L76.5,72.4 L83.5,72.4 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M204,149.7 L200.5,142.7 L207.5,142.7 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M204,190.7 L200.5,183.7 L207.5,183.7 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M232,247.7 L228.5,240.7 L235.5,240.7 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M357.6,323.2 L354.1,316.2 L361.1,316.2 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M232,311.7 L228.5,304.7 L235.5,304.7 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M277,368.6 L273.5,361.6 L280.5,361.6 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M277,409.6 L273.5,402.6 L280.5,402.6 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M204,466.6 L200.5,459.6 L207.5,459.6 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M374,368.6 L370.5,361.6 L377.5,361.6 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M374,409.6 L370.5,402.6 L377.5,402.6 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M315,466.6 L311.5,459.6 L318.5,459.6 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M101.4,509.6 L97.9,502.6 L104.9,502.6 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M58.6,509.6 L55.1,502.6 L62.1,502.6 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M80,566.5 L76.5,559.5 L83.5,559.5 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "circle",
+          "x": 80,
+          "y": 46.4,
+          "r": 8,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 15
+        },
+        {
+          "kind": "circle",
+          "x": 80,
+          "y": 46.4,
+          "r": 3.5,
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": 15
+        },
+        {
+          "kind": "rect",
+          "x": 15.8,
+          "y": 79.4,
+          "w": 128.4,
+          "h": 32,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 16
+        },
+        {
+          "kind": "text",
+          "x": 80,
+          "y": 99.6,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "order ticket", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 16
+        },
+        {
+          "kind": "rect",
+          "x": 15.8,
+          "y": 509.6,
+          "w": 128.4,
+          "h": 32,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 17
+        },
+        {
+          "kind": "text",
+          "x": 80,
+          "y": 529.8,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "pay", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 17
+        },
+        {
+          "kind": "circle",
+          "x": 80,
+          "y": 574.5,
+          "r": 8,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 18
+        },
+        {
+          "kind": "circle",
+          "x": 204,
+          "y": 157.7,
+          "r": 8,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 19
+        },
+        {
+          "kind": "circle",
+          "x": 232,
+          "y": 255.7,
+          "r": 8,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 20
+        },
+        {
+          "kind": "rect",
+          "x": 167.8,
+          "y": 190.7,
+          "w": 128.4,
+          "h": 32,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 21
+        },
+        {
+          "kind": "text",
+          "x": 232,
+          "y": 210.9,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "check availability", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 21
+        },
+        {
+          "kind": "rect",
+          "x": 167.8,
+          "y": 311.7,
+          "w": 128.4,
+          "h": 32,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 22
+        },
+        {
+          "kind": "text",
+          "x": 232,
+          "y": 331.9,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "offer another date", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 22
+        },
+        {
+          "kind": "rect",
+          "x": 305.2,
+          "y": 323.2,
+          "w": 104.8,
+          "h": 9,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 23
+        },
+        {
+          "kind": "circle",
+          "x": 277,
+          "y": 376.6,
+          "r": 8,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 24
+        },
+        {
+          "kind": "circle",
+          "x": 374,
+          "y": 376.6,
+          "r": 8,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 25
+        },
+        {
+          "kind": "rect",
+          "x": 167.8,
+          "y": 409.6,
+          "w": 128.4,
+          "h": 32,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 26
+        },
+        {
+          "kind": "text",
+          "x": 232,
+          "y": 429.8,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "issue ticket", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 26
+        },
+        {
+          "kind": "rect",
+          "x": 320.8,
+          "y": 409.6,
+          "w": 128.4,
+          "h": 32,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 27
+        },
+        {
+          "kind": "text",
+          "x": 385,
+          "y": 429.8,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "request payment", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 27
+        },
+        {
+          "kind": "circle",
+          "x": 315,
+          "y": 474.6,
+          "r": 8,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 28
+        },
+        {
+          "kind": "circle",
+          "x": 204,
+          "y": 474.6,
+          "r": 8,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 29
+        },
+        {
+          "kind": "text",
+          "x": 362.6,
+          "y": 310.5,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "seat free", "code": false }]],
+          "fill": "ink",
+          "halo": "paper",
+          "part": null
+        },
+        {
+          "kind": "text",
+          "x": 237,
+          "y": 299,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "else", "code": false }]],
+          "fill": "ink",
+          "halo": "paper",
+          "part": null
+        }
+      ],
+      "parts": [
+        {
+          "kind": "line",
+          "on": "line from “start” to “order ticket”",
+          "id": null,
+          "box": [80, 54.3900000000001, 0, 24.985999999999976],
+          "points": [
+            [80, 54.3900000000001],
+            [80, 79.37600000000008]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “order ticket” to “ordered”",
+          "id": null,
+          "box": [
+            79.99999999999999, 111.34400000000007, 124.00000000000001, 38.396
+          ],
+          "points": [
+            [79.99999999999999, 111.34400000000007],
+            [79.99999999999999, 130.54600000000008],
+            [204, 130.54600000000008],
+            [204, 149.74000000000007]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “ordered” to “check availability”",
+          "id": null,
+          "box": [204, 165.74000000000007, 0, 24.995999999999952],
+          "points": [
+            [204, 165.74000000000007],
+            [204, 190.73600000000002]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “check availability” to “checked”",
+          "id": null,
+          "box": [232, 222.70400000000004, 0, 24.98600000000002],
+          "points": [
+            [232, 222.70400000000004],
+            [232, 247.69000000000005]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “checked” to “fork”",
+          "id": null,
+          "box": [232, 263.69000000000005, 125.61199999999997, 59.476],
+          "points": [
+            [232, 263.69000000000005],
+            [232, 287.6820000000001],
+            [357.61199999999997, 287.6820000000001],
+            [357.61199999999997, 323.16600000000005]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “checked” to “offer another date”",
+          "id": null,
+          "box": [232, 263.69000000000005, 0, 47.99200000000002],
+          "points": [
+            [232, 263.69000000000005],
+            [232, 311.6820000000001]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “fork” to “p1”",
+          "id": null,
+          "box": [
+            277, 332.16600000000005, 63.149333333333345, 36.46999999999997
+          ],
+          "points": [
+            [340.14933333333335, 332.16600000000005],
+            [340.14933333333335, 356.14700000000005],
+            [277, 356.14700000000005],
+            [277, 368.636]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “p1” to “issue ticket”",
+          "id": null,
+          "box": [277, 384.636, 0, 24.996000000000038],
+          "points": [
+            [277, 384.636],
+            [277, 409.63200000000006]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “issue ticket” to “issued”",
+          "id": null,
+          "box": [204, 441.6, 0, 24.99599999999998],
+          "points": [
+            [204, 441.6],
+            [204, 466.596]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “fork” to “p2”",
+          "id": null,
+          "box": [374, 332.16600000000005, 0, 36.46999999999997],
+          "points": [
+            [374, 332.16600000000005],
+            [374, 368.636]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “p2” to “request payment”",
+          "id": null,
+          "box": [374, 384.636, 0, 24.996000000000038],
+          "points": [
+            [374, 384.636],
+            [374, 409.63200000000006]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “request payment” to “billed”",
+          "id": null,
+          "box": [315, 441.6, 70, 24.99599999999998],
+          "points": [
+            [385, 441.6],
+            [385, 454.102],
+            [315, 454.102],
+            [315, 466.596]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “billed” to “pay”",
+          "id": null,
+          "box": [101.40799999999999, 482.596, 213.592, 26.99200000000002],
+          "points": [
+            [315, 482.596],
+            [315, 500.588],
+            [101.40799999999999, 500.588],
+            [101.40799999999999, 509.588]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “issued” to “pay”",
+          "id": null,
+          "box": [
+            58.59199999999999, 482.596, 145.40800000000002, 26.99200000000002
+          ],
+          "points": [
+            [204, 482.596],
+            [204, 491.588],
+            [58.59199999999999, 491.588],
+            [58.59199999999999, 509.588]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “pay” to “done”",
+          "id": null,
+          "box": [80, 541.556, 0, 24.991999999999962],
+          "points": [
+            [80, 541.556],
+            [80, 566.548]
+          ]
+        },
+        {
+          "kind": "node",
+          "on": "place “start”",
+          "id": "start",
+          "box": [72, 38.3900000000001, 16, 16],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "transition “order ticket”",
+          "id": "order",
+          "box": [15.775999999999996, 79.37600000000008, 128.448, 31.968],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "transition “pay”",
+          "id": "pay",
+          "box": [15.775999999999996, 509.588, 128.448, 31.968],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "place “done”",
+          "id": "done",
+          "box": [72, 566.548, 16, 16],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "place “ordered”",
+          "id": "ordered",
+          "box": [196, 149.74000000000007, 16, 16],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "place “checked”",
+          "id": "checked",
+          "box": [224, 247.69000000000005, 16, 16],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "transition “check availability”",
+          "id": "check",
+          "box": [167.776, 190.73600000000002, 128.448, 31.968],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "transition “offer another date”",
+          "id": "refuse",
+          "box": [167.776, 311.6820000000001, 128.448, 31.968],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "bar “fork”",
+          "id": "fork",
+          "box": [
+            305.22399999999993, 323.16600000000005, 104.77600000000001, 9
+          ],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "place “p1”",
+          "id": "p1",
+          "box": [269, 368.636, 16, 16],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "place “p2”",
+          "id": "p2",
+          "box": [366, 368.636, 16, 16],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "transition “issue ticket”",
+          "id": "issue",
+          "box": [167.776, 409.63200000000006, 128.448, 31.968],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "transition “request payment”",
+          "id": "bill",
+          "box": [320.776, 409.63200000000006, 128.448, 31.968],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "place “billed”",
+          "id": "billed",
+          "box": [307, 466.596, 16, 16],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "place “issued”",
+          "id": "issued",
+          "box": [196, 466.596, 16, 16],
+          "points": null
+        }
+      ],
+      "whole": "the whole diagram",
+      "problems": []
+    },
+    "why": ""
+  }
+}

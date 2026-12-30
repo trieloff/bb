@@ -18,6 +18,9 @@ struct MessageText: Equatable, Sendable {
         /// An interface described in A2UI.
         case surface(MessageSurface)
         case unfinishedSurface
+        /// A diagram's source, in Graphviz's language as bb's plugin fmc has it.
+        case diagram(String)
+        case unfinishedDiagram(String)
         case rule
     }
 
@@ -230,6 +233,8 @@ enum AgentPageMarks {
     static let file: String? = "inline-vis-file"
     private static let line = "::inline-vis{"
 
+    static let diagram: String? = "fmc"
+
     static let surfaceFile: String? = "a2ui-file"
     private static let surfaceLine = "::a2ui{"
     /// What the language of a surface is made, with its number after it.
@@ -243,7 +248,9 @@ enum AgentPageMarks {
 
     /// Also answers whether the last page or surface has no end.
     static func prepare(_ source: String) -> (source: String, isUnfinished: Bool) {
-        guard source.contains("inline-vis") || source.localizedCaseInsensitiveContains("a2ui") else {
+        guard source.contains("inline-vis") || source.localizedCaseInsensitiveContains("a2ui")
+            || source.localizedCaseInsensitiveContains("fmc")
+        else {
             return (source, false)
         }
         var fence: (mark: Character, count: Int, isPage: Bool)?
@@ -259,8 +266,14 @@ enum AgentPageMarks {
                 if isEnd { fence = nil }
             } else if let mark, count >= 3 {
                 let language = text.dropFirst(count).trimmingCharacters(in: .whitespaces)
-                let isSurface = language.prefix { !$0.isWhitespace }.lowercased() == "a2ui"
-                fence = (mark, count, language == page || isSurface)
+                let name = language.prefix { !$0.isWhitespace }.lowercased()
+                let isSurface = name == "a2ui"
+                fence = (mark, count, language == page || isSurface || name == diagram)
+                if name == diagram {
+                    // Whatever comes after it there.
+                    lines.append("\(line.prefix(line.count - text.count + count))fmc")
+                    continue
+                }
                 if isSurface {
                     let start = line.prefix(line.count - text.count + count)
                     lines.append("\(start)\(Self.surface)\(surfaces)")
@@ -336,6 +349,7 @@ private struct MessageTextParser {
             switch last {
             case .page(.source(let start)): blocks[blocks.count - 1] = .unfinishedPage(start)
             case .surface: blocks[blocks.count - 1] = .unfinishedSurface
+            case .diagram(let start): blocks[blocks.count - 1] = .unfinishedDiagram(start)
             default: break
             }
         }
@@ -413,6 +427,7 @@ private struct MessageTextParser {
             case .header(let level): [.heading(level, inline(group))]
             case .codeBlock(let language) where isInSurface: [.code(language: language, code(group))]
             case .codeBlock(AgentPageMarks.page): [.page(.source(code(group)))]
+            case .codeBlock(AgentPageMarks.diagram): [.diagram(code(group))]
             case .codeBlock(AgentPageMarks.surfaceFile):
                 [AgentPageMarks.surfaceFile(code(group)).map(Block.surface) ?? .paragraph(.init(code(group)))]
             case .codeBlock(AgentPageMarks.file):
