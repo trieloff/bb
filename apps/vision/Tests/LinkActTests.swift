@@ -108,6 +108,12 @@ struct LinkActTests {
         #expect(!key.isThere && !key.fits(first))
     }
 
+    /// On a Mac the system would put it where the share sheet can read it.
+    @Test func keepsTheKeyFromTheShareSheet() {
+        #expect(AppGroup.own(beside: "TEAM.com.example.app.shared") == "TEAM.com.example.app")
+        #expect(AppGroup.own(beside: "group.com.example.app") == nil)
+    }
+
     // MARK: - Doing it
 
     /// A server with these answers, and what it was asked.
@@ -171,8 +177,21 @@ struct LinkActTests {
         #expect(LinkAct.Reply(choices: ["light", "dark"]).answer(to: question) == nil)
         #expect(LinkAct.Reply(text: "Teal").answer(to: question) == nil)
         question.allowsText = true
-        #expect(LinkAct.Reply(text: "Teal").answer(to: question)?.text == "Teal")
+        #expect(LinkAct.Reply(text: "Teal").answer(to: question) == question.pick([], text: "Teal"))
+        // An older server lists its one question as well.
+        let only = Attention.Entry.Question(
+            id: "q", prompt: "Which?", multiSelect: false, allowFreeText: true, options: question.options)
+        question.questions = [only]
+        #expect(LinkAct.Reply(text: "Teal").answer(to: question) == question.pick([], text: "Teal"))
+        #expect(
+            LinkAct.Reply(choices: ["light"], text: "Teal").answer(to: question)
+                == question.pick(["light"], text: "Teal"))
+        #expect(LinkAct.Item(question).takesText)
+        var two = question
+        two.questions = [only, only]
+        #expect(LinkAct.Reply(text: "Teal").answer(to: two) == nil && !LinkAct.Item(two).takesText)
         question.multiSelect = true
+        #expect(LinkAct.Item(question).takesText)
         #expect(LinkAct.Reply(choices: ["light", "dark"]).answer(to: question) == question.pick(["light", "dark"]))
 
         let approval = entry("b", .approval, ["allow", "deny"])

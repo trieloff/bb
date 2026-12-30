@@ -105,7 +105,7 @@ enum LinkAct: Equatable, Sendable {
             text = entry.text
             choices = Reply.choices(of: entry).map { Choice(value: $0.value, label: $0.label) }
             takesSeveral = entry.multiSelect && !choices.isEmpty
-            takesText = entry.writtenAction != nil
+            takesText = Reply.takesText(entry)
         }
     }
 }
@@ -137,11 +137,17 @@ extension LinkAct.Reply {
         }
     }
 
+    /// Whether one's own words are an answer, as in the app: in a field, or in the form of a
+    /// question with several answers.
+    static func takesText(_ entry: Attention.Entry) -> Bool {
+        entry.replyAction != nil || entry.allowsText && entry.form?.count == 1
+    }
+
     /// Nil if it's none that the thing takes.
     func answer(to entry: Attention.Entry) -> AttentionAnswer? {
         guard !choices.isEmpty else {
-            guard let text, let action = entry.writtenAction else { return nil }
-            return entry.act(action, text: text)
+            guard let text, Self.takesText(entry) else { return nil }
+            return entry.kind == .question ? entry.pick([], text: text) : entry.reply(text)
         }
         let known = Self.choices(of: entry)
         let chosen = choices.compactMap { word in
@@ -149,7 +155,7 @@ extension LinkAct.Reply {
         }
         guard chosen.count == choices.count, chosen.count == 1 || entry.multiSelect else { return nil }
         if entry.kind == .question {
-            guard text == nil || entry.writtenAction != nil else { return nil }
+            guard text == nil || Self.takesText(entry) else { return nil }
             return entry.pick(chosen.map(\.value), text: text)
         }
         return text == nil ? chosen[0].answer : nil

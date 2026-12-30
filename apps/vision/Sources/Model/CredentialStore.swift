@@ -30,7 +30,7 @@ struct CredentialStore: Sendable {
         values[kSecValueData as String] = Data(credential.utf8)
         values[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         // Where the widgets and the share sheet find it as well. Everything else looks in all groups.
-        if isShared { values[kSecAttrAccessGroup as String] = AppGroup.keychain }
+        values[kSecAttrAccessGroup as String] = isShared ? AppGroup.keychain : AppGroup.ownKeychain
         remove(profileID)
         var status = SecItemAdd(values as CFDictionary, nil)
         if status == errSecMissingEntitlement {
