@@ -17,6 +17,9 @@ final class VoiceRecorder {
         }
     }
 
+    /// Whether any of them does.
+    private(set) static var isRecording = false
+
     private var recorder: AVAudioRecorder?
     private var levels: Task<Void, Never>?
     private var isStarting = false
@@ -44,6 +47,7 @@ final class VoiceRecorder {
             throw Failure.couldNotStart
         }
         self.recorder = recorder
+        Self.isRecording = true
         levels = Task { [weak self] in
             while !Task.isCancelled, let recorder = self?.recorder {
                 recorder.updateMeters()
@@ -72,6 +76,7 @@ final class VoiceRecorder {
         levels = nil
         recorder?.stop()
         recorder = nil
+        Self.isRecording = false
         deactivate()
     }
 

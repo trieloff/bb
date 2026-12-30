@@ -770,6 +770,7 @@ final class WebShell: NSObject {
             do {
                 switch action {
                 case .start:
+                    SoundTurn.clear()
                     try await voice.start { [weak self] level in
                         self?.send(["type": "voice-level", "level": level])
                     }

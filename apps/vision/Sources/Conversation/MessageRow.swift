@@ -154,6 +154,7 @@ private struct AnswerRow: View {
             if !answer.isLive {
                 PictureStrip(
                     pictures: answer.text.linkedTiles.map { .init(source: $0.source, label: $0.alt, id: $0.source) })
+                RecordingRows(recordings: answer.text.linkedRecordings)
             }
             AttachmentsView(attachments: answer.attachments)
             if let threads = answer.threads, !threads.isEmpty { MentionStrip(ids: threads) }

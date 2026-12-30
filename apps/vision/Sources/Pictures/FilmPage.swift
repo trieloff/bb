@@ -95,14 +95,12 @@ struct FilmPage: View {
     }
 }
 
-/// Plays one film, and has any other stop.
+/// Plays one film, and has whatever else plays stop.
 @MainActor
 @Observable
-final class Reel {
+final class Reel: Heard {
     let player = AVPlayer()
     private(set) var hasFailed = false
-    @ObservationIgnored private var tookSound = false
-    private static weak var current: Reel?
 
     func play(_ file: URL, isSilent: Bool) async {
         stop()
@@ -111,10 +109,8 @@ final class Reel {
             return
         }
         guard !Task.isCancelled else { return }
-        Self.current?.stop()
-        Self.current = self
+        SoundTurn.take(for: self, .moviePlayback, isSilent: isSilent)
         hasFailed = false
-        if !isSilent { takeSound() }
         player.replaceCurrentItem(with: item)
         player.play()
     }
@@ -122,23 +118,10 @@ final class Reel {
     func stop() {
         player.pause()
         player.replaceCurrentItem(with: nil)
-        if Self.current === self { Self.current = nil }
-        guard tookSound else { return }
-        tookSound = false
-        let audio = AVAudioSession.sharedInstance()
-        guard audio.category == .playback else { return }
-        try? audio.setActive(false, options: .notifyOthersOnDeactivation)
-        try? audio.setCategory(.soloAmbient)
+        SoundTurn.leave(self)
     }
 
-    /// It's heard with the phone set to silent, too, as somebody asked for it. What listens to the
-    /// person keeps the sound as it has it.
-    private func takeSound() {
-        let audio = AVAudioSession.sharedInstance()
-        guard audio.category != .playAndRecord else { return }
-        try? audio.setCategory(.playback, mode: .moviePlayback)
-        tookSound = true
-    }
+    func giveWay() { stop() }
 
     /// Nil for one the system can't play. During a talk it has no sound at all: even one that's
     /// muted would take it from the talk.

@@ -57,6 +57,8 @@ struct TimelineAttachments: Decodable, Equatable, Sendable {
 
         /// Whether it's a film or a model, which has a tile.
         var isShown: Bool { Showing(path) != .picture }
+        /// Whether it's neither that nor a recording, which has a player.
+        var isPlain: Bool { !isShown && !Recording.isOne(path) }
     }
     /// Addresses, or paths on the server.
     let images: [String]

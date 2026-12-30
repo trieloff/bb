@@ -166,7 +166,8 @@ struct AttachmentsView: View {
                             .init(source: $0.path, label: $0.name, bytes: $0.sizeBytes, id: $0.path)
                         },
                     alignment: alignment)
-                ForEach(attachments.files.filter { !$0.isShown }, id: \.self) { ConversationFile(file: $0) }
+                RecordingRows(recordings: attachments.files.compactMap(Recording.init), alignment: alignment)
+                ForEach(attachments.files.filter(\.isPlain), id: \.self) { ConversationFile(file: $0) }
             }
         }
     }

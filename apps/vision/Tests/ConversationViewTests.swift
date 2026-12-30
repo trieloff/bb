@@ -28,9 +28,10 @@ struct ConversationViewTests {
     }
 
     /// On the Mac each entry has a view to itself, which works here as well.
-    private func lay(footer: Double, apart: Bool = false) {
+    private func lay(footer: Double, apart: Bool = false, column: ThreadColumn = .init()) {
         host.rootView = AnyView(
             ConversationView(conversation: conversation)
+                .environment(\.threadColumn, column)
                 .environment(\.entriesStandApart, apart)
                 .safeAreaBar(edge: .bottom, spacing: 0) { Color.clear.frame(height: footer) }
                 .environment(conversation).environment(model))
@@ -203,6 +204,105 @@ struct ConversationViewTests {
             #expect(try abs(scroll.contentOffset.y - place.y) < 1, "It moves at \(part)")
             #expect(try abs(scroll.contentSize.height - height) < 1)
         }
+    }
+
+    // MARK: - The system's scroll bar
+
+    /// What a thread is made of: words of the person, steps, pictures and long answers.
+    private static func row(_ index: Int) -> String {
+        let words = "The lamp in the harbour stays lit until the last boat is back, and nobody asks who pays for it. "
+        let text = Array(repeating: String(repeating: words, count: 2 + index % 4), count: 1 + index % 5)
+            .joined(separator: "\\n\\n")
+        let empty = #""attachments":{"images":[],"files":[]}"#
+        return switch index % 3 {
+        case 0:
+            """
+            {"kind":"run","id":"row-\(index)","startedAt":1,"isLive":false,
+             "pictures":[\(index % 2 == 0 ? "" : #"{"id":"p","path":"/a/b.png"}"#)],
+             "calls":[{"id":"c","title":"ls","isCommand":true,"detail":null,"glyph":"terminal","tint":null,
+              "state":"done","note":null,"startedAt":1,"endedAt":2,"added":0,"removed":0,"hasContent":false,
+              "ports":[],"version":"1"}]}
+            """
+        case 1:
+            """
+            {"kind":"user","id":"row-\(index)","startedAt":1,"text":"\(text)","mentions":[],\(empty),
+             "label":null,"isPending":false,"isEditable":false,"messageSeq":\(index)}
+            """
+        default:
+            """
+            {"kind":"answer","id":"row-\(index)","startedAt":1,"text":"\(text)",\(empty),
+             "isLive":false,"messageSeq":\(index),"seqEnd":1}
+            """
+        }
+    }
+
+    private struct Glance: Equatable {
+        let height, below, bar: Double
+    }
+
+    /// How long the thread is, how far from its end one is and where the bar shows, whenever any
+    /// of it has changed: until it has learned its length and a bit longer, or for some time.
+    private func watch(for time: Duration? = nil) async throws -> [Glance] {
+        let scroll = try scroll
+        let bar = try #require(
+            scroll.subviews.first {
+                String(describing: type(of: $0)).contains("ScrollIndicator") && $0.frame.height > $0.frame.width
+            })
+        var glances: [Glance] = []
+        var end = ContinuousClock.now + (time ?? .seconds(40))
+        while ContinuousClock.now < end {
+            let now = Glance(height: scroll.contentSize.height, below: try below, bar: bar.frame.maxY - scroll.bounds.minY)
+            if glances.last != now {
+                if time == nil, let last = glances.last, last.height != now.height {
+                    end = min(end, .now + .seconds(1.5))
+                }
+                glances.append(now)
+            }
+            try await Task.sleep(for: .milliseconds(8))
+        }
+        return glances
+    }
+
+    /// The thread learns how high its entries are while nobody does anything, and the bar went
+    /// up and down with each. The bar is a view in the content, so it's off if it stays behind.
+    @Test(arguments: [false, true]) func leavesTheBarAloneWhileItLearns(apart: Bool) async throws {
+        window.frame.size.width = 390
+        lay(footer: 80, apart: apart, column: ThreadColumn(in: 390))
+        // What one of the two learns, the other knows.
+        let rows = apart ? 200..<260 : 0..<60
+        try await show(rows.map { "row-\($0)" }, rows.map(Self.row))
+        try await comes { try abs(below) < 2 }
+        let first = try await watch()
+        let last = try #require(first.last)
+        #expect(first.allSatisfy { abs($0.below) < 2 && abs($0.bar - last.bar) < 1.5 }, "\(first)")
+        #expect(Set(first.map(\.height)).count <= 2, "It has its length in one step: \(first)")
+        // What it's guessed to be is close to what it is.
+        #expect(try abs(#require(first.first).height / last.height - 1) < 0.03, "\(first)")
+
+        // Whoever comes back finds it as it was, also further up.
+        host.rootView = AnyView(EmptyView())
+        try await Task.sleep(for: .milliseconds(100))
+        lay(footer: 80, apart: apart, column: ThreadColumn(in: 390))
+        #expect(await soon { found != nil })
+        try await comes { try abs(below) < 2 }
+        try await scrollUp(by: 4000)
+        let again = try await watch(for: .seconds(2))
+        #expect(again.allSatisfy { abs($0.height - last.height) < 2 }, "\(last) then \(again)")
+    }
+
+    /// The same for who stopped further up: neither the words nor the bar move.
+    @Test func leavesWhoReadsAloneWhileItLearns() async throws {
+        window.frame.size.width = 390
+        lay(footer: 80, column: ThreadColumn(in: 390))
+        let ids = (100..<160).map { "row-\($0)" }
+        try await show(ids, (100..<160).map(Self.row))
+        try await comes { try abs(below) < 2 }
+        try scroll.contentOffset.y -= 1500
+        try await Task.sleep(for: .milliseconds(50))
+        let glances = try await watch()
+        let last = try #require(glances.last)
+        #expect(glances.allSatisfy { abs($0.below - last.below) < 2 && abs($0.bar - last.bar) < 2 }, "\(glances)")
+        #expect(Set(glances.map(\.height)).count == 2, "It learned nothing, or bit by bit: \(glances)")
     }
 
     /// Before anyone comes, one entry is made after the other, and only those they'll see.
