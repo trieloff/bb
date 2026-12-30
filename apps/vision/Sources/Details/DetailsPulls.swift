@@ -10,6 +10,9 @@ struct DetailsPulls: View {
     let onFix: (FamilyPull) -> Void
     /// Whose message box is at hand.
     let threadID: String
+    let shell: WebShell
+    /// Makes way for the message box.
+    let onLeave: () -> Void
     @State private var isOpen = false
     @State private var asked: FamilyPull?
 
@@ -54,6 +57,9 @@ struct DetailsPulls: View {
         .contextMenu {
             Button("Open on GitHub", systemImage: "arrow.up.right.square") { openURL(pull.url) }
             Button("Copy link", systemImage: "link") { UIPasteboard.general.url = pull.url }
+            PassingItems(
+                parcel: Parcel("#\(pull.number) \(pull.title)", page: pull.url, in: shell.thread), shell: shell,
+                open: onLeave)
         }
     }
 }

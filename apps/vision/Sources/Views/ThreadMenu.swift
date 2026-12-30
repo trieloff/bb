@@ -192,7 +192,7 @@ extension ThreadHand {
             parts.append(.deed(Deed(title: "Select", symbol: "checkmark.circle") { select() }))
         }
         if let link = exits.link {
-            parts.append(.share(link))
+            parts.append(.share(.link(link)))
             parts.append(
                 .deed(Deed(title: "Copy link", symbol: "link") { UIPasteboard.general.url = link }))
         }

@@ -9,6 +9,8 @@ struct DecisionCardItems: View {
     var hasHeadings = false
     /// Of a row.
     var width = 320.0
+    /// To pass one of them on.
+    var shell: WebShell?
     let present: (DecisionRequest) -> Void
 
     var body: some View {
@@ -19,12 +21,12 @@ struct DecisionCardItems: View {
                 heading(steps.count == 1 ? "Next step" : "Next steps")
             }
             ForEach(steps) { item in
-                NextStep(item: item, isBusy: isBusy(item)) { act($0, item) }
+                NextStep(item: item, isBusy: isBusy(item), passing: passing(item)) { act($0, item) }
             }
             let ends = card.items(.loose)
             if hasHeadings, !ends.isEmpty { heading(Word.forYou(ends.count { $0.state == .open })) }
             ForEach(ends) { item in
-                LooseEnd(item: item, isBusy: isBusy(item)) { act($0, item) }
+                LooseEnd(item: item, isBusy: isBusy(item), passing: passing(item)) { act($0, item) }
             }
             if board.decisionFailures[card.subject.id] != nil {
                 DecisionFailure(board: board, threadID: card.subject.id)
@@ -34,6 +36,11 @@ struct DecisionCardItems: View {
         .labelStyle(.titleAndIcon)
         .sizesDecisions()
         .disabled(board.deciding[card.subject.id] != nil)
+    }
+
+    /// Without Reply: the message box is right beside the card.
+    private func passing(_ item: DecisionInbox.Card.Item) -> PassingItems {
+        PassingItems(parcel: Parcel(item, of: card, on: board), shell: shell, hasReply: false)
     }
 
     private func isBusy(_ item: DecisionInbox.Card.Item) -> Bool {
@@ -81,6 +88,8 @@ struct DecisionCardItems: View {
                     }
                 }
             }
+            .contentShape(.rect)
+            .contextMenu { passing(item) }
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.text).font(.subheadline).foregroundStyle(Shade.softWords)
@@ -285,6 +294,7 @@ private struct PictureTile: View {
 private struct NextStep: View {
     let item: DecisionInbox.Card.Item
     let isBusy: Bool
+    let passing: PassingItems
     let act: (DecisionCall.CardAction) -> Void
 
     var body: some View {
@@ -310,7 +320,12 @@ private struct NextStep: View {
         }
         .contentShape(.rect)
         .swipeActions(edge: .trailing) { if item.state == .open { dismissal } }
-        .contextMenu { if item.state == .open { actions } }
+        .contextMenu {
+            if item.state == .open {
+                actions
+                passing
+            }
+        }
     }
 
     @ViewBuilder
@@ -329,6 +344,7 @@ private struct NextStep: View {
 private struct LooseEnd: View {
     let item: DecisionInbox.Card.Item
     let isBusy: Bool
+    let passing: PassingItems
     let act: (DecisionCall.CardAction) -> Void
 
     var body: some View {
@@ -350,7 +366,10 @@ private struct LooseEnd: View {
                     item.state == .done ? "Mark as not done" : "Mark as done",
                     systemImage: item.state == .done ? "circle" : "checkmark.circle", action: toggle)
             }
-            if item.state == .open { handBack }
+            if item.state == .open {
+                handBack
+                passing
+            }
         }
     }
 

@@ -251,7 +251,7 @@ struct CardView: View {
             open: opening
         )
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 22, style: .continuous))
-        .holdsActions(of: stop, focus: focus, open: open)
+        .holdsActions(of: stop, focus: focus, besideField: true, open: open)
         .accessibilityElement(children: .combine)
         .accessibilityValue(place ?? "")
         .accessibilityIdentifier("card")

@@ -16,6 +16,19 @@ struct Deed: Identifiable {
     nonisolated var id: String { title }
 }
 
+/// What the system's sheet gets.
+enum Shared: Equatable {
+    case link(URL)
+    case words(String)
+
+    var item: Any {
+        switch self {
+        case .link(let link): link
+        case .words(let words): words
+        }
+    }
+}
+
 /// What a menu consists of. SwiftUI's menus and UIKit's are both made of it, so that a card
 /// and a row offer the same.
 @MainActor
@@ -25,7 +38,7 @@ enum MenuPart: Identifiable {
     case signs([Deed])
     case section([MenuPart])
     case menu(title: String, symbol: String, [MenuPart])
-    case share(URL)
+    case share(Shared)
 
     nonisolated var id: String {
         switch self {
@@ -78,21 +91,22 @@ struct MenuParts: View {
                 } label: {
                     Label(title, sign: symbol)
                 }
-            case .share(let link): ShareLink(item: link)
+            case .share(.link(let link)): ShareLink(item: link)
+            case .share(.words(let words)): ShareLink(item: words)
             }
         }
     }
 }
 
 extension UIMenu {
-    /// - Parameter share: shows the system's sheet for a link.
-    convenience init(_ parts: [MenuPart], share: @escaping @MainActor (URL) -> Void) {
+    /// - Parameter share: shows the system's sheet.
+    convenience init(_ parts: [MenuPart], share: @escaping @MainActor (Shared) -> Void) {
         self.init(children: parts.map { $0.element(share) })
     }
 }
 
 extension MenuPart {
-    fileprivate func element(_ share: @escaping @MainActor (URL) -> Void) -> UIMenuElement {
+    fileprivate func element(_ share: @escaping @MainActor (Shared) -> Void) -> UIMenuElement {
         switch self {
         case .deed(let deed): deed.element
         case .signs(let deeds):
@@ -104,9 +118,9 @@ extension MenuPart {
             UIMenu(
                 title: title, image: UIImage(sign: symbol),
                 children: parts.map { $0.element(share) })
-        case .share(let link):
+        case .share(let shared):
             UIAction(title: "Share…", image: UIImage(systemName: "square.and.arrow.up")) { _ in
-                share(link)
+                share(shared)
             }
         }
     }

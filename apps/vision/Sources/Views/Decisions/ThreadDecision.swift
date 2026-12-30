@@ -5,6 +5,7 @@ struct ThreadDecisionPanel: View {
     @Environment(\.dismiss) private var dismiss
     let board: ThreadBoard
     let card: DecisionInbox.Card
+    var shell: WebShell?
     @State private var request: DecisionRequest?
     @State private var width = 360.0
 
@@ -19,7 +20,8 @@ struct ThreadDecisionPanel: View {
                             .listRowSeparator(.hidden)
                             .listRowInsets(.top, 0)
                         DecisionCardItems(
-                            board: board, card: card, hasHeadings: true, width: max(200, width - 40)
+                            board: board, card: card, hasHeadings: true, width: max(200, width - 40),
+                            shell: shell
                         ) { request = $0 }
                     }
                     .listRowBackground(Color.clear)
@@ -84,7 +86,7 @@ struct ThreadDecisionPopover: ViewModifier {
     func body(content: Content) -> some View {
         content
             .presentsPopover(isPresented: isPresented, attachmentAnchor: anchor) {
-                if let shown { ThreadDecisionPanel(board: model.board, card: shown) }
+                if let shown { ThreadDecisionPanel(board: model.board, card: shown, shell: shell) }
             }
             .onChange(of: shell.card, initial: true) { _, card in
                 if let card { shown = card }

@@ -65,6 +65,9 @@ struct ServerTraces: Equatable {
 struct DetailsServers: View {
     @Environment(\.openURL) private var openURL
     let servers: [SharedServer]
+    let shell: WebShell
+    /// Makes way for the message box.
+    let onLeave: () -> Void
     @State private var isOpen = false
 
     private static let most = 3
@@ -78,7 +81,8 @@ struct DetailsServers: View {
                 .contextMenu {
                     Button("Open in Safari", systemImage: "safari") { openURL(server.url) }
                     Button("Copy link", systemImage: "link") { UIPasteboard.general.url = server.url }
-                    ShareLink(item: server.url)
+                    PassingItems(
+                        parcel: Parcel("", page: server.url, in: shell.thread), shell: shell, open: onLeave)
                 }
             }
             if servers.count > Self.most {

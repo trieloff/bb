@@ -422,6 +422,11 @@ With the [Decisions](#plugins) plugin on the server:
   What could start has Run and Dismiss below its card. On the page of a card, the field for
   your own words floats at the bottom, over the keyboard. Each of several questions has its
   field right below it, and the page scrolls along as that grows.
+  Hold any of it to pass it on, which doesn't settle it: Reply quotes it in its thread, "Send to
+  thread…" gives it to another one, and "Share…" to somebody without bb, with its answers as a
+  list, its pictures and its project. What looks like a password, key or token is taken out
+  first (`Veil.swift`), and a request for one can't be shared at all. Pull requests, commits,
+  servers, links, errors and jobs have the same three (`Passing.swift`).
   "Snooze" puts off the one thing alone, which then waits in Up next, or behind a line below the
   list; what concerns all of its thread is under "Whole thread". On an iPad and
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
