@@ -29,6 +29,8 @@ final class DesignDesk {
 
     enum Finding: Equatable {
         case there(Look)
+        /// A film or a model, which nobody can draw on.
+        case moving(Still)
         case missing
     }
 
@@ -62,11 +64,16 @@ final class DesignDesk {
     }
 
     private func fetch(_ index: Int, of entry: Entry, from board: ThreadBoard) async {
-        let file = await board.picture(index, of: entry)
+        let item = ThreadBoard.item(index, of: entry)
+        let still = if let item { await board.still(of: item) } else { nil as Still? }
         guard !Task.isCancelled else { return }
         var finding = Finding.missing
-        if let file, let shape = await PictureReader.shape(of: file) {
-            finding = .there(Look(file: file, shape: shape))
+        if let still, let item {
+            if item.showing != .picture {
+                finding = .moving(still)
+            } else if let file = still.file {
+                finding = .there(Look(file: file, shape: still.shape))
+            }
         }
         findings[Place(entry: entry.id, index: index)] = finding
     }

@@ -5,6 +5,10 @@ using namespace metal;
 #define vec2 float2
 #define vec3 float3
 #define vec4 float4
+#define Picture texture2d<half>
+inline float3 pictureAt(Picture picture, float2 at) {
+    return float3(picture.sample(sampler(filter::linear, address::clamp_to_edge), at).rgb);
+}
 #define LOOP_CONNECTING 2.4
 #define GLOW_CONNECTING 0.55
 #define LOOP_LISTENING 2.0

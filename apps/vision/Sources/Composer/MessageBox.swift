@@ -461,7 +461,7 @@ private struct AttachmentStrip: View {
         let pictures = composer.attachments.filter(\.isPicture)
         show.open(
             slide(attachment).id, among: pictures.map(slide), look: composer.pictures[attachment.path]
-        ) { [composer] source in
+        ) { [composer] source, _ in
             guard let picture = pictures.first(where: { $0.path == source }),
                 let file = await composer.file(of: picture)
             else { return .unreachable }

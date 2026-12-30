@@ -56,13 +56,13 @@ enum MovieReader {
         return (shown.width / shown.height, .seconds(max(1, Int(length.rounded()))))
     }
 
-    /// What it begins with, no larger than it shows.
+    /// What it shows at a time, no larger than it's asked for.
     @concurrent
-    static func still(of file: URL, fitting side: Double) async -> UIImage? {
+    static func still(of file: URL, fitting side: Double, at seconds: Double = 0) async -> UIImage? {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: file))
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: side, height: side)
-        return (try? await generator.image(at: .zero).image).map { UIImage(cgImage: $0) }
+        return (try? await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600)).image).map { UIImage(cgImage: $0) }
     }
 }
 

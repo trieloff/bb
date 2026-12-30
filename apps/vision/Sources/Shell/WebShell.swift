@@ -132,6 +132,11 @@ final class WebShell: NSObject {
         await self?.call("__bbVisionMenus", function, arguments)
     }
 
+    /// Those of all windows.
+    private static let all = NSHashTable<WebShell>.weakObjects()
+    /// Whether somebody talks with bb in any of them, so that nothing else may make a sound.
+    static var isTalking: Bool { all.allObjects.contains { $0.talk.call?.isLive == true } }
+
     static let handlerName = "bbShell"
     static let menuHandlerName = "bbMenus"
     static let pageHandlerName = "bbPage"
@@ -156,6 +161,7 @@ final class WebShell: NSObject {
             webView = Self.makeWebView()
         #endif
         super.init()
+        Self.all.add(self)
 
         webView.navigationDelegate = self
         webView.uiDelegate = self

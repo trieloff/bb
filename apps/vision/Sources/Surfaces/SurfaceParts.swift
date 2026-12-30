@@ -32,7 +32,9 @@ struct SurfaceNode: View {
         case "Image": SurfacePicture(node: node)
         case "Compare": SurfaceCompare(node: node)
         case "Icon": SurfaceIcon(node: node)
-        case "Video", "AudioPlayer": SurfaceRecording(node: node)
+        case "Video", "Model":
+            if node.moving == nil { SurfaceRecording(node: node) } else { SurfaceMoving(node: node) }
+        case "AudioPlayer": SurfaceRecording(node: node)
         case "Table": SurfaceTable(node: node)
         case "Chart": SurfaceChart(node: node)
         case "Badge": SurfaceBadge(node: node)

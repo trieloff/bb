@@ -240,6 +240,40 @@
     }
    ],
    "unevaluatedProperties": false
+  },
+  "Model": {
+   "type": "object",
+   "description": "A 3D model to turn: a glb, stl or usdz file.",
+   "allOf": [
+    {
+     "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentCommon"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "component": {
+       "const": "Model"
+      },
+      "url": {
+       "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+       "description": "An https address, or thread-storage: or workspace: and a path."
+      },
+      "description": {
+       "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+       "description": "What the model shows: a caption, and what a screen reader says."
+      },
+      "weight": {
+       "type": "number",
+       "description": "Its share of a Row or Column."
+      }
+     },
+     "required": [
+      "component",
+      "url"
+     ]
+    }
+   ],
+   "unevaluatedProperties": false
   }
  },
  "functions": {

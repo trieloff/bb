@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import SwiftUI
 import Testing
 
 @testable import BBVisionWatch
@@ -51,5 +52,55 @@ struct OrbReelTests {
         #expect(reel.layers(of: .connecting, at: 10.51, level: 0).count == 2)
         // Held still, it's there at once.
         #expect(reel.layers(of: .muted, at: nil, level: 0).map(\.share) == [1])
+    }
+
+    @Test func takesOnTheNextSubjectsColour() {
+        let (teal, pink) = (OrbTint(hue: 180), OrbTint(hue: 0))
+        let reel = OrbReel()
+        func shares(_ time: TimeInterval?, _ tint: OrbTint, _ state: OrbState = .working) -> [Double] {
+            let layers = reel.layers(of: state, at: time, level: 0, tint: tint)
+            return [OrbTint.icon, teal, pink].map { one in
+                layers.filter { $0.tint == one }.map(\.share).reduce(0, +)
+            }
+        }
+        func isNear(_ a: [Double], _ b: [Double]) -> Bool { zip(a, b).allSatisfy { abs($0 - $1) < 0.001 } }
+        #expect(isNear(shares(10, .icon), [1, 0, 0]))
+        #expect(isNear(shares(11, teal), [1, 0, 0]))
+        #expect(isNear(shares(11.5, teal), [0.5, 0.5, 0]))
+        // Another one on the way there goes on from what's to be seen.
+        #expect(isNear(shares(11.5, pink), [0.5, 0.5, 0]))
+        #expect(isNear(shares(12, pink), [0.25, 0.25, 0.5]))
+        #expect(isNear(shares(12.5, pink), [0, 0, 1]))
+        // Held still at once, and never where it's grey.
+        #expect(isNear(shares(nil, teal), [0, 1, 0]))
+        #expect(isNear(shares(nil, teal, .muted), [1, 0, 0]))
+    }
+
+    /// What the shader takes for a thread's colour, from the icon's blue.
+    @Test(arguments: Array(stride(from: 0, to: 360, by: 15)))
+    func hasTheThreadsColour(_ hue: Int) throws {
+        func drawn(_ colour: Color) throws -> SIMD3<Float> {
+            let renderer = ImageRenderer(content: colour.frame(width: 8, height: 8).tinted(OrbTint(hue: hue)))
+            renderer.scale = 1
+            let picture = try #require(renderer.cgImage)
+            var bytes = [UInt8](repeating: 0, count: 4)
+            let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+            CGContext(
+                data: &bytes, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )?.draw(picture, in: CGRect(x: -4, y: -4, width: 8, height: 8))
+            return SIMD3(Float(bytes[0]), Float(bytes[1]), Float(bytes[2]))
+        }
+        let blue = try drawn(Color(.sRGB, red: 0x2F / 255, green: 0xA3 / 255, blue: 0xEA / 255))
+        let wanted = Oklab.screen(0.70, 0.13, Double(hue))
+        func hueOf(_ c: SIMD3<Float>) -> Int {
+            Oklab.hue(red: Double(c.x) / 255, green: Double(c.y) / 255, blue: Double(c.z) / 255)
+        }
+        let weights = SIMD3<Float>(0.213, 0.715, 0.072)
+        func light(_ c: SIMD3<Float>) -> Float { (c * weights).sum() }
+        let off = abs((hueOf(blue) - hue + 540) % 360 - 180)
+        let lighter = abs(light(blue) - light(wanted))
+        #expect(off <= 6 && lighter < 14, "\(blue) instead of \(wanted)")
+        #expect(try drawn(.white).min() > 250)
     }
 }

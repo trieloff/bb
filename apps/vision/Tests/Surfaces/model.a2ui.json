@@ -1,0 +1,26 @@
+{
+ "createSurface": {
+  "surfaceId": "bracket",
+  "components": [
+   {
+    "id": "root",
+    "component": "Column",
+    "children": [
+     "title",
+     "model"
+    ]
+   },
+   {
+    "id": "title",
+    "component": "Text",
+    "text": "### The new bracket"
+   },
+   {
+    "id": "model",
+    "component": "Model",
+    "url": "thread-storage:parts/bracket.glb",
+    "description": "A bracket with two holes"
+   }
+  ]
+ }
+}

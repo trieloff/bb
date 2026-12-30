@@ -151,6 +151,10 @@ private struct AnswerRow: View {
                 // sentence, which then lies over a surface or a page below it.
                 .background { Color.clear.contentShape(.rect) }
                 .contextMenu { AnswerMenuItems(answer: answer) } preview: { AnswerPreview(answer: answer) }
+            if !answer.isLive {
+                PictureStrip(
+                    pictures: answer.text.linkedTiles.map { .init(source: $0.source, label: $0.alt, id: $0.source) })
+            }
             AttachmentsView(attachments: answer.attachments)
             if let threads = answer.threads, !threads.isEmpty { MentionStrip(ids: threads) }
             // Its links are only certain once it's written.
@@ -282,7 +286,6 @@ struct Folded<Content: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
                 .frame(maxHeight: isLong && !isOpen ? most : nil, alignment: .top)
-                .clipped()
                 .fadesOut(isLong && !isOpen)
             if isLong {
                 Button(isOpen ? "Less" : "More") {
@@ -309,7 +312,8 @@ extension View {
                     stops: [.init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
                     startPoint: .top, endPoint: .bottom)
             } else {
-                Rectangle()
+                // What stands above its first line shows as well.
+                Rectangle().padding(-60)
             }
         }
     }

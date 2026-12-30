@@ -201,8 +201,6 @@ const SIMULATORS = {
 };
 
 const LEFT_OUT_IN_CI = {
-  "SharedMovieTests/makesARecordingFitWithoutCuttingIt()":
-    "it encodes a film of noise, for which GitHub's Macs can take more than six minutes",
   "ConversationViewTests/letsGoOfWhatIsFar(apart:)":
     "it wants a row drawn within 60 ms, and GitHub's Macs are too slow for that",
 };

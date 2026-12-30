@@ -38,7 +38,9 @@ When several are true: connecting, speaking, working, muted, listening.
 Order them connecting first. With Reduce Motion, give it the frame at `still * frames` alone.
 
 The frames lie in `../Sources/Car/Orb`. After a change to `orb.json` or `orb.shader`, make them anew there with
-`orb frames`; the top of `tools/orb.swift` says how.
+`orb frames`; the top of `tools/orb.swift` says how. What `OrbPaint` needs for a thread's own is in
+`../Sources/Car/OrbMaps`, made by `orb maps`. It can't take the place of the frames: from the maps the icon's
+light comes out as one teal instead of blue above and green below, and painting takes longer than a talk may wait.
 
 Send the frames as files. Drawing them in the app needs the GPU, which iOS may refuse while the phone is locked.
 
@@ -49,6 +51,11 @@ phases a second, and for listening and speaking at four levels (0, 1/3, 2/3, 1).
 one HEIC with many pictures in it. The watch decodes one when it's first shown and keeps those of the state in view,
 19 MB for speaking, the largest. `OrbReel.swift` picks two and fades between them. With the wrist down it's
 the still at 45 %.
+
+Of what the talk is about it has the thread's colour, not its pictures: too small to be seen, and painting them would
+cost seconds and battery. `OrbTint.swift` turns the icon's blue into the colour the shader has above the drop, with
+SwiftUI's own filters. The icon's green turns along, so below it's another neighbour than on the iPhone. The table there
+belongs to `BLUE` in `orb.json`.
 
 After a change to `orb.json` or `orb.shader`, make them anew, here in `Orb`:
 
@@ -72,3 +79,14 @@ swiftc -O -parse-as-library OrbRenderer.swift tools/*.swift -o "$tool"
 
 In a tinted widget keep the picture in full colour (`widgetAccentedRenderingMode(.fullColor)`), or its light and
 dark go.
+
+## What the talk is about
+
+The metal mirrors it: `OrbSubject` has two colours and mostly a picture. Without a subject the orb has the
+icon's light, to the pixel. `OrbSubject.surroundings` makes the picture from up to three, 40 px square: evenly bright,
+soft, and what's grey in it takes the thread's colour. `OrbSubject.pair` puts the last and the present one side by
+side, as the shader takes one picture; `melt` goes from one to the other in 1.1 s. Muted and ended mirror nothing.
+
+Where there's no shader, `orb maps . <dir>` writes for each of CarPlay's 120 moving frames how much of each colour
+and which place of the picture every pixel has. `OrbPaint.frame` puts a subject in, on any thread and without
+the GPU.

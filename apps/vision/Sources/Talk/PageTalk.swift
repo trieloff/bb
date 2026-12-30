@@ -27,6 +27,8 @@ final class PageTalk {
     private(set) var call: TalkCall?
     /// Apart from the call: only what moves with the sound follows it.
     private(set) var levels = Levels()
+    /// What it's about, for the orb's metal to mirror; see `OrbAbout`.
+    var mirrored: OrbSubject?
     /// Whether the person wants all of it in view and not only the bar.
     var isFull = false
     /// Whether the full view shows all that was said in place of the card.

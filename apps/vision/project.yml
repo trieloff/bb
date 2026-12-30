@@ -54,10 +54,15 @@ targets:
       # CarPlay, with the watch's own way to talk: a page has no microphone while the
       # iPhone is locked.
       - path: Sources/Car
-        excludes: [Orb]
+        excludes: [Orb, OrbMaps]
         destinationFilters: [iOS]
-      # Its frames for CarPlay, which nothing else of the app needs.
+      # Its frames for CarPlay, and what it takes to paint a thread's pictures into them.
+      # Nothing else of the app needs either.
       - path: Sources/Car/Orb
+        type: folder
+        buildPhase: resources
+        destinationFilters: [iOS]
+      - path: Sources/Car/OrbMaps
         type: folder
         buildPhase: resources
         destinationFilters: [iOS]
@@ -66,7 +71,10 @@ targets:
         destinationFilters: [iOS]
       # The sign of a talk. OrbTokens.h and orb.shader are part of Orb.metal.
       - path: Orb
-        includes: [Orb.metal, OrbState.swift, OrbOrder.swift]
+        includes: [Orb.metal, OrbState.swift, OrbOrder.swift, OrbSubject.swift]
+      - path: Orb
+        includes: [OrbPaint.swift]
+        destinationFilters: [iOS]
       # Only for the tests, which can't look into the widgets.
       - path: Widgets
         includes: [FlockActivityViews.swift]

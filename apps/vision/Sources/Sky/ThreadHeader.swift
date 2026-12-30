@@ -223,8 +223,8 @@ struct ThreadHeader: View {
         let covers = board.covers
         let shapes = Dictionary(cover.own.map { ($0.hash, $0.width / max(1, $0.height)) }) { $1 }
         let conversation = shell.conversation.current.flatMap { $0.threadID == thread.threadID ? $0 : nil }
-        show.open(HeaderTiles.slide(picture), among: slides, look: look) { source in
-            guard let shape = shapes[source] else { return await conversation?.fate(of: source) ?? .gone }
+        show.open(HeaderTiles.slide(picture), among: slides, look: look) { source, isAsked in
+            guard let shape = shapes[source] else { return await conversation?.fate(of: source, isAsked: isAsked) ?? .gone }
             guard let file = await covers.file(of: source) else { return .unreachable }
             return .there(file, shape: shape)
         }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// A page, surface or picture an agent put in the thread.
+/// A page, surface, picture, film or model an agent put in the thread.
 struct Showpiece: Identifiable, Equatable {
     let id: String
     /// The message it's in.
@@ -30,7 +30,7 @@ extension MessageText {
             case .page(let page): [(page.name, "macwindow")]
             case .surface(.file(_, let title, _)): [(title, "macwindow")]
             case .surface(.written(let text, _)): SurfaceText.title(of: text).map { [($0, "macwindow")] } ?? []
-            case .pictures(let pictures): pictures.map { ($0.alt.isEmpty ? "Picture" : $0.alt, "photo") }
+            case .pictures(let pictures): pictures.map { (Showing($0.source).title($0.alt), Showing($0.source).symbol) }
             case .quote(let blocks): showpieces(in: blocks)
             case .list(let items): items.flatMap { showpieces(in: $0.blocks) }
             default: []

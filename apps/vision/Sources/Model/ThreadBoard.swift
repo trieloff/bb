@@ -315,7 +315,8 @@ final class ThreadBoard {
 
     /// What the thread's agent put before the person.
     func card(of threadID: String) -> DecisionInbox.Card? {
-        inbox?.card(of: threadID) ?? otherCards[threadID]
+        let card = inbox?.card(of: threadID) ?? otherCards[threadID]
+        return card?.telling((desk.attention?.entries ?? []) + (desk.attention?.later ?? []).map(\.entry))
     }
 
     /// Keeps a thread's card while a view shows it, even one the inbox leaves out.
