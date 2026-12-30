@@ -74,7 +74,7 @@ extension SmokeTests {
         /// Where words have a largest size or another layout for large ones, by what they're in.
         private var flexible: [CGRect] {
             let isFlexible = NSPredicate(
-                format: "identifier BEGINSWITH 'pile-' OR identifier IN {'snoozed', 'put-off', 'up-next-waking', 'thread-title'}")
+                format: "identifier BEGINSWITH 'pile-' OR identifier IN {'snoozed', 'put-off', 'up-next-waking', 'up-next-returning', 'thread-title'}")
             // A bar's title stops growing before it needs the bar's height for itself.
             let title = app.descendants(matching: .any)["list-title"].firstMatch
             return app.buttons.matching(isFlexible).allElementsBoundByIndex.compactMap(\.place)

@@ -149,6 +149,8 @@ struct Attention: Equatable, Sendable {
 
         /// Who asks: the coordinator, or a thread without one.
         var name: String { (coordinator?.title ?? title).withoutCoordinator }
+        /// The thread of that name.
+        var paceID: String { coordinator?.threadID ?? threadID }
     }
 }
 

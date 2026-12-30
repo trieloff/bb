@@ -422,7 +422,7 @@ With the [Decisions](#plugins) plugin on the server:
   What could start has Run and Dismiss below its card. On the page of a card, the field for
   your own words floats at the bottom, over the keyboard. Each of several questions has its
   field right below it, and the page scrolls along as that grows.
-  "Snooze" puts off the one thing alone, which then waits behind a line below the
+  "Snooze" puts off the one thing alone, which then waits in Up next, or behind a line below the
   list; what concerns all of its thread is under "Whole thread". On an iPad and
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
   question and its answers unfolded in the message box.
@@ -430,14 +430,16 @@ With the [Decisions](#plugins) plugin on the server:
   and ⌘Z takes back. With a bb-decisions that has no queue yet,
   the app makes the same Inbox from its lists; without any, it has the threads that
   ask or failed.
-- **Up next** fills the Inbox when nothing waits, or no more than three small things: the
-  threads at work, and below them on one line of time the automations that start an
-  agent and the snoozes that end. Each thread at work has a strip in its colour that goes
+- **Up next** is always in the Inbox: below the card and its answers, or in the list where a
+  thread has the page. It has more rows when nothing waits, or no more than three small things.
+  It has the threads at work, and below them on one line of time the automations that start an
+  agent, the snoozes that end, and the single things you put off, at the time they come back.
+  Threads there's no row for are their pictures, with "+3" in a box for those that don't fit. Each thread at work has a strip in its colour that goes
   down the page and fades as it gets less likely to be still at it. The guess is Lindy's: what
   has gone on for an hour goes on for about another, "~17:30". On two weeks of turns, trained
   models did no better, and a guess is off by more than half or double most of the
   time. A moon marks the snoozes, whose time is the latest: most threads are back sooner, and
-  VoiceOver says "by". Those that wake around the same time are one line. `UpNext.swift` puts it together, `Agenda.swift` reads the
+  VoiceOver says "by". Those that wake around the same time are one line of pictures. `UpNext.swift` puts it together, `Agenda.swift` reads the
   automations from bb-decisions' `listUpNext`, every five minutes at most and only while the page
   shows. Without that, or if it doesn't say their projects, bb answers with every one there ever
   was.

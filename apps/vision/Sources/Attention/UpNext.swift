@@ -1,7 +1,7 @@
 import Foundation
 
 /// What goes on and what comes, on one line of time: the threads at work, the automations
-/// that start an agent, and the snoozes that end.
+/// that start an agent, the snoozes that end, and the single things that come back.
 struct UpNext: Equatable, Sendable {
     /// An automation that starts an agent. One that only runs a script wants nobody.
     struct Automation: Equatable, Identifiable, Sendable {
@@ -28,6 +28,8 @@ struct UpNext: Equatable, Sendable {
             /// These wake one shortly after the other, the last of them at the mark's time.
             /// Most do sooner, as what they wait for happens.
             case waking([Sleeper])
+            /// The person put these off alone, all until the mark's time.
+            case returning([Attention.PutOff])
         }
         let date: Date
         let kind: Kind
@@ -36,6 +38,7 @@ struct UpNext: Equatable, Sendable {
             switch kind {
             case .automation(let item): item.id
             case .waking(let sleepers): "waking-\(sleepers.first?.id ?? "")"
+            case .returning(let things): "returning-\(things.first?.id ?? "")"
             }
         }
     }
@@ -54,17 +57,29 @@ struct UpNext: Equatable, Sendable {
     /// - Parameters:
     ///   - runs: the one that has worked the longest first.
     ///   - automations: only those still to come.
+    ///   - later: what comes back, which is there however much comes before it.
     init(
         runs: [Run], automations: [Automation], sleepers: [(date: Date, sleeper: Sleeper)],
-        at now: Date, limit: Int, _ calendar: Calendar = .current
+        later: [Attention.PutOff] = [], at now: Date, limit: Int, _ calendar: Calendar = .current
     ) {
         self.runs = runs
         let single =
             automations.map { Mark(date: $0.date, kind: .automation($0)) }
             + sleepers.map { Mark(date: $0.date, kind: .waking([$0.sleeper])) }
-        marks = Array(
-            Self.gathered(single.sorted { ($0.date, $0.id) < ($1.date, $1.id) }, at: now, calendar)
-                .prefix(limit))
+            + Self.returning(later)
+        marks = Self.gathered(single.sorted { ($0.date, $0.id) < ($1.date, $1.id) }, at: now, calendar)
+            .enumerated().filter { index, mark in
+                if case .returning = mark.kind { true } else { index < limit }
+            }.map(\.element)
+    }
+
+    /// Those of the same minute together: one usually picks the same time for several.
+    private static func returning(_ later: [Attention.PutOff]) -> [Mark] {
+        Dictionary(grouping: later) { ($0.until.timeIntervalSinceReferenceDate / 60).rounded(.down) }
+            .values.map { things in
+                let things = things.sorted { Attention.Entry.comesBefore($0.entry, $1.entry) }
+                return Mark(date: things.map(\.until).max() ?? .distantFuture, kind: .returning(things))
+            }
     }
 
     /// Puts those that wake one after the other together, the further away the more of them.

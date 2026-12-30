@@ -7,7 +7,7 @@ extension Attention.Stop {
     /// Whose water belongs to it; nil for things of several.
     var paceID: String? {
         guard case .one(let entry) = self else { return nil }
-        return entry.coordinator?.threadID ?? entry.threadID
+        return entry.paceID
     }
 }
 
@@ -210,10 +210,13 @@ struct PileList: View {
                         .accessibilityIdentifier("pile-others")
                         .listRowBackground(Color.clear)
                 }
-                SnoozedLine(focus: focus).listRowBackground(Color.clear)
+                SnoozedLine(focus: focus, hasTimeline: hasTimeline).listRowBackground(Color.clear)
             }
             .selectionDisabled()
             .listRowSeparator(.hidden)
+            if hasTimeline {
+                Section { UpNextView(focus: focus, place: .list).modifier(BareRow()) }.selectionDisabled()
+            }
         }
         .listStyle(.sidebar)
         .environment(\.threadsPlace, .list(.inbox))
@@ -221,6 +224,9 @@ struct PileList: View {
         .animation(.unlessStill(), value: focus.stops.map(\.id))
         .refreshedByPulling { await model.board.refreshAll() }
     }
+
+    /// A page of the Inbox has it below what waits. A thread in its place has no room for it.
+    private var hasTimeline: Bool { places.answersInThreads && places.isInboxInThread }
 
     /// On a Mac there's only their water, as the line at the bottom of the window has the numbers.
     private func showsOthers(_ others: [Pace]) -> Bool {
