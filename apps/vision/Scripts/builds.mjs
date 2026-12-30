@@ -188,11 +188,14 @@ const usersOf = (folder) =>
 
 function outdated(kept, now = Date.now()) {
   const covered = new Set();
-  return kept.filter(({ folder, checkout, built }, index) => {
+  let staying = 0;
+  return kept.filter(({ folder, checkout, built }) => {
     const own = sdksIn(folder).map((sdk) => `${sdk} ${checkout}`);
     const isLatest = own.some((name) => !covered.has(name));
     for (const name of own) covered.add(name);
-    return !isLatest || index >= MOST_KEPT || now - built > DAY;
+    if (!isLatest || now - built > DAY) return true;
+    staying += 1;
+    return staying > MOST_KEPT;
   });
 }
 

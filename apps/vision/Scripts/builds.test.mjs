@@ -171,13 +171,12 @@ test("lets the oldest go once they take too much room", async () => {
   await holdOn(used);
   await keep(commit("2"), phone, "~/two");
   const third = await keep(commit("3"), phone, "~/three");
-  const fourth = await keep(commit("4"), phone, "~/four");
-  assert.equal(ids().length, 4);
-  await clearOldBuilds(3.5 * 1024 ** 2);
-  assert.deepEqual(ids(), [fourth.id, third.id, used.id]);
+  assert.equal(ids().length, 3);
+  await clearOldBuilds(2.5 * 1024 ** 2);
+  assert.deepEqual(ids(), [third.id, used.id]);
   rmSync(path.join(used.folder, "users"), { recursive: true });
   await clearOldBuilds(0);
-  assert.deepEqual(ids(), [fourth.id]);
+  assert.deepEqual(ids(), [third.id]);
   rmSync(path.join(products, "Shop.app/Pictures"));
 });
 
@@ -186,21 +185,19 @@ test("keeps the latest of each checkout for each platform, for a day", async () 
   const forMac = await keep(commit("1"), mac, "~/slow");
   const older = await keep(commit("2"), phone, "~/slow");
   const forPhone = await keep(commit("3"), phone, "~/slow");
-  for (const text of ["4", "5", "6"]) await keep(commit(text));
-  const [other] = ids();
-  assert.deepEqual(ids(), [other, forPhone.id, forMac.id]);
+  assert.deepEqual(ids(), [forPhone.id, forMac.id]);
   assert.ok(!existsSync(older.folder));
   const note = path.join(forMac.folder, "build.json");
   const yesterday = Date.now() - 25 * 60 * 60 * 1000;
   writeWhole(note, { ...readNote(note), built: yesterday });
   await clearOldBuilds();
-  assert.deepEqual(ids(), [other, forPhone.id]);
+  assert.deepEqual(ids(), [forPhone.id]);
 });
 
-test("keeps twelve at most", async () => {
-  for (let n = 1; n <= 14; n += 1)
+test("keeps two at most", async () => {
+  for (let n = 1; n <= 4; n += 1)
     await keep(commit(`${n}`), "iphonesimulator", `~/shop-${n}`);
-  assert.equal(ids().length, 12);
+  assert.equal(ids().length, 2);
 });
 
 test("doesn't take a build that was deleted meanwhile", async () => {
