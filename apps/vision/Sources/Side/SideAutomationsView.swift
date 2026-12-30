@@ -90,7 +90,7 @@ private struct AutomationRow: View {
                     if board.agenda.busy.contains(one.id) {
                         ProgressView().controlSize(.mini)
                     } else if let next = one.next {
-                        Text(next.appointment(from: board.time))
+                        Text(next.when(from: board.time))
                             .font(.subheadline).monospacedDigit().foregroundStyle(Shade.softWords)
                             .fixedSize()
                     }
@@ -125,7 +125,7 @@ private struct AutomationStanding: View {
     private var words: String {
         if model.board.agenda.isRunning(one) { return Automation.Outcome.running.word }
         guard let outcome = one.outcome else { return "Not run yet" }
-        return [outcome.word, one.lastRun?.moment(from: model.board.time)].compactMap(\.self)
+        return [outcome.word, one.lastRun?.when(from: model.board.time, in: .sentence)].compactMap(\.self)
             .joined(separator: " ")
     }
 }

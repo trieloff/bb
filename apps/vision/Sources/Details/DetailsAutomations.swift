@@ -13,7 +13,7 @@ struct DetailsAutomations: View {
             DetailsGroup {
                 DetailsRow(
                     symbol: Agenda.symbol, title: "Automations",
-                    detail: list.next.map { "Next \($0.wakeTime(from: board.time))" } ?? (list.broken.isEmpty ? "Paused" : "Failed"),
+                    detail: list.next.map { "Next \($0.when(from: board.time, in: .sentence))" } ?? (list.broken.isEmpty ? "Paused" : "Failed"),
                     action: { room.stops = [.automations] }
                 ) {
                     HStack(spacing: 8) {

@@ -67,7 +67,7 @@ struct SideAutomationView: View {
                 if board.agenda.isRunning(one) {
                     LabeledContent("Next", value: "Now")
                 } else if let next = one.next {
-                    LabeledContent("Next", value: next.appointment(from: board.time))
+                    LabeledContent("Next", value: next.when(from: board.time))
                 }
                 if let words = one.trigger?.words() { LabeledContent("Repeats", value: words) }
                 reader(of: one)
@@ -172,7 +172,7 @@ struct SideAutomationView: View {
                 Text(run.status.word)
                     .foregroundStyle(run.status == .failed ? Shade.alarming : .words)
                 Spacer(minLength: 0)
-                Text(Date(milliseconds: run.startedAt).stamp(at: board.time))
+                Text(Date(milliseconds: run.startedAt).when(from: board.time))
                     .font(.subheadline).monospacedDigit().foregroundStyle(Shade.softWords)
             }
             if let reason = run.reason {
