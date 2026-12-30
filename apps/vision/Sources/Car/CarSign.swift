@@ -55,6 +55,22 @@ enum CarSign {
         }
     }
 
+    // MARK: - Whose it is
+
+    /// The thread's picture or drawing, with the sign of what it wants at the corner.
+    static func tile(_ look: ThreadLook, _ kind: Attention.Entry.Kind) -> UIImage {
+        both { style in
+            let size = CPListItem.maximumImageSize
+            let side = min(size.width, size.height) * 0.86
+            let tile = LookTile(look: look, side: side, sign: .init(symbol: kind.symbol, shade: kind.shade))
+                .frame(width: size.width, height: size.height)
+                .environment(\.colorScheme, style)
+            let renderer = ImageRenderer(content: tile)
+            renderer.scale = 3
+            return renderer.uiImage ?? UIImage()
+        }
+    }
+
     // MARK: - What to choose from
 
     /// A picture as large as the card, or the colour written as #RRGGBB. Where too much of

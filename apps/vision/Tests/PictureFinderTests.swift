@@ -25,7 +25,6 @@ struct PictureFinderTests {
         #expect(ThreadTile.letters(of: "Web shop") == "WS")
         #expect(ThreadTile.letters(of: "bb-lamps for all") == "BL")
         #expect(ThreadTile.letters(of: "Attic") == "A")
-        #expect(ThreadTile.hue(of: "Attic") == ThreadTile.hue(of: "Attic"))
-        #expect((0..<1).contains(ThreadTile.hue(of: "Web shop")))
+        #expect(ThreadLook.hue(of: "Attic") == ThreadLook.hue(of: "Attic"))
     }
 }

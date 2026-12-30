@@ -16,6 +16,29 @@ private func entry(
 }
 
 struct AttentionTests {
+    @Test func saysHowEachThreadLooks() throws {
+        func queue(_ covers: String) throws -> Attention.Entry {
+            let answer = """
+                {"entries":[
+                  {"id":"a","kind":"ready","threadId":"thr_a","projectId":"p","projectName":"Garden",
+                   "title":"Beds","coordinator":{"threadId":"thr_c","title":"Garden Coordinator"},
+                   "since":1000,"text":"Dig","options":[],"multiSelect":false,"allowsText":true,
+                   "waiting":0,"source":{"type":"thread"}}],\(covers)
+                 "held":[],"coordinators":{"total":1,"working":0},"generatedAt":2000}
+                """
+            return try #require(try JSONDecoder().decode(Attention.self, from: Data(answer.utf8)).entries.first)
+        }
+        let known = try queue(
+            #""covers":[{"threadId":"thr_a","hue":200,"picture":null},{"threadId":"thr_c","hue":40,"picture":"ab12"}],"#)
+        #expect(known.asker == ThreadLook(threadID: "thr_a", hue: 200))
+        // The card has the coordinator's name, so it has its picture, too.
+        #expect(known.shown == ThreadLook(threadID: "thr_c", hue: 40, picture: "ab12"))
+        // An older server doesn't say it, and then it's the colour of the project's name.
+        let older = try queue("")
+        #expect(older.shown == ThreadLook(threadID: "thr_c", name: "Garden", isAlone: true))
+        #expect(older.asker.hue == ThreadLook.hue(ThreadLook.hue(of: "Garden"), within: "thr_a"))
+    }
+
     @Test func readsTheQueueAndSkipsWhatItDoesNotKnow() throws {
         let answer = """
             {"entries":[

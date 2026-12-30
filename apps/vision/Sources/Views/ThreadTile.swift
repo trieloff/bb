@@ -14,14 +14,8 @@ struct ThreadTile: View {
     /// How large it is at the usual text size.
     var side = 44.0
     /// What goes on in it, small at its corner.
-    var sign: Sign?
+    var sign: TileSign?
     @State private var made: Made?
-
-    struct Sign: Equatable {
-        let symbol: String
-        /// Nil for the thread's own.
-        var shade: Shade?
-    }
 
     enum Look: Hashable, Sendable {
         /// By its hash.
@@ -53,7 +47,7 @@ struct ThreadTile: View {
         let colours = SkyColours(hue: cover.hue)
         let side = (side * min(scale, 1.6)).rounded()
         let need = need(cover, side)
-        let shape = RoundedRectangle(cornerRadius: side * Self.corner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: side * TileSign.corner, style: .continuous)
         // The one from before stays until there's the next one.
         let made = made?.id == id ? made : nil
         let image = model.board.covers.known(need) ?? made?.image
@@ -71,13 +65,14 @@ struct ThreadTile: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(Shade.hairline, lineWidth: 0.5) }
         .animation(.easeOut(duration: 0.15), value: image == nil)
-        .overlay(alignment: .bottomTrailing) { if let sign { CornerSign(sign: sign, side: side, own: colours.ink) } }
+        .overlay(alignment: .bottomTrailing) {
+            if let sign {
+                CornerSign(image: Image(sign: sign.symbol), sign: sign, side: side, own: colours.ink)
+            }
+        }
         .accessibilityHidden(true)
         .task(id: need) { await make(need, cover, side) }
     }
-
-    /// As a share of its side, at every size.
-    static let corner = 0.23
 
     private func need(_ cover: Cover, _ side: Double) -> Need {
         if let hash = cover.own.first?.hash {
@@ -118,12 +113,6 @@ struct ThreadTile: View {
         name.split { !$0.isLetter && !$0.isNumber }.prefix(2)
             .compactMap(\.first).map { String($0).localizedUppercase }.joined()
     }
-
-    /// The same for a name each time, on every device.
-    nonisolated static func hue(of name: String) -> Double {
-        // Near ones can't be told apart.
-        Double(name.steadyHash % 12) / 12
-    }
 }
 
 /// The tile of a thread with how it stands.
@@ -142,32 +131,10 @@ struct StandingTile: View {
     }
 }
 
-/// A sign in a circle over the corner of a tile, which leaves the picture free.
-private struct CornerSign: View {
-    let sign: ThreadTile.Sign
-    /// The tile's.
-    let side: Double
-    /// The thread's colour.
-    let own: Shade
-
-    /// Nothing shows through it, wherever it is.
-    private static let ground = Shade(.white, dark: Color(hex: 0x1C1C1E), glass: Color(hex: 0x2C2D35))
-
-    var body: some View {
-        let size = max(14, side * 0.44)
-        Image(sign: sign.symbol)
-            .font(.system(size: size * 0.8, weight: .semibold))
-            .signed(in: sign.shade ?? own)
-            .frame(width: size, height: size)
-            .background(Self.ground, in: .circle)
-            .offset(x: size * 0.3, y: size * 0.3)
-    }
-}
-
 /// Something of several threads, or of one that isn't known: its sign in a circle.
 struct EventDisc: View {
     @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
-    let sign: ThreadTile.Sign
+    let sign: TileSign
     var side = 30.0
 
     var body: some View {

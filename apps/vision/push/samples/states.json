@@ -589,7 +589,19 @@
         },
         "issues": 139,
         "mergedLastHour": null,
-        "generatedAt": 1800000000000
+        "generatedAt": 1800000000000,
+        "covers": [
+          {
+            "threadId": "thr_worker",
+            "hue": 130,
+            "picture": null
+          },
+          {
+            "threadId": "thr_flock_harbor",
+            "hue": 249,
+            "picture": "0123456789abcdef01234567"
+          }
+        ]
       },
       "working": [
         "thr_flock_orchard",
@@ -614,6 +626,13 @@
           "answer": {
             "value": "teal",
             "label": "Teal #12A594"
+          },
+          "cover": {
+            "hue": 130
+          },
+          "coordinatorCover": {
+            "hue": 249,
+            "picture": "0123456789abcdef01234567"
           }
         },
         "waiting": 3,
@@ -718,7 +737,14 @@
         },
         "issues": 139,
         "mergedLastHour": null,
-        "generatedAt": 1800000000000
+        "generatedAt": 1800000000000,
+        "covers": [
+          {
+            "threadId": "thr_flock_lantern",
+            "hue": 21,
+            "picture": null
+          }
+        ]
       },
       "working": [
         "thr_flock_harbor",
@@ -740,7 +766,13 @@
           "name": "Lantern",
           "coordinator": "thr_flock_lantern",
           "since": 1799997600,
-          "what": "Read the guides again and publish them"
+          "what": "Read the guides again and publish them",
+          "cover": {
+            "hue": 21
+          },
+          "coordinatorCover": {
+            "hue": 21
+          }
         },
         "waiting": 2,
         "working": 8,

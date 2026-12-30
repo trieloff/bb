@@ -20,7 +20,7 @@ extension ThreadSummary {
 
         /// Nil if there's nothing to say, as for news, which has a dot instead. Without a shade of
         /// its own it's in the thread's.
-        var sign: ThreadTile.Sign? {
+        var sign: TileSign? {
             if let kind { return .init(symbol: kind.symbol, shade: kind.shade) }
             if let ending { return .init(symbol: ending.symbol) }
             return switch state {
@@ -32,7 +32,7 @@ extension ThreadSummary {
         }
 
         /// The sign, where only what waits for the person has one.
-        var waitingSign: ThreadTile.Sign? { waits ? sign : nil }
+        var waitingSign: TileSign? { waits ? sign : nil }
         private var waits: Bool { kind != nil || ending == nil && (state == .needsYou || state == .failed) }
 
         /// Where a sign alone is too little, as the person has something to do. An agent can work on
