@@ -823,7 +823,9 @@ bb://x-callback-url/new-thread?project=proj_a&text=Fix%20the%20login&x-success=d
 - `x-cancel` is for a new thread that's closed without sending. Whoever leaves a reply for
   something else in the app stays there.
 - `x-error` gets `errorCode` and `errorMessage`: 1 for an unknown action, 2 for something
-  missing or wrong, 3 without a server.
+  missing or wrong, 3 without a server, 4 while another message is being sent there.
+- A Mac asks before it goes to another app, unless the person has just sent the message or
+  closed the new thread. iOS asks by itself.
 - These three can lead to a website or another app, but not to `bb://`, `bbvision://` or a file.
 
 ## Buttons from plugins

@@ -227,6 +227,39 @@ struct ComposerServerTests {
         #expect(composer.problem == nil)
     }
 
+    @Test func tellsOnlyOfWhatWasSentSince() async throws {
+        PromptStub.answers["POST threads/thr_1/send"] = #"{"ok":true,"delivery":"sent"}"#
+        let composer = composer()
+        var sent: [String] = []
+        func hasSettled(_ count: Int) async throws {
+            try await until { PromptStub.requests.count { $0.what == "POST threads/thr_1/send" } == count }
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        write("One", in: composer)
+        composer.submit()
+        await Task.yield()
+        #expect(!composer.hasMessage)
+        // The first is on its way.
+        composer.watch = SendWatch { _ in sent.append("a") }
+        try await hasSettled(1)
+        #expect(sent == [] && composer.watch != nil)
+
+        write("Two", in: composer)
+        composer.submit()
+        try await hasSettled(2)
+        #expect(sent == ["a"] && composer.watch == nil)
+
+        // Forgotten while the third is on its way, for another.
+        composer.watch = SendWatch { _ in sent.append("b") }
+        write("Three", in: composer)
+        composer.submit()
+        await Task.yield()
+        #expect(!composer.hasMessage)
+        composer.watch = SendWatch { _ in sent.append("c") }
+        try await hasSettled(3)
+        #expect(sent == ["a"])
+    }
+
     @Test func takesBackWhatCouldNotBeSent() async throws {
         let composer = composer()
         write("One", in: composer)
@@ -424,7 +457,7 @@ struct ComposerServerTests {
         var begun: ThreadReference?
         composer.onStart = { thread, _ in begun = thread }
         var sent: [String] = []
-        composer.onSent = { sent.append($0.threadID) }
+        composer.watch = SendWatch { sent.append($0.threadID) }
         let start = try #require(composer.start)
         write("One", in: composer)
         #expect(!composer.isReady)
@@ -436,7 +469,7 @@ struct ComposerServerTests {
         composer.submit()
         try await until { begun != nil }
         #expect(begun?.threadID == "thr_2" && begun?.projectID == "proj_1")
-        #expect(sent == ["thr_2"] && composer.onSent == nil)
+        #expect(sent == ["thr_2"] && composer.watch == nil)
         let body = try PromptStub.sent("POST threads")
         #expect(body["projectId"] as? String == "proj_1" && body["providerId"] as? String == "demo")
         #expect(body["model"] as? String == "large")

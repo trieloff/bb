@@ -53,6 +53,14 @@ struct LinkCallTests {
         #expect(failure.hasPrefix("https://example.com?errorCode=3&errorMessage=DoubbleVision%20isn"))
     }
 
+    @Test func asksOnAMacUnlessThePersonActed() throws {
+        let (app, site) = (try #require(URL(string: "shortcuts://")), try #require(URL(string: "https://example.com")))
+        #expect(LinkCall.asks(before: app, hasActed: false, onMac: true))
+        #expect(!LinkCall.asks(before: app, hasActed: true, onMac: true))
+        #expect(!LinkCall.asks(before: site, hasActed: false, onMac: true))
+        #expect(!LinkCall.asks(before: app, hasActed: false, onMac: false))
+    }
+
     @Test func goesNowhereElse() throws {
         for address in ["javascript:alert(1)", "file:///etc/passwd", "bb://work", "bbvision://work", "BB://work"] {
             let encoded = try #require(address.addingPercentEncoding(withAllowedCharacters: .alphanumerics))

@@ -12,13 +12,14 @@ struct LinkCall: Equatable {
 
     enum Problem: Int, Error {
         case unknownAction = 1
-        case incomplete, noServer
+        case incomplete, noServer, busy
 
         var message: String {
             switch self {
             case .unknownAction: "DoubbleVision has no such action."
             case .incomplete: "Something the action needs is missing or wrong."
             case .noServer: "DoubbleVision isn’t connected to a bb server."
+            case .busy: "DoubbleVision is still sending something else."
             }
         }
     }
@@ -99,4 +100,13 @@ struct LinkCall: Equatable {
     }
 
     var cancelled: URL? { cancel }
+
+    /// Whether to ask before going there. Any website can have written the address, and unlike
+    /// iOS a Mac opens other apps without a question.
+    /// - Parameter hasActed: whether the person has just sent or closed what the link was for.
+    static func asks(
+        before url: URL, hasActed: Bool, onMac: Bool = ProcessInfo.processInfo.isMacCatalystApp
+    ) -> Bool {
+        onMac && !hasActed && BridgeMessage.webURL(url.absoluteString) == nil
+    }
 }

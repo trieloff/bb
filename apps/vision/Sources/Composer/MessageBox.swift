@@ -17,6 +17,9 @@ struct MessageBox: View {
             case .newThread: "new"
             }
         }
+
+        /// Nil for one yet to begin.
+        var thread: ThreadReference? { if case .thread(let thread) = self { thread } else { nil } }
     }
 
     @Environment(\.horizontalSizeClass) private var widthClass

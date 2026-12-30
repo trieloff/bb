@@ -9,6 +9,7 @@ struct MainWindow: View {
     @SceneStorage("places") private var storedPlaces = ""
     @State private var shell: WebShell?
     @State private var places = AppPlaces()
+    @State private var awaited = AwaitedCall()
     @Namespace private var barSpace
 
     var body: some View {
@@ -22,7 +23,7 @@ struct MainWindow: View {
         }
         .modifier(TalkStage(shell: shell))
         .modifier(GrantsTalks(shell: shell))
-        .modifier(AnswersCalls(shell: shell, open: follow))
+        .modifier(AnswersCalls(shell: shell, awaited: awaited, open: follow))
         .environment(places)
         .environment(\.barSpace, barSpace)
         .focusedSceneValue(places)
@@ -82,7 +83,10 @@ struct MainWindow: View {
     }
 
     private func follow(_ url: URL) {
-        if let link = AppModel.link(url, on: model.activeProfileID) { follow(link) }
+        guard let link = AppModel.link(url, on: model.activeProfileID) else { return }
+        // It may close what the last one opened, which isn't the person's doing.
+        awaited.forget()
+        follow(link)
     }
 
     private func follow(_ link: AppModel.Link) {
