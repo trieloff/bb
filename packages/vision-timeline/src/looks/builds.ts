@@ -67,8 +67,15 @@ export function build(
     ...new Map(found.map((one) => [`${one.place} ${one.text}`, one])).values(),
   ];
   const errors = problems.filter(({ isError }) => isError);
+  const isShown = shell.pipelines.every((pipeline) =>
+    pipeline
+      .slice(1)
+      .every(([filter = ""]) =>
+        ["cat", "tee", "head", "tail"].includes(filter),
+      ),
+  );
   const isSilent =
-    isAlone && !hasFailed && of === "types" && plain.trim() === "";
+    isAlone && isShown && !hasFailed && of === "types" && plain.trim() === "";
   const sums = FOUND.exec(plain)?.groups;
   const errorCount = Math.max(errors.length, Number(sums?.errors ?? 0));
   const isFailed = errorCount > 0 || FAILURE.test(plain);

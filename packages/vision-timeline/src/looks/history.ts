@@ -133,14 +133,14 @@ function apartIn(output: string, short: string | undefined) {
   };
 }
 
-function looksAtAll(shell: Shell): boolean {
+function looksAtAll(shell: Shell, mayBeCut: boolean): boolean {
   return shell.pipelines.some((pipeline) => {
     const [[name, ...words] = []] = pipeline;
     const [verb, ...rest] = subcommand(words);
     return (
       name === "git" &&
       verb === "status" &&
-      pipeline.slice(1).every(([filter]) => filter === "cat") &&
+      (mayBeCut || pipeline.slice(1).every(([filter]) => filter === "cat")) &&
       rest.every((word) => /^-(?!uno$|-untracked-files=no$)/u.test(word))
     );
   });
@@ -162,10 +162,11 @@ export function workingCopy(
     : [...output.matchAll(ENTRY)].map(({ groups }) =>
         shortSort(groups?.state ?? ""),
       );
-  const isClean = isLong
-    ? /^nothing to commit, working tree clean$/mu.test(output)
-    : looksAtAll(shell) &&
-      (branch !== undefined || (isAlone && output.trim() === ""));
+  const isClean =
+    looksAtAll(shell, isLong) &&
+    (isLong
+      ? /^nothing to commit, working tree clean$/mu.test(output)
+      : branch !== undefined || (isAlone && output.trim() === ""));
   if (sorts.length === 0 && !isClean) return null;
   const count = (sort: Sort) => sorts.filter((one) => one === sort).length;
   return {

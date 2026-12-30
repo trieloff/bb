@@ -712,6 +712,7 @@ Untracked files:
     for (const [command, output] of [
       ["git status | head -1", "On branch paint\n"],
       ["git status -uno", long("nothing to commit (use -u to show …)")],
+      ["git status -- docs", long("nothing to commit, working tree clean")],
       ["git status -sb | head -1", "## paint\n"],
       ["git status --short -uno", ""],
       ["git status --short src", ""],
@@ -791,6 +792,7 @@ describe("builds and linters", () => {
     ).toMatchObject({ isFailed: true, errors: 3, warnings: 2 });
     expect(ran("xcodebuild build | tail -1", "note: done")).toBeNull();
     expect(ran("npx tsc --noEmit | head; ls", "")).toBeNull();
+    expect(ran("npx tsc --noEmit | grep docs/", "")).toBeNull();
     expect(
       ran("npx biome check; node a.mjs", "Checked 3 files in 2ms.\n"),
     ).toBeNull();
