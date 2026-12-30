@@ -15,6 +15,16 @@ extension SmokeTests {
         ).firstMatch
     }
 
+    /// What only the full view has. On Apple Vision Pro that's the orb in the room, which has
+    /// nothing to make it smaller.
+    private var whole: XCUIElement {
+        #if os(visionOS)
+            app.buttons["talk-text"].firstMatch
+        #else
+            smaller
+        #endif
+    }
+
     private func said(_ text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text))
             .firstMatch
@@ -25,12 +35,12 @@ extension SmokeTests {
         expect(talkButton, "The page's button to talk isn't in the bar")
         talkButton.tap()
         XCTAssertTrue(talkButton.goes(), "The button stays during the talk")
-        expect(smaller, "The talk doesn't open")
+        expect(whole, "The talk doesn't open")
     }
 
     private func openAll() {
         if wayToTalk.exists { wayToTalk.tap() }
-        expect(smaller, "The full view doesn't open")
+        expect(whole, "The full view doesn't open")
     }
 
     private func write(_ text: String) {
@@ -65,7 +75,14 @@ extension SmokeTests {
         openAll()
         expect(said("Which colour should the new icon have?"), "The card isn't there")
         expect(app.buttons["answer-Teal"].firstMatch, "The answers aren't there")
-        expect(said("this week"), "The price isn't there")
+        #if os(visionOS)
+            // With all that was said, beside the orb.
+            whole.tap()
+            expect(said("this week"), "The price isn't there")
+            whole.tap()
+        #else
+            expect(said("this week"), "The price isn't there")
+        #endif
 
         write("Take Teal")
         expect(said("Teal, to Harbor"), "The answer isn't confirmed")

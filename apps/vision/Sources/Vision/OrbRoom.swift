@@ -1,0 +1,119 @@
+import RealityKit
+import SwiftUI
+
+/// A talk as the orb itself, with what it's about beside it and its buttons below. Alike in the
+/// room and in a volume.
+struct OrbRoom: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var isCalm
+    @Environment(\.scenePhase) private var phase
+    let home: OrbHome
+    @State private var stage: OrbStage?
+    @State private var watches: [EventSubscription] = []
+
+    private enum Part { case below, beside }
+
+    private var host: OrbHost { model.orb }
+    private var shell: WebShell? { host.shell }
+    private var state: OrbState { OrbState(shell?.talk.call) }
+
+    var body: some View {
+        RealityView { content, attachments in
+            guard let shell, let figure = try? await host.takeFigure() else { return }
+            let stage = OrbStage(shell.talk, figure, in: home, defaults: host.defaults)
+            content.add(stage.root)
+            stage.isCalm = isCalm
+            stage.stand(below: attachments.entity(for: Part.below), beside: attachments.entity(for: Part.beside))
+            stage.say(state)
+            stage.onEnd = { [host] in host.end() }
+            watches = [
+                content.subscribe(to: SceneEvents.Update.self) { [weak stage] in stage?.tick($0.deltaTime) },
+                content.subscribe(to: ManipulationEvents.WillBegin.self) { [weak stage] _ in stage?.take() },
+                content.subscribe(to: ManipulationEvents.WillEnd.self) { [weak stage] _ in stage?.letGo() },
+            ]
+            self.stage = stage
+            await stage.begin()
+        } update: { _, attachments in
+            stage?.stand(below: attachments.entity(for: Part.below), beside: attachments.entity(for: Part.beside))
+        } attachments: {
+            // A volume has them at its edges, where they need no room in it.
+            Attachment(id: Part.below) {
+                if home == .room, let shell { OrbFoot(shell: shell, home: home) }
+            }
+            Attachment(id: Part.beside) {
+                if home == .room, let shell { OrbSide(shell: shell) }
+            }
+        }
+        .onChange(of: state) { stage?.say(state) }
+        .onChange(of: isCalm) { stage?.isCalm = isCalm }
+        .onChange(of: phase) { stage?.isAway = phase == .background }
+        .onDisappear { stage?.end() }
+        .modifier(OrbTurns(home: home, stage: stage))
+        .environment(\.colorScheme, .dark)
+        .accessibilityAction(.escape) { host.move(to: .volume) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("talk")
+    }
+}
+
+/// What each of its two homes tells it: where the person is, or that they want it back.
+private struct OrbTurns: ViewModifier {
+    let home: OrbHome
+    let stage: OrbStage?
+
+    func body(content: Content) -> some View {
+        switch home {
+        case .room: content.onWorldRecenter { stage?.comeBack() }
+        case .volume: content.onVolumeViewpointChange { _, now in stage?.turn(to: now.squareAzimuth) }
+        }
+    }
+}
+
+/// The room, for as long as the talk is in it.
+struct OrbSpace: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismissImmersiveSpace) private var close
+
+    private var host: OrbHost { model.orb }
+
+    /// A touch darker, and in the colour of what the talk is about.
+    private var tint: Color {
+        let colour = host.shell?.talk.mirrored?.above ?? [0.72, 0.68, 0.62]
+        let light = colour * 0.06 + SIMD3(repeating: 0.84)
+        return Color(red: Double(light.x), green: Double(light.y), blue: Double(light.z))
+    }
+
+    var body: some View {
+        OrbRoom(home: .room)
+            .preferredSurroundingsEffect(host.shell?.talk.isFull == true ? .colorMultiply(tint) : nil)
+            // The Digital Crown closes it, and so may the system.
+            .onDisappear { host.isWithoutRoom() }
+            // Nothing needs it any more, as after a test.
+            .task { if host.housing.now == nil { await close() } }
+    }
+}
+
+/// The same beside other apps: no glass, only a bar to move it by.
+struct OrbVolume: View {
+static let size = Size3D(width: 0.56, height: 0.42, depth: 0.42)
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
+
+    private var host: OrbHost { model.orb }
+
+    var body: some View {
+        OrbRoom(home: .volume)
+            .volumeBaseplateVisibility(.hidden)
+            .ornament(attachmentAnchor: .scene(.bottomFront), contentAlignment: .top) {
+                if let shell = host.shell { OrbFoot(shell: shell, home: .volume).environment(model) }
+            }
+            .ornament(attachmentAnchor: .scene(.trailing), contentAlignment: .leading) {
+                if let shell = host.shell { OrbSide(shell: shell).padding(.leading, 16).environment(model) }
+            }
+            .task { if host.housing.now == nil { dismiss() } }
+            // Closing it from its own bar only sends it to the background.
+            .onChange(of: phase) { if phase == .background { host.isWithoutVolume() } }
+    }
+}
