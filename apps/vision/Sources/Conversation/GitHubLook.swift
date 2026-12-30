@@ -1,5 +1,56 @@
 import SwiftUI
 
+/// A pull request or an issue as it stands by now, as far as the board and its preview know.
+struct GitHubSubject {
+    let item: CallLook.GitHub.Item
+    let url: URL?
+    let title: String?
+    /// Nil if it isn't known how it stands.
+    let sign: GitHubSign?
+    let checks: ChecksSign?
+    /// How many failed or run, if that's known.
+    let checksWords: String?
+    let progress: ProgressSign?
+
+    var name: String {
+        let repo = url.map { $0.pathComponents[2] } ?? ""
+        return "\(repo)#\(item.number)"
+    }
+    var symbol: String { (sign ?? (item.sort == .issue ? .issue : .pull)).symbol }
+    var shade: Shade { sign?.shade ?? .pullDraft }
+
+    /// A command in the repository's folder leaves out its name.
+    @MainActor init(
+        _ item: CallLook.GitHub.Item, did: CallLook.GitHub.Did, in folder: String?, _ board: ThreadBoard,
+        _ previews: LinkPreviews, project: String?
+    ) {
+        let repo = item.repo ?? board.repository(of: item.number, in: project, folder)
+        let url = repo.flatMap {
+            URL(string: "https://github.com/\($0)/\(item.sort == .pull ? "pull" : "issues")/\(item.number)")
+        }
+        let known = url.flatMap { url in board.pullRequests.values.first { $0.url == url } }
+        var title = known?.title ?? item.title
+        var sign = known?.sign
+        var checks = known?.checksSign
+        if let url, case .preview(let preview) = previews.answers[url] {
+            title = title ?? GitHubLook.withoutPlace(preview.title)
+            sign = sign ?? preview.github?.sign
+            if known == nil { checks = preview.github?.checksSign }
+        }
+        if let state = url.flatMap({ previews.states[$0] }) { sign = state.sign(knowing: sign) }
+        // What's known may be from before the call.
+        if did == .merged { sign = .pullMerged }
+        if checks == .running, sign?.isDone == true { checks = nil }
+        self.item = item
+        self.url = url
+        self.title = title
+        self.sign = sign
+        self.checks = checks
+        checksWords = checks == nil ? nil : known?.checksWords
+        progress = checks == .running ? known?.checksProgress : nil
+    }
+}
+
 /// The pull requests or issues a call opened, merged or did something else with, as they
 /// stand by now.
 struct GitHubLook: View {
@@ -19,30 +70,12 @@ struct GitHubLook: View {
 
     private var previews: LinkPreviews { conversation.session.links }
 
-    private struct Subject {
-        let item: CallLook.GitHub.Item
-        let url: URL?
-        let title: String?
-        /// Nil if it isn't known how it stands.
-        let sign: GitHubSign?
-        let checks: ChecksSign?
-        /// How many failed or run, if that's known.
-        let checksWords: String?
-        let progress: ProgressSign?
-
-        var name: String {
-            let repo = url.map { $0.pathComponents[2] } ?? ""
-            return "\(repo)#\(item.number)"
-        }
-        var symbol: String { (sign ?? (item.sort == .issue ? .issue : .pull)).symbol }
-        var shade: Shade { sign?.shade ?? .pullDraft }
-    }
-
     var body: some View {
         let subjects = look.items.map(subject)
         let isOne = subjects.count == 1
         LookFrame(
-            call: call, symbol: look.did.symbol(of: look.items.first?.sort), title: title, called: called, spoken: spoken(subjects),
+            call: call, symbol: look.did.symbol(of: look.items.first?.sort), title: title, called: called,
+            note: look.did == .listed ? .init(text: String(look.items.count)) : nil, spoken: spoken(subjects),
             lead: isOne ? subjects.first?.url.map { url in { openURL(url) } } : nil,
             others: isOne ? [] : subjects.compactMap { subject in
                 subject.url.map { url in ("Open \(subject.name)", { openURL(url) }) }
@@ -55,12 +88,14 @@ struct GitHubLook: View {
                 } else {
                     one(subject)
                 }
+            } else if look.did == .listed {
+                lines(subjects)
             } else {
                 several(subjects)
             }
         }
         .task {
-            for url in subjects.prefix(Self.most).compactMap(\.url) {
+            for url in subjects.prefix(look.did == .listed ? 4 : Self.most).compactMap(\.url) {
                 if let pull = PullRequestLink(url) { await previews.loadState(of: pull, conversation.session) }
                 await previews.load(url, conversation.session)
             }
@@ -73,29 +108,12 @@ struct GitHubLook: View {
 
     // MARK: - What's known of them
 
-    private func subject(_ item: CallLook.GitHub.Item) -> Subject {
-        let url = address(of: item)
-        let known = url.flatMap { url in model.board.pullRequests.values.first { $0.url == url } }
-        var title = known?.title ?? item.title
-        var sign = known?.sign
-        var checks = known?.checksSign
-        if let url, case .preview(let preview) = previews.answers[url] {
-            title = title ?? Self.withoutPlace(preview.title)
-            sign = sign ?? preview.github?.sign
-            if known == nil { checks = preview.github?.checksSign }
-        }
-        if let state = url.flatMap({ previews.states[$0] }) { sign = state.sign(knowing: sign) }
-        // What's known may be from before the call.
-        if look.did == .merged { sign = .pullMerged }
-        if checks == .running, sign?.isDone == true { checks = nil }
-        return Subject(
-            item: item, url: url, title: title, sign: sign, checks: checks,
-            checksWords: checks == nil ? nil : known?.checksWords,
-            progress: checks == .running ? known?.checksProgress : nil)
+    private func subject(_ item: CallLook.GitHub.Item) -> GitHubSubject {
+        GitHubSubject(item, did: look.did, in: look.folder, model.board, previews, project: conversation.projectID)
     }
 
     /// All a link's card has to say of it, unless that's from before the call.
-    private func facts(of subject: Subject) -> (LinkPreviews.Preview, LinkPreviews.GitHub)? {
+    private func facts(of subject: GitHubSubject) -> (LinkPreviews.Preview, LinkPreviews.GitHub)? {
         guard let url = subject.url, case .preview(let preview) = previews.answers[url], let github = preview.github,
             look.did != .merged || github.sign == .pullMerged
         else { return nil }
@@ -112,16 +130,9 @@ struct GitHubLook: View {
         title.replacing(/(?: by \S+)? · (?:Pull Request|Issue) #\d+.*$/, with: "")
     }
 
-    /// A command in the repository's folder leaves out its name.
-    private func address(of item: CallLook.GitHub.Item) -> URL? {
-        guard let repo = item.repo ?? model.board.repository(of: item.number, in: conversation.projectID, look.folder)
-        else { return nil }
-        return URL(string: "https://github.com/\(repo)/\(item.sort == .pull ? "pull" : "issues")/\(item.number)")
-    }
-
     /// A word, as what it's about is below. Of several it's how many.
     private var title: String {
-        let count = look.items.count
+        let count = look.did == .listed ? 1 : look.items.count
         let did =
             switch look.did {
             case .opened: "Opened"
@@ -132,6 +143,7 @@ struct GitHubLook: View {
             case .closed: "Closed"
             case .commented: "Commented"
             case .seen: "Read"
+            case .listed: look.items.first?.sort == .issue ? "Issues" : "Pull requests"
             }
         return count == 1 ? did : "\(did) \(count)"
     }
@@ -152,11 +164,11 @@ struct GitHubLook: View {
         case .ready: "Readied \(what)"
         case .closed: "Closed \(what)"
         case .commented: "Wrote on \(what)"
-        case .seen: "Looked at \(what)"
+        case .seen, .listed: "Looked at \(what)"
         }
     }
 
-    private func spoken(_ subjects: [Subject]) -> String {
+    private func spoken(_ subjects: [GitHubSubject]) -> String {
         if subjects.count == 1, let subject = subjects.first, let (preview, github) = facts(of: subject) {
             return github.sentence(preview.title, by: preview.author)
         }
@@ -167,7 +179,7 @@ struct GitHubLook: View {
 
     // MARK: - Drawing
 
-    private func one(_ subject: Subject) -> some View {
+    private func one(_ subject: GitHubSubject) -> some View {
         LookColumns(scale: scale) {
             LookSign(symbol: subject.symbol, shade: subject.shade)
         } words: {
@@ -183,7 +195,24 @@ struct GitHubLook: View {
         }
     }
 
-    private func several(_ subjects: [Subject]) -> some View {
+    /// Of a list there's more to see with a line for each.
+    private func lines(_ subjects: [GitHubSubject]) -> some View {
+        LookRows(items: subjects) { subject in
+            Button { subject.url.map { openURL($0) } ?? open() } label: {
+                HStack(spacing: 8) {
+                    Image(sign: subject.symbol).foregroundStyle(subject.shade).frame(width: 20)
+                    Text(verbatim: "#\(subject.item.number)").monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                    Text(subject.title ?? " ").fontWeight(.semibold)
+                    Spacer(minLength: 0)
+                    if let checks = subject.checks { ChecksBadge(sign: checks, progress: subject.progress) }
+                }
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
+            }
+        }
+    }
+
+    private func several(_ subjects: [GitHubSubject]) -> some View {
         let shown = subjects.prefix(subjects.count > Self.most ? Self.most - 1 : Self.most)
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(shown.indices, id: \.self) { index in
@@ -230,6 +259,7 @@ extension CallLook.GitHub.Did {
         case .closed: (sort == .issue ? GitHubSign.issueCompleted : .pullClosed).symbol
         case .commented: "text.bubble"
         case .seen: "eye"
+        case .listed: (sort == .issue ? GitHubSign.issue : .pull).symbol
         }
     }
 }

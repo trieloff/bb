@@ -24,6 +24,8 @@ enum CallLook: Equatable, Sendable {
             let recommended: String?
             /// One per option: addresses, or files on the thread's machine.
             let images: [String]
+            /// What the question is about.
+            let context: [String]
             var state: DecisionInbox.Card.Item.State
             var answer: String?
         }
@@ -37,11 +39,23 @@ enum CallLook: Equatable, Sendable {
         let until: Double
         /// The pull request that ends it sooner.
         let pull: URL?
+        /// Whether it slept for the same one before.
+        let isAgain: Bool
+        /// Nil while it sleeps.
+        let woke: Waking?
+
+        struct Waking: Decodable, Equatable, Sendable {
+            enum Reason: String, Decodable, Sendable { case time, pull, message }
+            let at: Double
+            let by: Reason
+            /// What was new there.
+            let what: String?
+        }
     }
 
     struct GitHub: Decodable, Equatable, Sendable {
         enum Did: String, Decodable, Sendable {
-            case opened, merged, queued, ready, closed, commented, seen
+            case opened, merged, queued, ready, closed, commented, seen, listed
             /// Off to be merged, without a word on what came of it.
             case sent
         }
@@ -59,7 +73,7 @@ enum CallLook: Equatable, Sendable {
     }
 
     struct Results: Decodable, Equatable, Sendable {
-        enum Subject: String, Decodable, Sendable { case tests, checks }
+        enum Subject: String, Decodable, Sendable { case tests, checks, runs }
         let of: Subject
         let passed, failed, running, skipped: Int
         let failures: [String]
@@ -103,6 +117,97 @@ enum CallLook: Equatable, Sendable {
         let asked: String?
     }
 
+    struct Commits: Decodable, Equatable, Sendable {
+        struct Item: Decodable, Equatable, Sendable {
+            let subject: String
+            let at: Double?
+        }
+        let items: [Item]
+        let count: Int
+    }
+
+    /// What git says of the files that aren't committed.
+    struct Copy: Decodable, Equatable, Sendable {
+        let branch: String?
+        let ahead, behind, changed, added, deleted, conflicts: Int
+        let folder: String?
+    }
+
+    struct Changes: Decodable, Equatable, Sendable {
+        struct File: Decodable, Equatable, Sendable {
+            let path: String
+            let added, removed: Int
+        }
+        let files: [File]
+        let count, added, removed: Int
+    }
+
+    struct Build: Decodable, Equatable, Sendable {
+        enum Subject: String, Decodable, Sendable { case build, lint, types }
+        struct Problem: Decodable, Equatable, Sendable {
+            /// "Name.swift:12"
+            let place: String
+            let text: String
+        }
+        let of: Subject
+        let isFailed: Bool
+        let errors, warnings: Int
+        let problems: [Problem]
+    }
+
+    struct File: Decodable, Equatable, Sendable {
+        let path: String
+        /// Its name, if it's one, and what it's for.
+        let skill, about: String?
+        /// The number of the first line.
+        let from: Int
+        /// What else was read.
+        let others: [String]
+        let lines: [String]
+    }
+
+    struct Tickets: Decodable, Equatable, Sendable {
+        struct Item: Decodable, Equatable, Sendable {
+            let title: String
+            let customer, channel: String?
+            let platform: String
+            /// Nil for a single message.
+            let isResolved: Bool?
+            let isUrgent: Bool
+            let url: URL?
+        }
+        let items: [Item]
+        let count: Int
+    }
+
+    /// Never with what it is.
+    struct Secret: Decodable, Equatable, Sendable {
+        enum Did: String, Decodable, Sendable { case read, saved, deleted }
+        let did: Did
+        let name: String
+        let vault: String?
+    }
+
+    struct Answer: Decodable, Equatable, Sendable {
+        struct Field: Decodable, Equatable, Sendable { let name, value: String }
+        let host, path: String
+        let status: Int?
+        let method: String
+        let fields: [Field]
+    }
+
+    struct Download: Decodable, Equatable, Sendable { let name, host: String }
+
+    struct Several: Decodable, Equatable, Sendable {
+        struct Part: Decodable, Equatable, Sendable {
+            let sign: String?
+            let name: String
+            /// Nil if only its name is known.
+            let look: CallLook?
+        }
+        let parts: [Part]
+    }
+
     case threads(Threads)
     case decision(Decision)
     case snooze(Snooze)
@@ -114,12 +219,23 @@ enum CallLook: Equatable, Sendable {
     case status(String)
     case search(Search)
     case page(Page)
+    case commits(Commits)
+    case copy(Copy)
+    case changes(Changes)
+    case build(Build)
+    case file(File)
+    case tickets(Tickets)
+    case secret(Secret)
+    case answer(Answer)
+    case download(Download)
+    case several(Several)
 }
 
 extension CallLook: Decodable {
     private enum Key: CodingKey { case kind, headline }
     private enum Kind: String, Decodable {
         case threads, decision, snooze, github, results, commit, automation, status, search, page
+        case commits, copy, changes, build, file, tickets, secret, answer, download, several
     }
 
     init(from decoder: any Decoder) throws {
@@ -136,6 +252,16 @@ extension CallLook: Decodable {
             case .status: .status(try values.decode(String.self, forKey: .headline))
             case .search: .search(try .init(from: decoder))
             case .page: .page(try .init(from: decoder))
+            case .commits: .commits(try .init(from: decoder))
+            case .copy: .copy(try .init(from: decoder))
+            case .changes: .changes(try .init(from: decoder))
+            case .build: .build(try .init(from: decoder))
+            case .file: .file(try .init(from: decoder))
+            case .tickets: .tickets(try .init(from: decoder))
+            case .secret: .secret(try .init(from: decoder))
+            case .answer: .answer(try .init(from: decoder))
+            case .download: .download(try .init(from: decoder))
+            case .several: .several(try .init(from: decoder))
             }
     }
 }

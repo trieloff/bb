@@ -24,7 +24,12 @@ struct DecisionLook: View {
         ) {
             VStack(alignment: .leading, spacing: 7) {
                 if let question = decision.question {
-                    QuestionInSmall(item: question) { await picture($0, of: question, on: isCurrent ? card : nil) }
+                    let shown = isCurrent ? card : nil
+                    QuestionInSmall(item: question) {
+                        await picture($0, of: question, on: shown)
+                    } context: {
+                        await context(of: question, on: shown)
+                    }
                 } else if decision.items.isEmpty {
                     Text(decision.summary).font(.subheadline).foregroundStyle(.secondary)
                 } else {
@@ -46,6 +51,17 @@ struct DecisionLook: View {
             return file
         }
         return try? await conversation.fetchFile(question.images[index])
+    }
+
+    /// The first of what the question is about.
+    private func context(of question: Item, on card: DecisionInbox.Card?) async -> URL? {
+        if let card, let item = card.items.first(where: { $0.kind == .question && $0.text == question.text }),
+            let pictures = card.questionPictures(of: item), let file = await model.board.picture(0, of: pictures)
+        {
+            return file
+        }
+        guard let first = question.context.first else { return nil }
+        return try? await conversation.fetchFile(first)
     }
 
     /// "2 questions, For you 1"
@@ -78,6 +94,7 @@ struct DecisionLook: View {
 private struct QuestionInSmall: View {
     let item: CallLook.Decision.Item
     let picture: (Int) async -> URL?
+    let context: () async -> URL?
 
     /// As many as there's room for.
     private static let most = 3
@@ -88,6 +105,27 @@ private struct QuestionInSmall: View {
         Text(item.text)
             .font(.subheadline.bold())
             .lineLimit(item.options.isEmpty ? 4 : 2)
+        if item.images.isEmpty, !item.context.isEmpty {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 5) { choice }.frame(maxWidth: .infinity, alignment: .leading)
+                OptionPicture(option: "", isChosen: false, file: context)
+                    .frame(maxWidth: 110)
+                    .overlay(alignment: .bottomTrailing) {
+                        if item.context.count > 1 {
+                            Text(verbatim: "+\(item.context.count - 1)")
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 5)
+                                .background(.regularMaterial, in: .capsule)
+                                .padding(4)
+                        }
+                    }
+            }
+        } else {
+            choice
+        }
+    }
+
+    @ViewBuilder private var choice: some View {
         if let answer = item.answer, hasOwnAnswer {
             Label(answer, systemImage: "arrow.turn.down.right")
                 .font(.footnote)
