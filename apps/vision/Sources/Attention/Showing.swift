@@ -25,18 +25,35 @@ enum Showing: String, Hashable, Sendable {
     /// In small letters and without the dot. What's written out in a message says its type instead.
     static func ending(of source: String) -> String {
         if source.hasPrefix("data:") {
-            return switch source.dropFirst(5).prefix(while: { $0 != ";" && $0 != "," }).lowercased() {
-            case "video/mp4": "mp4"
-            case "video/quicktime": "mov"
-            case "model/gltf-binary": "glb"
-            case "model/stl": "stl"
-            case "model/vnd.usdz+zip": "usdz"
-            default: ""
-            }
+            return ending(ofType: String(source.dropFirst(5).prefix { $0 != ";" && $0 != "," })) ?? ""
         }
         // In a path these are letters like any other.
         let path = source.contains("://") ? String(source.prefix { $0 != "?" && $0 != "#" }) : source
         return (path as NSString).pathExtension.lowercased()
+    }
+
+    /// Nil for a type that's neither a film's nor a model's.
+    private static func ending(ofType type: String) -> String? {
+        switch type.lowercased() {
+        case "video/mp4": "mp4"
+        case "video/x-m4v": "m4v"
+        case "video/quicktime": "mov"
+        case "video/webm": "webm"
+        case "model/gltf-binary": "glb"
+        case "model/stl": "stl"
+        case "model/vnd.usdz+zip": "usdz"
+        default: nil
+        }
+    }
+
+    /// The ending that a film's or a model's file needs to be read, if its address may have none:
+    /// by that, or what the server says it is, or how it begins.
+    func ending(of address: String, type: String?, start: Data) -> String {
+        for ending in [Self.ending(of: address), type.flatMap(Self.ending(ofType:))].compactMap(\.self)
+        where Self.told(by: "a.\(ending)") == self { return ending }
+        guard self == .model else { return "mp4" }
+        if start.starts(with: Data("glTF".utf8)) { return "glb" }
+        return start.starts(with: Data("PK".utf8)) ? "usdz" : "stl"
     }
 
     private static let playsWebM: Bool = {
