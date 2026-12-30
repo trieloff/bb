@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bringBack, canStepAside, stepAside } from "./aside.mjs";
+import { bringBack, canStepAside, endTheNight, stepAside } from "./aside.mjs";
 
 const mac = (status) => ({ status, labels: ["xcode-27"] });
 const linux = { status: "completed", labels: ["ubuntu-latest"] };
@@ -59,6 +59,26 @@ test("notes each run it cancelled, and goes on after one it can't", async () => 
   await stepAside(api, (ids) => notes.push([...ids]));
   assert.deepEqual(sent, ["actions/runs/1/cancel", "actions/runs/4/cancel"]);
   assert.deepEqual(notes, [[1], [1, 4]]);
+});
+
+test("ends the nightly run, but none that someone began by hand", async () => {
+  const asked = [];
+  const { api, sent } = server({ runs: [run(1)] });
+  await endTheNight((path, method) => {
+    if (method !== "POST") asked.push(path);
+    return api(path, method);
+  });
+  assert.deepEqual(sent, ["actions/runs/1/cancel"]);
+  assert.ok(
+    asked.every((path) => /fork-nightly\.yml.*event=schedule/u.test(path)),
+  );
+});
+
+test("lets the upload go on if the nightly run can't be ended", async () => {
+  const refused = ["actions/runs/1/cancel"];
+  const { api, sent } = server({ runs: [run(1)], refused });
+  await endTheNight(api);
+  assert.deepEqual(sent, []);
 });
 
 test("starts those again that are still what's to be checked", async () => {
