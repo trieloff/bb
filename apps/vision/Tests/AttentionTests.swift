@@ -76,6 +76,23 @@ struct AttentionTests {
         #expect(own.meant(for: .car).entries.count == all.meant(for: .car).entries.count)
     }
 
+    /// The plugin that sends to closed apps reads the same sample, and counts as many.
+    @Test func countsWhatTheServerPushes() throws {
+        struct Sample: Decodable {
+            let queue: Attention
+            let shown: [String: [String]]
+        }
+        let file = AppFiles.folder.appending(path: "push/samples/by-device.json")
+        let sample = try JSONDecoder().decode(Sample.self, from: Data(contentsOf: file))
+        #expect(sample.shown.count == 4 && sample.shown["mac"]?.count == 2)
+        for (name, shown) in sample.shown {
+            let own = sample.queue.meant(for: try #require(Device(rawValue: name)))
+            #expect(own.entries.map(\.id) == shown, "\(name)")
+            #expect(own.elsewhere.count == 3 - shown.count, "\(name)")
+            #expect(FlockState(own, at: .now).card?.things ?? 1 == shown.count, "\(name)")
+        }
+    }
+
     @Test func readsWhatADeviceIsFor() throws {
         func thing(_ id: String, _ devices: String) -> String {
             """
