@@ -128,6 +128,7 @@ struct ThreadMessages: View {
             shell.open(path, message: MessageLink.message(url.fragment()))
             return .handled
         }
+        if LinkCall.hasKey(url) { return .discarded }
         // The system might give it to the official app.
         if case .page(let path, let message)? = AppModel.link(url) {
             shell.open(path, message: message)
