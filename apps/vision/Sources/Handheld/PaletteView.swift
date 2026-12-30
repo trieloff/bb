@@ -388,7 +388,7 @@ private struct PaletteRow: View {
             } else {
                 ThreadTile(id: id, name: name, side: 26)
             }
-        case .project(let id, let name): ProjectTile(id: id, name: name, side: 26)
+        case .project(let id, let name): ProjectDisc(id: id, name: name, side: 26)
         case .symbol(let name): Image(sign: name).foregroundStyle(Shade.softWords)
         }
     }

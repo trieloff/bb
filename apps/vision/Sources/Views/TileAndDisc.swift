@@ -1,6 +1,10 @@
 import OSLog
 import SwiftUI
 
+// The shape says what something is: a rounded rectangle is a thread, coordinators included, and
+// a circle a project, a trigger or an event. Every place takes them from here, and what isn't in
+// the app takes `LookTile`.
+
 /// What stands for a thread among others, the same everywhere: its own picture, or else its
 /// drawing, which the thread's header has as well.
 struct ThreadTile: View {
@@ -131,7 +135,62 @@ struct StandingTile: View {
     }
 }
 
-/// Something of several threads, or of one that isn't known: its sign in a circle.
+/// What stands for a project, the same everywhere: a circle with its picture, or else its
+/// letters.
+struct ProjectDisc: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .headline) private var scale = 1.0
+    let id: String
+    let name: String
+    /// Behind its letters, or for an icon it shares. Without any it's the colour that the
+    /// name gives.
+    var colours: SkyColours?
+    /// How large it is at the usual text size.
+    var side = 44.0
+
+    var body: some View {
+        let colours = colours ?? SkyColours(hue: ThreadLook.hue(of: name))
+        let image = model.board.projectPictures.look(of: id, hue: colours.hue)?.tile
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Text(ThreadTile.letters(of: name))
+                    .font(.growing(side * 0.36, .semibold, with: .headline, at: typeSize))
+                    .foregroundStyle(colours.onTile)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(colours.tile)
+            }
+        }
+        .frame(width: side * scale, height: side * scale)
+        .clipShape(.circle)
+        .overlay { Circle().strokeBorder(Shade.hairline, lineWidth: 0.5) }
+        .animation(.easeOut(duration: 0.15), value: image == nil)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Puts a project's picture in front of a row's words, with which its line begins.
+struct BesideProjectDisc: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let id: String
+    let name: String
+    var colours: SkyColours?
+
+    func body(content: Content) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            // Large words need all the room.
+            if !typeSize.isAccessibilitySize {
+                ProjectDisc(id: id, name: name, colours: colours).padding(.top, 2)
+            }
+            content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        }
+    }
+}
+
+/// A trigger, such as an automation, or what goes on in several threads: its sign in a circle.
+/// Together with a thread, it's at the corner of the thread's tile.
 struct EventDisc: View {
     @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
     let sign: TileSign

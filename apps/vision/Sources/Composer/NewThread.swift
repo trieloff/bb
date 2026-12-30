@@ -220,7 +220,7 @@ struct ProjectChips: View {
                             if project == Self.none {
                                 Image(systemName: "folder.badge.minus")
                             } else {
-                                ProjectTile(id: project.id, name: project.name, side: 24)
+                                ProjectDisc(id: project.id, name: project.name, side: 24)
                             }
                         }
                     }

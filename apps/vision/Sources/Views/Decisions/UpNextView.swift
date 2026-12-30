@@ -166,9 +166,20 @@ struct UpNextView: View {
         let place = thread?.title.withoutCoordinator ?? item.projectName
         let name = board.told(item.name)
         return Button { item.threadID.map(open) } label: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name).foregroundStyle(Shade.words).learnsNames(in: item.name)
-                Text(place).font(.subheadline).foregroundStyle(Shade.softWords)
+            HStack(spacing: 12) {
+                // Large words need all the room.
+                if !typeSize.isAccessibilitySize {
+                    let sign = TileSign(symbol: Agenda.symbol)
+                    if let thread {
+                        ThreadTile(id: thread.id, name: thread.title, side: 30, sign: sign)
+                    } else {
+                        EventDisc(sign: sign)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).foregroundStyle(Shade.words).learnsNames(in: item.name)
+                    Text(place).font(.subheadline).foregroundStyle(Shade.softWords)
+                }
             }
             .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             .padding(.horizontal, 16)
