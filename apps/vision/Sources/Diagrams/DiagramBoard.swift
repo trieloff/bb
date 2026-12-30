@@ -120,7 +120,7 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
         scroll.contentInsetAdjustmentBehavior = .never
         scroll.backgroundColor = .clear
         scroll.scrollsToTop = false
-        scroll.isAway = { [weak self] in self?.isAway == true }
+        scroll.isAway = { [weak self] in self.map { $0.isAway || $0.pick != nil } ?? false }
         addSubview(scroll)
         scroll.addSubview(sheet)
         sheet.addSubview(rough)
@@ -500,13 +500,19 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        if !isOwn { taken() }
+        if !isOwn {
+            stop()
+            taken()
+        }
         place()
         sharpen()
     }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
-        if !isOwn { taken() }
+        if !isOwn {
+            stop()
+            taken()
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         glow.lineWidth = 3 / scroll.zoomScale
@@ -614,7 +620,7 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
     }
 }
 
-/// Moves around only once somebody has gone closer: until then a move is for what's around it, such
+/// Moves around only once somebody has gone closer or writes a note: until then a move is for what's around it, such
 /// as to put it away. On a Mac nothing is put away so.
 private final class Around: UIScrollView {
     var isAway: () -> Bool = { true }
