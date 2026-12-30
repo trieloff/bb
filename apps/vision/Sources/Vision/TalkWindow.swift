@@ -20,7 +20,6 @@ struct TalkWindow: View {
                     .padding(.vertical, 12)
                     .background(Shade.talkGround, in: shape)
                     .glassBackgroundEffect(in: shape)
-                    .overlay { TalkRing(talk: shell.talk, shape: shape) }
             }
         }
         .frame(minWidth: 390, maxWidth: 640, minHeight: 520, maxHeight: 1000)

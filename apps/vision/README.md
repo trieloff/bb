@@ -877,6 +877,11 @@ the talk goes on whatever the app shows.
 - `Sources/Talk/PageTalk.swift` is the app's half, `shell.talk`.
 - `TalkBar` is the small bar. `TalkPlace` has it above the tabs, and `MessageBox`
   above the box. It's empty while there's nothing to show.
+- `OrbView` is the sign of a talk, a drop of liquid metal whose skin is the waveform. It's small
+  in the bar, and in the full view it stands over everything with its state in one word. The
+  card and what's said get their room first (`TalkRoom`): the orb takes what they leave, and
+  without enough for it, it's small beside the time. [Orb](Orb/README.md) has its shapes, times
+  and colours for every surface.
 - `TalkStage` puts the full view, `TalkView`, where the device has room for it. On Apple
   Vision Pro that's a window of its own (`TalkWindow.swift`), to put anywhere in the room.
   visionOS forgets that place once the talk is over and the window is gone. What's on its card
@@ -947,6 +952,9 @@ cd apps/vision
 xcodegen generate
 open BBVision.xcodeproj
 ```
+
+If Xcode says that the Metal compiler is missing, `xcodebuild -downloadComponent MetalToolchain`
+fetches it. The [orb](Orb/README.md) of a talk is a shader.
 
 Xcode asks once whether to trust SFGiantBaker, the plug-in that brings some of the
 [signs](#signs).

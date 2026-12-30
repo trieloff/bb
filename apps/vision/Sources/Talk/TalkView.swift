@@ -18,6 +18,9 @@ struct TalkView: View {
     let shell: WebShell
     let layout: Layout
     @State private var isTyping = false
+    /// Whether all else leaves no room for the orb with its word.
+    @State private var isCramped = false
+    @ScaledMetric(relativeTo: .title3) private var word = 25.0
 
     private var talk: PageTalk { shell.talk }
 
@@ -50,17 +53,16 @@ struct TalkView: View {
                     TalkText(talk: talk).padding(.vertical, 12)
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
+                        TalkRoom(height: proxy.size.height - 28, word: word) {
+                            orb
                             // The keyboard leaves room for the question only.
                             TalkSubject(
                                 shell: shell, size: isTyping ? .compact : .regular,
                                 picturesHeight: picturesHeight(in: proxy.size.height))
-                            Spacer(minLength: 0)
                             words
                         }
                         .padding(.vertical, 14)
                         .padding(.horizontal, 20)
-                        .frame(minHeight: proxy.size.height)
                     }
                     // Pictures go from edge to edge.
                     .padding(.horizontal, -20)
@@ -79,29 +81,32 @@ struct TalkView: View {
 
     private var sideBars: some View {
         NavigationStack {
-            GeometryReader { proxy in
-                if talk.showsText {
-                    TalkText(talk: talk)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            TalkClock(talk: talk).frame(maxWidth: .infinity)
-                            // The keyboard leaves room for the words only.
-                            if !isTyping {
-                                TalkSubject(
-                                    shell: shell, picturesHeight: picturesHeight(in: proxy.size.height))
+            VStack(spacing: 12) {
+                clock
+                GeometryReader { proxy in
+                    if talk.showsText {
+                        TalkText(talk: talk)
+                    } else {
+                        ScrollView {
+                            TalkRoom(height: proxy.size.height, word: word) {
+                                orb
+                                // The keyboard leaves room for the words only.
+                                VStack(spacing: 0) {
+                                    if !isTyping {
+                                        TalkSubject(
+                                            shell: shell, picturesHeight: picturesHeight(in: proxy.size.height))
+                                    }
+                                }
+                                words
                             }
-                            Spacer(minLength: 0)
-                            words
+                            .padding(.horizontal, 16)
                         }
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: proxy.size.height)
+                        .padding(.horizontal, -16)
+                        .environment(\.sideRoom, 16)
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicators(.hidden)
+                        .defaultScrollAnchor(.bottom, for: .sizeChanges)
                     }
-                    .padding(.horizontal, -16)
-                    .environment(\.sideRoom, 16)
-                    .scrollBounceBehavior(.basedOnSize)
-                    .scrollIndicators(.hidden)
-                    .defaultScrollAnchor(.bottom, for: .sizeChanges)
                 }
             }
             .padding(.horizontal, 16)
@@ -158,12 +163,16 @@ struct TalkView: View {
     }
 
     private func panelContent(_ font: Font) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            TalkSubject(shell: shell)
-            receipts
-            captions(font)
+        // It stays beside the app, so the orb is no larger than it has to be.
+        TalkRoom(word: word, most: 180) {
+            orb
+            VStack(alignment: .leading, spacing: 16) {
+                TalkSubject(shell: shell)
+                receipts
+                captions(font)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func laptop(_ fold: CGRect) -> some View {
@@ -174,7 +183,10 @@ struct TalkView: View {
                 } else {
                     HStack(alignment: .top, spacing: 22) {
                         ScrollView {
-                            TalkSubject(shell: shell, picturesHeight: picturesHeight(in: fold.minY))
+                            TalkRoom(height: fold.minY - 32, word: word) {
+                                orb
+                                TalkSubject(shell: shell, picturesHeight: picturesHeight(in: fold.minY))
+                            }
                         }
                         .environment(\.sideRoom, 0)
                         .scrollIndicators(.hidden)
@@ -213,7 +225,7 @@ struct TalkView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Make small")
                 .accessibilityIdentifier("talk-small")
-            TalkClock(talk: talk).frame(maxWidth: .infinity)
+            clock
             textToggle.toggleStyle(HeadToggleStyle())
         }
         .contentShape(.rect)
@@ -221,6 +233,15 @@ struct TalkView: View {
             DragGesture(minimumDistance: 20).onEnded {
                 if $0.predictedEndTranslation.height > 120 { makeSmall() }
             })
+    }
+
+    private var orb: some View {
+        TalkOrb(talk: talk)
+            .onGeometryChange(for: Bool.self) { $0.size.height < 1 } action: { isCramped = $0 }
+    }
+
+    private var clock: some View {
+        TalkClock(talk: talk, hasOrb: isCramped || talk.showsText).frame(maxWidth: .infinity)
     }
 
     private var textToggle: some View {
@@ -245,8 +266,9 @@ struct TalkView: View {
                 TalkCaption(line: line, font: isLast ? font : .body.bold())
                     .opacity(isLast ? 1 : 0.65)
             }
-            if lines.isEmpty, let call = talk.call {
-                Text(call.brief(at: .now)).font(font).foregroundStyle(Shade.softWords)
+            // The orb says all else.
+            if lines.isEmpty, OrbState(talk.call) == .listening {
+                Text("Say something").font(font).foregroundStyle(Shade.softWords)
             }
             TimelineView(.periodic(from: .now, by: 1)) { time in
                 if let call = talk.call, call.isConnected {
@@ -378,12 +400,29 @@ private struct HeadToggleStyle: ToggleStyle {
 /// How long the talk goes, and what it costs.
 private struct TalkClock: View {
     let talk: PageTalk
+    /// Whether the orb is here, small and without its word, as there's no room below.
+    let hasOrb: Bool
 
     var body: some View {
+        HStack(spacing: 8) {
+            if hasOrb {
+                OrbView(talk, side: 28)
+                    .accessibilityElement()
+                    .accessibilityLabel(OrbState(talk.call).title)
+                    // It's written beside it then.
+                    .accessibilityHidden(OrbState(talk.call) == .connecting)
+            }
+            times
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("talk-clock")
+    }
+
+    private var times: some View {
         TimelineView(.periodic(from: .now, by: 1)) { time in
             if let call = talk.call {
                 VStack(spacing: 0) {
-                    if !call.isConnected {
+                    if hasOrb, !call.isConnected {
                         Text(call.brief(at: time.date)).font(.headline)
                     }
                     if let spend = call.spend {
@@ -399,8 +438,6 @@ private struct TalkClock: View {
                 .multilineTextAlignment(.center)
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("talk-clock")
     }
 }
 

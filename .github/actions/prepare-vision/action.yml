@@ -9,6 +9,10 @@ runs:
       run: |
         sudo xcode-select --switch /Applications/Xcode_27.2.app
         xcodebuild -version
+    # Xcode comes without it. The orb of a talk is a shader.
+    - name: Fetch the Metal compiler if it's missing
+      shell: bash
+      run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
     - uses: ./.github/actions/setup-workspace-tools
       with:
         node-version: "22.x"

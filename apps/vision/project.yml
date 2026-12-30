@@ -58,6 +58,9 @@ targets:
       - path: Watch/Talk
         excludes: [Trial.swift]
         destinationFilters: [iOS]
+      # The sign of a talk. OrbTokens.h and orb.shader are part of Orb.metal.
+      - path: Orb
+        includes: [Orb.metal, OrbState.swift, OrbOrder.swift]
       # Only for the tests, which can't look into the widgets.
       - path: Widgets
         includes: [FlockActivityViews.swift]
@@ -255,6 +258,8 @@ targets:
     sources:
       - path: Tests
         excludes: [Surfaces]
+      # Tells whether what's written from orb.json is up to date.
+      - Orb/OrbRenderer.swift
       # The samples that bb's plugin a2ui is tested with, as a folder.
       - path: Tests/Surfaces
         type: folder
