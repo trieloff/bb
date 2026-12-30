@@ -22,6 +22,8 @@ final class InboxFocus {
     /// Answers begun, by entry: they wait while the person looks at others.
     private var drafts: [Entry.ID: InboxDraft] = [:]
 
+    /// The window's, to pass on what waits.
+    @ObservationIgnored weak var shell: WebShell?
     var sheet: InboxSheet?
     /// What a thread's action asks first.
     var prompt: ThreadPrompt?

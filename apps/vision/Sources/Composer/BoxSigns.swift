@@ -160,6 +160,7 @@ struct PillPlace: View {
                     }
                     .environment(conversation)
                     .environment(shell.look)
+                    .environment(\.sendingShell, shell)
                 }
             }
         }

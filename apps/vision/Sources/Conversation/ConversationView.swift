@@ -19,6 +19,7 @@ struct ThreadMessages: View {
         .id(ObjectIdentifier(conversation))
         .environment(conversation)
         .environment(\.messageActions, actions)
+        .environment(\.sendingShell, shell)
         .environment(shell.look)
         .environment(\.openURL, OpenURLAction(handler: open))
         .opensPictures(in: show)

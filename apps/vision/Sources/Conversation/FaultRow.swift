@@ -25,6 +25,7 @@ extension Fault.Sort {
 /// What kept the agent from going on, in a few words. All it said is one touch away.
 struct FaultRow: View {
     @Environment(Conversation.self) private var conversation
+    @Environment(\.sendingShell) private var shell
     let fault: Fault
     @State private var isOpen = false
 
@@ -58,6 +59,7 @@ struct FaultRow: View {
                 Button("Copy command", systemImage: "terminal") { UIPasteboard.general.string = command }
             }
             Button("Copy", systemImage: "document.on.document") { UIPasteboard.general.string = fault.text }
+            PassingItems(parcel: Parcel("\(fault.title)\n\n\(fault.text)", in: conversation), shell: shell)
         }
         .comesIntoView(isOpen)
         .holdsRow(isOpen)

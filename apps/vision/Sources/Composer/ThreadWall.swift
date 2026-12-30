@@ -151,6 +151,7 @@ struct WallGrid: View {
                     }
                     .contextMenu {
                         Link(destination: issue.url) { Label("Open on GitHub", systemImage: "safari") }
+                        ShareLink(item: issue.url)
                     }
                     .accessibilityLabel(IssueWords.spoken(issue))
                     .accessibilityIdentifier("wall-issue")

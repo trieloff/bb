@@ -113,6 +113,7 @@ struct LinkCard: View {
     @Environment(Conversation.self) private var conversation
     @Environment(\.threadColumn) private var column
     @Environment(\.openURL) private var openURL
+    @Environment(\.sendingShell) private var shell
     let url: URL
     let scale: Double
 
@@ -162,7 +163,7 @@ struct LinkCard: View {
         .modifier(PaperCard())
         .contextMenu {
             Button("Copy link", systemImage: "link") { UIPasteboard.general.url = url }
-            ShareLink(item: url)
+            PassingItems(parcel: Parcel("", page: url, in: conversation), shell: shell)
         }
     }
 }

@@ -66,6 +66,7 @@ struct SnoozedLine: View {
 struct PutOffList: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places: AppPlaces?
     let focus: InboxFocus
 
     var body: some View {
@@ -83,13 +84,24 @@ struct PutOffList: View {
                             .foregroundStyle(Shade.softWords)
                     }
                     Spacer(minLength: 0)
-                    Button("Wake") { Task { await focus.bringBack(thing.entry, on: model.board) } }
+                    Button("Wake") { wake(thing.entry) }
                         .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
                         .disabled(model.board.deciding[thing.entry.threadID] != nil)
                         .accessibilityLabel("Wake \(thing.entry.text)")
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("put-off-thing")
+                .contentShape(.rect)
+                .contextMenu {
+                    Button("Wake", systemImage: "alarm") { wake(thing.entry) }
+                        .disabled(model.board.deciding[thing.entry.threadID] != nil)
+                    PassingItems(parcel: Parcel(thing.entry, on: model.board), shell: focus.shell) {
+                        open(thing.entry)
+                    }
+                    Section {
+                        Button("Open thread", systemImage: "arrow.up.right") { open(thing.entry) }
+                    }
+                }
             }
             .navigationTitle("Snoozed")
             .navigationBarTitleDisplayMode(.inline)
@@ -103,5 +115,15 @@ struct PutOffList: View {
             .presentationDetents([.medium, .large])
         #endif
         .onChange(of: things.isEmpty) { _, isEmpty in if isEmpty { dismiss() } }
+    }
+
+    private func wake(_ entry: Attention.Entry) {
+        Task { await focus.bringBack(entry, on: model.board) }
+    }
+
+    private func open(_ entry: Attention.Entry) {
+        dismiss()
+        guard let shell = focus.shell else { return }
+        if let places { places.open(entry, in: shell) } else { shell.open(threadID: entry.threadID) }
     }
 }
