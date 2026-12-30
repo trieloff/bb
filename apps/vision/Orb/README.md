@@ -50,6 +50,11 @@ one HEIC with many pictures in it. The watch decodes one when it's first shown a
 19 MB for speaking, the largest. `OrbReel.swift` picks two and fades between them. With the wrist down it's
 the still at 45 %.
 
+Of what the talk is about it has the thread's colour, not its pictures: too small to be seen, and painting them would
+cost seconds and battery. `OrbTint.swift` turns the icon's blue into the colour the shader has above the drop, with
+SwiftUI's own filters. The icon's green turns along, so below it's another neighbour than on the iPhone. The table there
+belongs to `BLUE` in `orb.json`.
+
 After a change to `orb.json` or `orb.shader`, make them anew, here in `Orb`:
 
 ```sh
