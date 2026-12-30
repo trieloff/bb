@@ -14,7 +14,7 @@ struct TalkOrb: View {
         let state = OrbState(line)
         let isHeld = isStill || isDim
         // What doesn't move still has to become so.
-        let isResting = isHeld || (!state.isMoving && settled == state)
+        let isResting = isHeld || (!state.moves && settled == state)
         TimelineView(.animation(minimumInterval: 1 / (2 * OrbState.rate), paused: isResting)) { time in
             let layers = reel.layers(
                 of: state, at: isResting ? nil : time.date.timeIntervalSinceReferenceDate,
@@ -30,13 +30,15 @@ struct TalkOrb: View {
             }
         }
         .aspectRatio(1, contentMode: .fit)
+        // Only its glow reaches the edge.
+        .padding(.vertical, -8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: state) {
             try? await Task.sleep(for: .seconds(OrbReel.change))
             if !Task.isCancelled { settled = state }
         }
         .accessibilityElement()
-        .accessibilityLabel(state.word)
+        .accessibilityLabel(state.title)
         .accessibilityIdentifier("talk-orb")
     }
 

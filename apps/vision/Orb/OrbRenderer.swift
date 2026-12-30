@@ -16,8 +16,13 @@ struct OrbSpec: Decodable {
 
         var frames: Int { max(1, Int((loop * carPlayFPS).rounded())) }
     }
+    struct Ground: Decodable {
+        /// How far it leans to day, from 0 to 1.
+        let value: Double
+    }
     let states: [String: State]
     let colors: [String: String]
+    let carPlayGround: Ground
 
     init(_ file: URL) throws {
         self = try JSONDecoder().decode(OrbSpec.self, from: Data(contentsOf: file))
@@ -40,11 +45,47 @@ struct OrbSpec: Decodable {
         }
         return lines.joined(separator: "\n") + "\n"
     }
+
+    /// OrbTokens.h, the prelude for the app's own shader.
+    var header: String { "// Written from orb.json by tools/orb.swift.\n#pragma once\n" + prelude }
+
+    /// OrbState.swift, what the views know of the states.
+    var swift: String {
+        let sorted = states.sorted { $0.value.index < $1.value.index }
+        func each(_ value: (State) -> String) -> String {
+            sorted.map { "        case .\($0.key): \(value($0.value))\n" }.joined()
+        }
+        return """
+            // Written from orb.json by tools/orb.swift.
+
+            /// What the orb says. The same on every surface.
+            enum OrbState: Int, CaseIterable, Sendable {
+                case \(sorted.map(\.key).joined(separator: ", "))
+
+                var title: String {
+                    switch self {
+            \(each { "\"\($0.title)\"" })        }
+                }
+
+                /// How long a loop takes, in seconds; 0 if it doesn't move.
+                var loop: Double {
+                    switch self {
+            \(each { "\($0.loop)" })        }
+                }
+
+                /// Where in its loop it says most, for a still.
+                var still: Double {
+                    switch self {
+            \(each { "\($0.still)" })        }
+                }
+            }
+
+            """
+    }
 }
 
 /// One picture of the orb. Same layout as `Orb` in orb.shader.
 struct OrbLook {
-    var design: Float = 1
     var from: Float = 1
     var to: Float = 1
     var blend: Float = 0
@@ -135,26 +176,25 @@ final class OrbRenderer {
     }
 
     /// One frame of a state's loop, as CarPlay plays it.
-    func frame(_ index: Int, of name: String, design: Int, side: Int, day: Double, zoom: Double = 1, small: Double = 0)
+    func frame(_ index: Int, of name: String, side: Int, day: Double, zoom: Double = 1, small: Double = 0)
         -> CGImage?
     {
         guard let state = spec.states[name] else { return nil }
         return picture(
-            loopLook(state, at: state.loop * Double(index) / Double(state.frames), design, day, small), side: side,
+            loopLook(state, at: state.loop * Double(index) / Double(state.frames), day, small), side: side,
             zoom: zoom)
     }
 
     /// The one picture that says the state without moving.
-    func still(_ name: String, design: Int, side: Int, day: Double, zoom: Double = 1, small: Double = 0) -> CGImage? {
+    func still(_ name: String, side: Int, day: Double, zoom: Double = 1, small: Double = 0) -> CGImage? {
         guard let state = spec.states[name] else { return nil }
-        return picture(loopLook(state, at: state.loop * state.still, design, day, small), side: side, zoom: zoom)
+        return picture(loopLook(state, at: state.loop * state.still, day, small), side: side, zoom: zoom)
     }
 
-    private func loopLook(_ state: OrbSpec.State, at time: Double, _ design: Int, _ day: Double, _ small: Double)
+    private func loopLook(_ state: OrbSpec.State, at time: Double, _ day: Double, _ small: Double)
         -> OrbLook
     {
         var look = OrbLook()
-        look.design = Float(design)
         look.from = Float(state.index)
         look.to = look.from
         look.time = Float(time)

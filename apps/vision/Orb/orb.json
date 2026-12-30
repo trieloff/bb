@@ -96,8 +96,8 @@
     }
   },
   "carPlayGround": {
-    "about": "CarPlay gets one picture for day and night: how far it leans to day, for designs 1 to 3.",
-    "values": [0.5, 0.5, 0.75]
+    "about": "CarPlay gets one picture for day and night: how far it leans to day.",
+    "value": 0.5
   },
   "order": ["over", "connecting", "speaking", "working", "muted", "listening"]
 }

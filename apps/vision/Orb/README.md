@@ -3,17 +3,24 @@
 `orb.json` has the states, titles, colours, times and sizes. `orb.shader` has the shapes and the light, in a
 language that is both Metal and WebGL 2. All else only feeds them:
 
-| File                | For                                                                 |
-| ------------------- | ------------------------------------------------------------------- |
-| `OrbRenderer.swift` | Pictures: CarPlay's frames, the watch's sheet, stills               |
-| `tools/watch.swift` | Writes the watch's pictures                                         |
-| `tools/orb.swift`   | Writes the tokens and the frames, and checks seams, edges and sizes |
+| File                            | For                                                                                           |
+| ------------------------------- | --------------------------------------------------------------------------------------------- |
+| `OrbTokens.h`, `OrbState.swift` | Written from `orb.json`: the shader's colours and times, the views' states                    |
+| `Orb.metal`                     | iPhone, iPad, Mac, Apple Vision Pro: SwiftUI's `colorEffect`, for `OrbView` in `Sources/Talk` |
+| `OrbOrder.swift`                | Which state shows when several are true                                                       |
+| `OrbRenderer.swift`             | Pictures: CarPlay's frames, the watch's sheet, stills                                         |
+| `tools/watch.swift`             | Writes the watch's pictures                                                                   |
+| `tools/orb.swift`               | Writes what's written from `orb.json` and the frames, and checks seams, edges and sizes       |
+
+After a change to `orb.json`, build the tool as its first line says and run `orb tokens .`; a unit test
+fails until then. A change of the states, colours or times also needs CarPlay's frames and the watch's pictures
+anew.
 
 `orb.json` and `orb.shader` are the one source for every surface. The browser's control in bb-audio has a copy of them.
 
 ## States
 
-|            | Quicksilver does                                      | Loop  | CarPlay's frames                     |
+|            | It does                                               | Loop  | CarPlay's frames                     |
 | ---------- | ----------------------------------------------------- | ----- | ------------------------------------ |
 | Connecting | six drops touch and part, never quite one             | 2.4 s | 30 (12.5 a second)                   |
 | Listening  | round; rings run from the edge to the middle          | 2.0 s | 24 (12)                              |
@@ -48,17 +55,15 @@ swiftc -O -parse-as-library OrbRenderer.swift tools/*.swift -o "$tool"
 "$tool" watch . ../Watch/Orb
 ```
 
-The number of phases and each `still` are also written in `OrbReel.swift`.
-
 ## Where the level comes from
 
-| Surface                    | Level                               | Working                                                     |
-| -------------------------- | ----------------------------------- | ----------------------------------------------------------- |
-| App (`PageTalk.levels`)    | input and output, about 15 a second | there, as `.thinking`; `TalkVoice` draws it like the person |
-| Watch (`OpenLine.level`)   | about 10 a second                   | there, as `OpenLine.isWorking`                              |
-| CarPlay (`OpenLine`)       | known, but CarPlay can't show it    | missing, the same place                                     |
-| Browser (`voice.levels()`) | at any time                         | `state.thinking` is there; `statusText` doesn't use it      |
-| Live Activity, widgets     | none needed                         | the app has none for the talk yet                           |
+| Surface                    | Level                               | Working                                                |
+| -------------------------- | ----------------------------------- | ------------------------------------------------------ |
+| App (`PageTalk.levels`)    | input and output, about 15 a second | there, as `.thinking`                                  |
+| Watch (`OpenLine.level`)   | about 10 a second                   | there, as `OpenLine.isWorking`                         |
+| CarPlay (`OpenLine`)       | known, but CarPlay can't show it    | missing, the same place                                |
+| Browser (`voice.levels()`) | at any time                         | `state.thinking` is there; `statusText` doesn't use it |
+| Live Activity, widgets     | none needed                         | the app has none for the talk yet                      |
 
 ## Widgets
 

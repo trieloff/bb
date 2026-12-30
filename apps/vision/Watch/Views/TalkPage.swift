@@ -98,8 +98,8 @@ private struct LiveTalk: View {
             ZStack {
                 TalkOrb(isBehindWords: !line.lines.isEmpty)
                     .padding(.bottom, line.lines.isEmpty && hasStatus ? wordHeight : 0)
-                    // The word below says the same.
-                    .accessibilityHidden(isBare && hasStatus && line.endsAt == nil)
+                    // What's below says the same.
+                    .accessibilityHidden(isBare && line.endsAt == nil)
                 VStack(spacing: 6) {
                     caption
                     receipts
@@ -190,9 +190,9 @@ private struct LiveTalk: View {
         .onTapGesture(perform: goToCard)
         .allowsHitTesting(stop != nil)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(OrbState(line).title), isEnabled: isBare && !hasStatus)
         .accessibilityAddTraits(stop == nil ? [] : .isButton)
         .accessibilityIdentifier("talk-words")
-        .accessibilityHidden(isBare && !hasStatus)
     }
 
     private var words: some View {
@@ -248,7 +248,7 @@ private struct LiveTalk: View {
             let left = max(0, end.timeIntervalSince(now))
             return left > 60 ? "Hangs up in \(Int((left / 60).rounded(.up))) min" : "Hangs up in \(Int(left)) s"
         }
-        if isBare { return OrbState(line).word }
+        if isBare { return OrbState(line).title }
         return line.isMuted ? "Muted" : nil
     }
 }

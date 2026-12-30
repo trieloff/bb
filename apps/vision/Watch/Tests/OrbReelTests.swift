@@ -34,10 +34,10 @@ struct OrbReelTests {
         #expect(picker.pick(at: 10.01, level: 1).from.level == 0)
     }
 
-    /// The numbers in the code are those the pictures were made with.
-    @Test(arguments: OrbState.allCases)
+    /// They were made with the loops the code has.
+    @Test(arguments: OrbState.allCases.filter { $0 != .over })
     func hasAllPictures(_ state: OrbState) throws {
-        let file = try #require(Bundle.main.url(forResource: "orb-\(state.rawValue)", withExtension: "heic"))
+        let file = try #require(Bundle.main.url(forResource: "orb-\(state)", withExtension: "heic"))
         let source = try #require(CGImageSourceCreateWithURL(file as CFURL, nil))
         #expect(CGImageSourceGetCount(source) == state.phases * state.levels)
         #expect(OrbReel().layers(of: state, at: nil, level: 0).count == 1)

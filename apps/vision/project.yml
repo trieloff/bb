@@ -181,7 +181,9 @@ targets:
       - Watch/Views
       - Watch/Talk
       - Watch/Assets.xcassets
-      # Made by Orb/tools.
+      # What the talk's orb says, and its pictures, both made by Orb/tools.
+      - path: Orb
+        includes: [OrbState.swift, OrbOrder.swift]
       - Watch/Orb
       - Resources/AppIcon.icon
       - path: Sources/Shell/VoiceRecorder.swift

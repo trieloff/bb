@@ -3,57 +3,29 @@ import ImageIO
 
 /// The orb of a talk as pictures, since SwiftUI draws no shaders on watchOS. `Orb/tools/watch.swift`
 /// makes them: a file for each state, with all phases at the first level, then at the next.
-enum OrbState: String, CaseIterable {
-    case connecting, listening, working, speaking, muted
-
+extension OrbState {
     /// Pictures a second.
     static let rate = 10.0
 
     /// How many pictures its loop has.
-    var phases: Int {
-        switch self {
-        case .connecting, .working, .speaking: 24
-        case .listening: 20
-        case .muted: 1
-        }
-    }
+    var phases: Int { max(1, Int((loop * Self.rate).rounded())) }
 
     /// How many ways it has to show how loud it is.
     var levels: Int { self == .listening || self == .speaking ? 4 : 1 }
 
-    var isMoving: Bool { phases > 1 }
-
-    /// The one that says most by itself; the share of the loop is `still` in orb.json.
-    var still: OrbFrame {
-        switch self {
-        case .connecting: .init(phase: 1, level: 0)
-        case .listening: .init(phase: 7, level: 1)
-        case .working: .init(phase: 3, level: 0)
-        case .speaking: .init(phase: 12, level: 2)
-        case .muted: .init(phase: 0, level: 0)
-        }
-    }
-
-    var word: String { rawValue.capitalized }
-
-    /// Several can be true at once.
-    @MainActor
-    init(_ line: OpenLine) {
-        self =
-            if line.state != .open {
-                .connecting
-            } else if line.voice == .doubbleV {
-                .speaking
-            } else if line.isWorking {
-                .working
-            } else if line.isMuted {
-                .muted
-            } else {
-                .listening
-            }
+    /// What it is while it's held still.
+    var stillFrame: OrbFrame {
+        .init(phase: Int((loop * still * Self.rate).rounded()), level: levels / 2)
     }
 
     func place(of frame: OrbFrame) -> Int { frame.level * phases + frame.phase }
+
+    @MainActor
+    init(_ line: OpenLine) {
+        self.init(
+            isLive: line.isLive, isConnected: line.state == .open, isSpeaking: line.voice == .doubbleV,
+            isWorking: line.isWorking, isMuted: line.isMuted)
+    }
 }
 
 struct OrbFrame: Hashable {
@@ -118,12 +90,12 @@ final class OrbReel {
             left = time.flatMap { shown.isEmpty ? nil : (shown, $0) }
             picker = OrbPicker(state)
             pictures = [:]
-            source = Bundle.main.url(forResource: "orb-\(state.rawValue)", withExtension: "heic")
+            source = Bundle.main.url(forResource: "orb-\(state)", withExtension: "heic")
                 .flatMap { CGImageSourceCreateWithURL($0 as CFURL, nil) }
         }
         guard let time, let pick = picker?.pick(at: time, level: level) else {
             left = nil
-            shown = layer(state.still, of: state, 1)
+            shown = layer(state.stillFrame, of: state, 1)
             return shown
         }
         shown =
