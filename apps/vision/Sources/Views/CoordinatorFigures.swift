@@ -61,6 +61,21 @@ struct CoordinatorFigures {
 extension CoordinatorFigures {
     /// Without the open questions, where a sign says that something is asked.
     var others: [Count] { counts.filter { $0.label != "open questions" } }
+
+    /// What fails, what's open and the issues, where there's room for little: drafts count as open,
+    /// and those that fail don't.
+    var brief: [Count] {
+        guard let metrics = coordinator.metrics else { return [] }
+        return [
+            Count(
+                label: "failing pull requests", symbol: ChecksSign.failed.symbol,
+                shade: ChecksSign.failed.shade, value: metrics.failing),
+            Count(
+                label: "open pull requests", symbol: GitHubSign.pull.symbol, shade: GitHubSign.pull.shade,
+                value: metrics.open + metrics.draft - metrics.failing),
+            Count(label: "open issues", symbol: GitHubSign.issue.symbol, value: metrics.issues),
+        ].filter { $0.value > 0 }
+    }
 }
 
 struct CountLabel: View {

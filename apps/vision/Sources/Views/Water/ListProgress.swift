@@ -23,26 +23,31 @@ final class ListRuler {
 
     struct Ends: Equatable, Sendable {
         var band = Double.infinity
-        /// Of each coordinator with its threads.
+        /// Of each coordinator.
         var rows: [Double] = []
     }
 
-    /// - Parameter owners: which coordinator each row of the section below the band is or
-    ///   belongs to.
-    func ends(of owners: [Int]) -> Ends? {
+    /// - Parameter sections: how many coordinators each row has, by section, from the one below
+    ///   the band on.
+    func ends(of sections: [[Int]]) -> Ends? {
         find()
-        guard let list, let band, band.section + 1 < list.numberOfSections,
+        guard let list, let band, band.section + sections.count < list.numberOfSections,
             let end = list.layoutAttributesForItem(at: band)?.frame.maxY
         else { return nil }
-        let section = band.section + 1
-        // Some lists have the heading as a row.
-        let first = list.numberOfItems(inSection: section) - owners.count
-        guard first == 0 || first == 1 else { return nil }
         var ends = Ends(band: end, rows: [])
-        for (row, owner) in owners.enumerated() {
-            let place = IndexPath(item: row + first, section: section)
-            guard let end = list.layoutAttributesForItem(at: place)?.frame.maxY else { return nil }
-            if owner < ends.rows.count { ends.rows[owner] = end } else { ends.rows.append(end) }
+        for (index, rows) in sections.enumerated() {
+            let section = band.section + 1 + index
+            // Some lists have the heading as a row.
+            let first = list.numberOfItems(inSection: section) - rows.count
+            guard first == 0 || first == 1 else { return nil }
+            for (row, count) in rows.enumerated() {
+                let place = IndexPath(item: row + first, section: section)
+                guard let frame = list.layoutAttributesForItem(at: place)?.frame else { return nil }
+                // Several in one row go by one after the other.
+                ends.rows += (1...max(1, count)).map {
+                    frame.minY + frame.height * Double($0) / Double(max(1, count))
+                }
+            }
         }
         return ends
     }
@@ -81,7 +86,7 @@ struct WaterProgress: ViewModifier {
     let measures: WaterMeasures
     let sides: Sides
     /// Nil while there's no band.
-    let owners: [Int]?
+    let sections: [[Int]]?
     /// How many coordinators are above the band.
     let above: Int
     @State private var ends = ListRuler.Ends()
@@ -102,7 +107,7 @@ struct WaterProgress: ViewModifier {
             .onScrollGeometryChange(for: Double.self) { $0.contentInsets.top } action: { _, top in
                 if ruler.top != top { ruler.top = top }
             }
-            .onChange(of: [length, Double(owners?.count ?? -1)]) { measure() }
+            .onChange(of: [length, Double(sections?.joined().reduce(0, +) ?? -1), Double(sections?.count ?? 0)]) { measure() }
             .onScrollPhaseChange { _, phase in if phase == .interacting { measure() } }
             .onScrollGeometryChange(for: ListProgress.self) {
                 Self.progress($0, ends, strip: strip)
@@ -113,7 +118,7 @@ struct WaterProgress: ViewModifier {
                 progress = next
             }
             .overlay(alignment: .top) {
-                if owners != nil, progress.isPast {
+                if sections != nil, progress.isPast {
                     WaterStrip(
                         pictures: pictures, measures: measures, sides: sides, count: count, isQuick: isQuick
                     )
@@ -126,7 +131,7 @@ struct WaterProgress: ViewModifier {
     private var count: Int { above + progress.passed(of: ends.rows.count) }
 
     private func measure() {
-        guard let owners, let next = ruler.ends(of: owners), next != ends else { return }
+        guard let sections, let next = ruler.ends(of: sections), next != ends else { return }
         ends = next
     }
 

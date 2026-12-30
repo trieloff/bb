@@ -38,42 +38,82 @@ struct CoordinatorTests {
     }
 
     /// Whatever there's to say of them, and none is wider than the list.
-    @Test func allRowsAreAsTall() {
+    @Test func allRowsOfAGroupAreAsTall() {
         let model = AppModel(
             defaults: UserDefaults(suiteName: "CoordinatorTests")!,
             credentials: CredentialStore(service: "CoordinatorTests"))
         func size(
-            _ headline: String?, metrics: Coordinator.Metrics? = nil, water: Double = 0,
-            sign: Attention.Entry.Kind? = nil, members: Int = 0, text: DynamicTypeSize = .large
+            _ headline: String?, workers: Int = 0, entries: [Attention.Entry]? = nil,
+            text: DynamicTypeSize = .large
         ) -> CGSize {
-            func family(_ id: String) -> ThreadFamily {
-                ThreadFamily(
-                    ThreadSummary(
-                        id: id, projectID: "p", projectName: "Shop", title: "Webshop Coordinator",
-                        state: .idle, isUnread: false, isPinned: false, updatedAt: .distantPast))
-            }
-            var first = family("shop")
-            first.members = (0..<members).map { family("\($0)") }
             let row = CoordinatorRow(
-                row: ThreadListRow(family: first, depth: 0, isOpen: false),
+                family: Self.family("shop"),
                 coordinator: Coordinator(
-                    id: "shop", headline: headline, openQuestions: 0, openThreads: 0, metrics: metrics),
-                water: { WaterPictures.Row(image: nil, height: water, spoken: nil) }, sign: sign, onFold: {}
-            )
+                    id: "shop", headline: headline, openQuestions: 0, openThreads: workers),
+                entries: entries)
             return UIHostingController(rootView: row.environment(model).dynamicTypeSize(text))
                 .sizeThatFits(in: CGSize(width: 280, height: 1000))
         }
-        let crowded = Coordinator.Metrics(open: 60, draft: 10, failing: 19, issues: 630)
-        let least = size(nil)
-        #expect(least.width <= 280)
-        #expect(size("Waits", water: 25) == least)
-        #expect(size("Waits for a color, and for the two pull requests that came in", metrics: crowded) == least)
-        #expect(size("Waits", metrics: crowded, water: 25, sign: .question, members: 3) == least)
-        // Rounding may add a pixel, which nobody sees. A line more is far more than that.
-        let pixel = 1 / UITraitCollection.current.displayScale
-        let (bare, full) = (
-            size("Waits", text: .accessibility3),
-            size("Waits", metrics: crowded, members: 3, text: .accessibility3))
-        #expect(bare.width == full.width && abs(bare.height - full.height) <= pixel, "\(bare), \(full)")
+        let long = "Waits for a color, and for the two pull requests that came in this morning"
+        for text in [DynamicTypeSize.large, .accessibility3] {
+            let working = size("Waits", text: text)
+            #expect(working.width <= 280)
+            #expect(size(long, workers: 26, text: text) == working)
+            #expect(size(nil, text: text) == working)
+            let asking = size(nil, entries: [Self.entry(.question, "Which?")], text: text)
+            #expect(asking.height > working.height)
+            #expect(
+                size(nil, entries: [Self.entry(.loose, long), Self.entry(.loose, long)], text: text)
+                    == asking)
+        }
+    }
+
+    private static func entry(_ kind: Attention.Entry.Kind, _ text: String) -> Attention.Entry {
+        Attention.Entry(
+            id: text, kind: kind, threadID: "shop", projectID: "p", title: "", since: .distantPast,
+            text: text)
+    }
+
+    private static func family(_ id: String, _ state: ThreadSummary.State = .idle) -> ThreadFamily {
+        ThreadFamily(
+            ThreadSummary(
+                id: id, projectID: "p", projectName: "Shop", title: "Webshop Coordinator", state: state,
+                isUnread: false, isPinned: false, updatedAt: .distantPast))
+    }
+
+    @Test func groupsThemByWhoIsNext() {
+        func coordinator(_ id: String, workers: Int = 0, issues: Int = 0) -> Coordinator {
+            Coordinator(
+                id: id, headline: nil, openQuestions: 0, openThreads: workers,
+                metrics: .init(open: 0, draft: 0, failing: 0, issues: issues))
+        }
+        let coordinators = [
+            coordinator("quiet"), coordinator("issues", issues: 2), coordinator("workers", workers: 1),
+            coordinator("asks", workers: 3, issues: 9), coordinator("works"),
+        ]
+        let families = coordinators.map { Self.family($0.id, $0.id == "works" ? .running : .idle) }
+        let groups = CoordinatorGroups(
+            families + [Self.family("gone")], Dictionary(uniqueKeysWithValues: coordinators.map { ($0.id, $0) }),
+            signs: ["asks": .loose])
+        #expect(groups.forYou.map(\.id) == ["asks"])
+        #expect(groups.atWork.map(\.id) == ["workers", "works"])
+        #expect(groups.waiting.map(\.id) == ["issues"])
+        #expect(groups.quiet.map(\.id) == ["quiet", "gone"])
+        #expect(groups.sections == [[1], [1, 1], [1], [2]])
+        #expect(groups.sections.joined().reduce(0, +) == groups.all.count)
+        #expect(CoordinatorGroups([], [:], signs: [:]).sections.isEmpty)
+    }
+
+    @Test func countsEachPullRequestOnceInAName() {
+        let coordinator = Coordinator(
+            id: "a", headline: nil, openQuestions: 1, openThreads: 0,
+            metrics: .init(open: 3, draft: 1, failing: 2, issues: 0))
+        #expect(CoordinatorFigures(coordinator: coordinator).brief.map(\.value) == [2, 2])
+    }
+
+    @Test func findsWhatManyNamesBeginWith() {
+        #expect(["garden-a", "garden-b", "garden-c", "garden-d", "lamp-shop", "Attic"].commonBeginning == "garden-")
+        #expect(["lamp-a", "lamp-b", "lamp-c", "Attic"].commonBeginning.isEmpty)
+        #expect([String]().commonBeginning.isEmpty)
     }
 }

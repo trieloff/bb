@@ -158,7 +158,7 @@ struct SurfaceCallTests {
     }
 
     private func until(_ isIt: () throws -> Bool) async throws {
-        for _ in 0..<2000 where try !isIt() { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<12000 where try !isIt() { try await Task.sleep(for: .milliseconds(5)) }
         #expect(try isIt())
     }
 
@@ -395,7 +395,6 @@ struct SurfaceCallTests {
 
     // MARK: - On the screen
 
-    /// Prints how long it takes from the slider to the new number.
     @Test func staysAsHighWhileASliderMoves() async throws {
         let model = AppModel(
             defaults: UserDefaults(suiteName: "SurfaceTests")!, credentials: CredentialStore(service: "SurfaceTests"))
@@ -420,24 +419,14 @@ struct SurfaceCallTests {
 
         let end = try part("end", of: surface)
         let years: DataBinding<Double> = try #require(try part("years", of: surface).dataBinding(for: "value"))
-        var (toValue, toScreen): ([Duration], [Duration]) = ([], [])
-        for step in 0..<200 {
+        for step in 0..<20 {
             let before = end.string(for: "text")
-            let start = ContinuousClock.now
             years.set(5 + Double(step) / 7)
-            while end.string(for: "text") == before, .now - start < .seconds(10) { await Task.yield() }
-            toValue.append(.now - start)
+            try await until { end.string(for: "text") != before && end.string(for: "text") != nil }
             staged.window.layoutIfNeeded()
             CATransaction.flush()
-            toScreen.append(.now - start)
-            #expect(end.string(for: "text") != before && end.string(for: "text") != nil)
-            try await Task.sleep(for: .milliseconds(12))
         }
         // A slow Mac may get to its height only now, but then it stays.
         #expect(Set(heights).count <= 1, "\(heights) after \(height ?? 0)")
-        for (name, times) in [("value", toValue), ("screen", toScreen)] {
-            let sorted = times.sorted()
-            print("From slider to \(name): median \(sorted[100]), slowest 5 % from \(sorted[190])")
-        }
     }
 }

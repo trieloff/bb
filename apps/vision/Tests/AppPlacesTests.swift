@@ -179,6 +179,20 @@ struct AppPlacesFrameTests {
         #expect(places.path(in: .inbox).isEmpty)
     }
 
+    /// Later it was the keyboard or a link that opened a sheet, and that button isn't meant.
+    @Test func knowsWhichButtonASheetComesFromOnlyForAMoment() throws {
+        let places = AppPlaces(tab: .projects)
+        let now = ContinuousClock.now
+        places.press(.new, at: now)
+        let press = try #require(places.pressed)
+        #expect(press.spot == BarSpot(tab: .projects, button: .new))
+        #expect(press.isFresh(at: now + .seconds(1)) && !press.isFresh(at: now + .seconds(3)))
+        // Beside its list, sheets stand in the middle of the window.
+        places.isStacked = false
+        places.press(.settings)
+        #expect(places.pressed == nil)
+    }
+
     @Test func keepsAThreadBesideItsListWhenItsTabIsChosenAgain() {
         let places = AppPlaces(tab: .work)
         places.isStacked = false

@@ -363,27 +363,31 @@ With the [Decisions](#plugins) plugin on the server:
   was finished, the oldest at the bottom, so it's as high as there was work. A line is light if
   it took hours and dark as wine if it took weeks. The last day has a third of the width, what's
   open goes on past now, and below hang the pull requests that landed. As the list goes up, a
-  strip of it stays and fills with the water of the rows gone by: "103 of 148". Each row has
-  what the coordinator waits for, its project's pull requests and issues in GitHub's colours,
-  two lines of what it says itself, and at its foot its own water. All rows are as tall, and one
-  with news has the dot. They come hardest first: what waits, in the
-  order of the Inbox, then by the plugin's measure of backlog and pace. The
-  heading sorts them by name, last activity or open pull requests instead. A
+  strip of it stays and fills with the water of the rows gone by: "103 of 148". Below it they
+  are in groups by who's next (`CoordinatorGroups`). **For you** has a row for each that asks
+  for something, with what that is in two lines and its sign. **At work** has one line of what it
+  says itself, and a gear with the number of its workers. **Waiting** and **Quiet** are only
+  names (`CoordinatorChips`), as nothing is up to anyone there: what waits has what fails, the
+  open pull requests and the issues beside its name, with GitHub's signs. What many names begin
+  with is paler than the rest of them. In a group they come hardest first: what waits, in the
+  order of the Inbox, then by the plugin's measure of backlog and pace. Sort, in the menu on
+  top, has their name, last activity or open pull requests instead. A
   thread's menu makes it a coordinator, or no longer one. The projects without one
   are below, and those whose repository is archived on GitHub are folded at the end
   (`listProjectStates`, which also says when archived threads were last used). The water needs a
-  bb-decisions with `listWork`; with an older one the rows are the same without it.
+  bb-decisions with `listWork`; with an older one the page is the same without it.
 - **A project's picture** is what its repository shows on GitHub, or else the first
   picture of its README, or its owner's icon, in the project's own colour where
   several share it. The Decisions plugin finds them
   (`listProjectPictures`), and `ProjectPictures` keeps small ones on the device.
   Without one, or with an older plugin, a project has its letters.
 - **Pinned coordinators** are cards above the others, two a row, each in the
-  colour its thread has, with its water at the foot and its name riding on that. The water is in
+  colour its thread has, on the thread's picture in its texture, or the texture's own drawing.
+  At the foot is its water, with the name riding on that. The water is in
   the card's colour too, light where work is new and deep where it's old (`WaterTint.own`), and so
   it is below a coordinator's picture. On the right are an amber sign for what it asks, a red one
   if it stands still, a white dot for news, and a green one where the water is now while it works.
-  Hold a row to pin it, and once there are cards, drag
+  Hold a row or a name to pin it, and once there are cards, drag
   it up to them. Dragging changes their order, as does a card's menu, and it's the same in bb.
   `Sources/Views/Pins` has the cards: `RidingName` works out where a name lies, and how low the
   water has to be for it, and `CardGround` is a card's ground in the thread's hue.
@@ -1519,21 +1523,24 @@ through to the app, but never to the system's picker, which is a process of its 
 What one touches grows into what it opens only where both are the same thing, once small and
 once large. The rest is the system's, and what's done all day has none.
 
-| What opens                                                           | How                                                                         |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| A picture                                                            | `grows(_:)` in what `opensPictures` (`PictureScreen`)                       |
-| Something of a thread in large: output, a page, a table, a letter    | `grows(_:isOpen:in:)` and `grown(from:in:)` (`Growing`)                     |
-| A thread from a list, a step in the details                          | Slides, as in Reminders                                                     |
-| A sheet with something to do, or half as high as the screen          | From below                                                                  |
-| A menu, popover or alert                                             | The system's, out of its button                                             |
-| The next card in the Inbox, on a phone                               | From its side of the pile (`Arrives`); the arrow keys have it there at once |
-| The screenshots over the message box, what's attached or asked in it | Come in where they belong (`ComesIn`), as the box grows                     |
-| What the person sent                                                 | The end of the thread glides up with it (`ScrollKeeper.glide`)              |
-| A thread beside its list, the palette, back and forward              | At once                                                                     |
+| What opens                                                           | How                                                                               |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| A picture                                                            | `grows(_:)` in what `opensPictures` (`PictureScreen`)                             |
+| Something of a thread in large: output, a page, a table, a letter    | `grows(_:isOpen:in:)` and `grown(from:in:)` (`Growing`)                           |
+| A thread from a list, a step in the details                          | Slides, as in Reminders                                                           |
+| A sheet from a button in the bar over a list, on a phone             | Grows out of it (`isSpot`, `grownFromBar`); from below if anything else opened it |
+| A sheet with something to do, or half as high as the screen          | From below                                                                        |
+| A menu, popover or alert                                             | The system's, out of its button                                                   |
+| The next card in the Inbox, on a phone                               | From its side of the pile (`Arrives`); the arrow keys have it there at once       |
+| The screenshots over the message box, what's attached or asked in it | Come in where they belong (`ComesIn`), as the box grows                           |
+| What the person sent                                                 | The end of the thread glides up with it (`ScrollKeeper.glide`)                    |
+| A thread beside its list, the palette, back and forward              | At once                                                                           |
 
 - What grew goes back to where the small one is by then, or fades if that's out of sight.
 - What comes in place of something else (`ComesIn`) is there for a finger from the start, and only
   drawn on its way. What it replaces is gone at once, so nothing hangs on an animation's end.
+- The one exception is what the agent asks: it takes no tap for 0.4 s, until the box has grown for
+  it (`TapsOnceSettled`). A tap for one choice could land on another, and can't be taken back.
 - Animations of our own go through `.unlessStill`. The system's zoom fades by itself with
   Reduce Motion.
 - A thread only glides for a message just sent, and not far: the system's blur at its edges goes

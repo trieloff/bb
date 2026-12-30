@@ -95,6 +95,7 @@ struct AppTabs: View {
 private struct NewProjectPlace: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
+    @Environment(\.barSpace) private var barSpace
     let shell: WebShell
     @State private var added: String?
 
@@ -109,6 +110,7 @@ private struct NewProjectPlace: ViewModifier {
                     added = project
                     await model.board.refresh()
                 }
+                .grownFromBar(places, in: barSpace)
             }
         }
     }

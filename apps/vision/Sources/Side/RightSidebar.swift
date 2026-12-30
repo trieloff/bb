@@ -483,7 +483,7 @@ private struct SideTabRow: View {
         ) {
             if tab.canClose {
                 Button("Close \(room.title(of: tab))", systemImage: "xmark") {
-                    withAnimation { room.close([tab.id]) }
+                    withAnimation(.unlessStill()) { room.close([tab.id]) }
                 }
                 .labelStyle(.iconOnly)
                 .font(.footnote.bold())

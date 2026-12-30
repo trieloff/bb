@@ -231,7 +231,7 @@ struct ProjectChips: View {
             .buttonStyle(.plain)
             // One chosen in the menu may be out of view.
             .onChange(of: start.projectID, initial: true) { _, id in
-                Task { withAnimation { row.scrollTo(id) } }
+                Task { withAnimation(.unlessStill()) { row.scrollTo(id) } }
             }
         }
         // Before the lists are there, none has been used.
