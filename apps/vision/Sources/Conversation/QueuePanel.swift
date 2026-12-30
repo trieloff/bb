@@ -115,7 +115,7 @@ private struct QueuedMessageRow: View {
                     }
                 }
                 .font(.footnote)
-                .foregroundStyle(message.isBad ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                .foregroundStyle(message.isBad ? AnyShapeStyle(.red) : AnyShapeStyle(Shade.softWords))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Menu {

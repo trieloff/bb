@@ -249,7 +249,7 @@ private struct NoticeContent: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(notice.title).font(.subheadline.bold()).lineLimit(4)
                 if let message = notice.message {
-                    Text(message).font(.footnote).foregroundStyle(.secondary).lineLimit(8)
+                    Text(message).font(.footnote).foregroundStyle(Shade.softWords).lineLimit(8)
                 }
             }
             .multilineTextAlignment(.leading)
@@ -332,7 +332,7 @@ private struct NoticeItems: View {
                         Text(item.title.trimmingPrefix("\(heading). "))
                             .font(.footnote)
                             .foregroundStyle(
-                                item.isError == true ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary)
+                                item.isError == true ? AnyShapeStyle(.red) : AnyShapeStyle(Shade.softWords)
                             )
                             .textSelection(.enabled)
                     }

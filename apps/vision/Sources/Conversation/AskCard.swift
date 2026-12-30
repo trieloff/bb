@@ -57,7 +57,7 @@ struct AskCard: View {
             }
             .font(.subheadline.bold())
             if let count = pending.asks?.count, count > 1 {
-                Text("1 of \(count)").font(.footnote).foregroundStyle(.secondary)
+                Text("1 of \(count)").font(.footnote).foregroundStyle(Shade.softWords)
             }
             Spacer(minLength: 0)
             Group {
@@ -146,7 +146,7 @@ struct AskCard: View {
                 Text(ask.title).font(.headline)
                 MessageTextView(text: MessageText(ask.plan))
                 if let path = ask.path {
-                    Text(path).font(.code(.caption)).foregroundStyle(.secondary)
+                    Text(path).font(.code(.caption)).foregroundStyle(Shade.softWords)
                 }
             }
         case .secrets(let ask): SecretsContent(form: ask.form)
@@ -174,7 +174,7 @@ private struct ApprovalContent: View {
                 Text(text).font(.code(.footnote)).textSelection(.enabled)
             }
             ForEach(ask.details, id: \.self) { detail in
-                Text(detail).font(.footnote).foregroundStyle(.secondary)
+                Text(detail).font(.footnote).foregroundStyle(Shade.softWords)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

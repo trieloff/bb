@@ -15,7 +15,7 @@ struct ThreadDecisionPanel: View {
                     Group {
                         Text(card.summary)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Shade.softWords)
                             .listRowSeparator(.hidden)
                             .listRowInsets(.top, 0)
                         DecisionCardItems(

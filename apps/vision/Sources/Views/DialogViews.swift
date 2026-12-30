@@ -177,7 +177,7 @@ private struct DialogSheet: View {
         switch item.kind {
         case .words:
             if let icon = item.icon {
-                label(item.title, icon).foregroundStyle(.secondary)
+                label(item.title, icon).foregroundStyle(Shade.softWords)
             } else {
                 note(item.title, isError: item.isError == true)
             }
@@ -258,7 +258,7 @@ private struct DialogSheet: View {
     private func words(_ text: String, isError: Bool) -> some View {
         Text(text)
             .font(.subheadline)
-            .foregroundStyle(isError ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+            .foregroundStyle(isError ? AnyShapeStyle(.red) : AnyShapeStyle(Shade.softWords))
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -421,7 +421,7 @@ private struct MenuRow: View {
             HStack {
                 Text(item.title).foregroundStyle(Color.primary)
                 Spacer()
-                if let value = item.value { Text(value).foregroundStyle(.secondary) }
+                if let value = item.value { Text(value).foregroundStyle(Shade.softWords) }
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.footnote.bold())
                     .foregroundStyle(.secondary)

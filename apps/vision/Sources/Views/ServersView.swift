@@ -85,7 +85,7 @@ struct ServersView: View {
                             VStack(alignment: .leading) {
                                 Text(profile.label)
                                 Text(profile.serverURL.absoluteString)
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Shade.softWords)
                             }
                             Spacer()
                             if profile.id == model.activeProfileID {

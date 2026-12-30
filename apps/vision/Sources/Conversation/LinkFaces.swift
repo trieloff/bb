@@ -1,5 +1,168 @@
 import SwiftUI
 
+/// What there is to see of a page: its picture, or how it stands on GitHub, or who said
+/// what on X. In a link's card and in that of a call.
+struct LinkFace: View {
+    /// Of a call it has less room, and may know what the agent did there.
+    struct Call: Equatable {
+        /// As the output has it, if nothing better is known.
+        let title: String?
+        /// What the agent wanted to know.
+        let asked: String?
+    }
+
+    @Environment(Conversation.self) private var conversation
+    @Environment(\.displayScale) private var displayScale
+    let url: URL
+    /// All it has, of which the picture takes its share.
+    let height: Double
+    /// How wide a picture is wanted.
+    let side: Double
+    var call: Call?
+    @State private var picture: UIImage?
+    @State private var sign: UIImage?
+    @State private var face: UIImage?
+    @State private var isVideo = false
+    /// Whether it began with a place for a picture. It keeps that while it's there, so
+    /// its words stay where they are when there's none after all.
+    @State private var isHeld = false
+
+    static let pictureShare = 0.52
+
+    private var previews: LinkPreviews { conversation.session.links }
+    private var preview: LinkPreviews.Preview? { previews.preview(of: url) }
+    private var isWholePull: Bool { PullRequestLink(url)?.isOnlyPart == false }
+
+    /// What a pull request is about matters more than the picture GitHub makes of it.
+    private var hasPicture: Bool {
+        guard let preview, !isWholePull, preview.github == nil else { return false }
+        // A post's words need all the room there is in a call.
+        if call != nil, preview.post != nil { return false }
+        return preview.image != nil || isHeld || previews.isPictured(preview, url)
+            || previews.hasPhoto(preview, url)
+    }
+
+    var body: some View {
+        Group {
+            if let preview, let post = preview.post {
+                PostFace(
+                    preview: preview, post: post, face: face, sign: sign, picture: picture,
+                    hasPhoto: hasPicture, isVideo: isVideo, isMissing: previews.blanks.contains(url))
+            } else if let preview, let github = preview.github {
+                GitHubFace(preview: preview, github: github, hasActions: isWholePull && call == nil, face: face)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    if hasPicture { image }
+                    words
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .task(id: preview) {
+            guard let preview else { return }
+            async let sign = preview.github == nil ? image(preview.favicon, fitting: 32 * displayScale) : nil
+            async let face = image(preview.avatar, fitting: 34 * displayScale)
+            if hasPicture { isHeld = true }
+            async let shown = pictures(of: preview, fitting: side * displayScale)
+            self.sign = await sign
+            self.face = await face
+            (picture, isVideo) = await (shown.picture, shown.isVideo)
+            if let face = await shown.face { self.face = face }
+        }
+    }
+
+    /// The one it shows, and that of who wrote it if it comes along.
+    private func pictures(
+        of preview: LinkPreviews.Preview, fitting side: Double
+    ) async -> (picture: UIImage?, face: UIImage?, isVideo: Bool) {
+        guard hasPicture else { return (nil, nil, false) }
+        if preview.image != nil { return (await image(preview.image?.src, fitting: side), nil, false) }
+        if preview.post == nil { return (await previews.picture(ofPage: url), nil, false) }
+        let shot = await previews.pictures(ofPost: url)
+        return (shot?.photo, shot?.face, shot?.isVideo == true)
+    }
+
+    private func image(_ source: String?, fitting side: Double) async -> UIImage? {
+        guard let source else { return nil }
+        return await previews.image(source, fitting: side, conversation.session)
+    }
+
+    private var image: some View {
+        Rectangle().fill(.fill.tertiary)
+            .overlay(alignment: preview?.isPage == true ? .top : .center) {
+                if let picture { Image(uiImage: picture).resizable().scaledToFill() }
+            }
+            .overlay {
+                if previews.blanks.contains(url) {
+                    Image(systemName: "globe").font(.largeTitle).fontWeight(.light).foregroundStyle(.tertiary)
+                }
+            }
+            .frame(height: height * Self.pictureShare)
+            .clipped()
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: call == nil ? 4 : 2) {
+            HStack(spacing: 6) {
+                if let sign {
+                    Image(uiImage: sign).resizable().scaledToFit().frame(width: 16, height: 16)
+                        .clipShape(.rect(cornerRadius: 3))
+                } else {
+                    Image(systemName: "globe").imageScale(.small)
+                }
+                Text(previews.site(of: url))
+            }
+            .font(.caption)
+            .foregroundStyle(Shade.softWords)
+            .lineLimit(1)
+            Text(previews.title(of: url, or: call?.title))
+                .font(.subheadline.bold())
+                .lineLimit(!hasPicture ? 3 : call?.asked == nil ? 2 : 1)
+            if let asked = call?.asked {
+                Text(asked).font(.footnote).lineLimit(hasPicture ? 1 : 4)
+            } else if let description = preview?.description, call == nil || !hasPicture {
+                Text(description)
+                    .font(.footnote)
+                    .foregroundStyle(Shade.softWords)
+                    .lineLimit(preview?.code == nil ? nil : 3)
+            }
+            if let code = preview?.code { CodeFace(code: code) }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(.horizontal, GalleryCard.margin)
+        .padding(.vertical, call == nil ? 10 : 7)
+    }
+}
+
+extension LinkPreviews {
+    func preview(of url: URL) -> Preview? {
+        if case .preview(let preview) = answers[url] { preview } else { nil }
+    }
+
+    /// Of a page without one, the end of its address.
+    func title(of url: URL, or known: String? = nil) -> String {
+        if let preview = preview(of: url) { return preview.title }
+        if let known { return known }
+        let path = url.path(percentEncoded: false)
+        let pull = PullRequestLink(url).flatMap { $0.isOnlyPart ? nil : $0 }
+        return pull?.name ?? (path.count > 1 ? path : url.host() ?? url.absoluteString)
+    }
+
+    func site(of url: URL) -> String {
+        let preview = preview(of: url)
+        let domain = preview?.domain ?? url.host()?.replacing(/^www\./, with: "") ?? ""
+        return [preview?.siteName ?? domain, preview?.detail].compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// What its card says to someone who listens.
+    func sentence(of url: URL, or known: String? = nil) -> String {
+        guard let preview = preview(of: url) else { return title(of: url, or: known) }
+        if let post = preview.post { return post.sentence }
+        if let github = preview.github { return github.sentence(preview.title, by: preview.author) }
+        return [preview.title, site(of: url), preview.description].compactMap(\.self).joined(separator: ", ")
+    }
+}
+
 /// Something on GitHub as a card shows it: where, what, and how it stands.
 struct GitHubFace: View {
     @Environment(AppModel.self) private var model
@@ -47,7 +210,7 @@ struct GitHubFace: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .lineLimit(1)
             Text(preview.title)
                 .font((isComment ? Font.footnote : .subheadline).bold())
@@ -59,7 +222,7 @@ struct GitHubFace: View {
             } else {
                 Text(preview.description ?? "")
                     .font(isComment ? .subheadline : .footnote)
-                    .foregroundStyle(isComment ? .primary : .secondary)
+                    .foregroundStyle(isComment ? Shade.words : .softWords)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             if let labels = github.labels, !labels.isEmpty { names(of: labels) }
@@ -81,7 +244,7 @@ struct GitHubFace: View {
             }
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Shade.softWords)
         .lineLimit(1)
     }
 
@@ -117,7 +280,7 @@ struct GitHubFace: View {
                 if github.type == "repository", let language = preview.detail { Text(language) }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .lineLimit(1)
         }
     }
@@ -187,7 +350,7 @@ struct CodeFace: View {
                     VStack(alignment: .trailing, spacing: 2) {
                         ForEach(lines.indices, id: \.self) { Text(String(from + $0)) }
                     }
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Shade.softWords)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(lines.indices, id: \.self) { Text(lines[$0]) }
@@ -224,7 +387,7 @@ struct PostFace: View {
                 portrait
                 VStack(alignment: .leading, spacing: 0) {
                     Text(post.name).font(.subheadline.bold())
-                    if let handle = post.handle { Text(handle).font(.caption).foregroundStyle(.secondary) }
+                    if let handle = post.handle { Text(handle).font(.caption).foregroundStyle(Shade.softWords) }
                 }
                 Spacer(minLength: 0)
                 if let sign {
@@ -243,7 +406,7 @@ struct PostFace: View {
             if let quote = post.quote, !hasPhoto {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(quote.name).fontWeight(.semibold).lineLimit(1)
-                    Text(quote.text).foregroundStyle(.secondary).lineLimit(2)
+                    Text(quote.text).foregroundStyle(Shade.softWords).lineLimit(2)
                 }
                 .font(.caption)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -272,7 +435,7 @@ struct PostFace: View {
                     .clipShape(.rect(cornerRadius: 9))
                     .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.separator, lineWidth: 0.5) }
             } else if !footnote.isEmpty {
-                Text(footnote).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(footnote).font(.caption).foregroundStyle(Shade.softWords).lineLimit(1)
             }
         }
         .multilineTextAlignment(.leading)
@@ -293,7 +456,7 @@ struct PostFace: View {
                 if let face {
                     Image(uiImage: face).resizable().scaledToFill()
                 } else {
-                    Text(post.name.prefix(1).uppercased()).font(.subheadline.bold()).foregroundStyle(.secondary)
+                    Text(post.name.prefix(1).uppercased()).font(.subheadline.bold()).foregroundStyle(Shade.softWords)
                 }
             }
             .clipShape(.circle)

@@ -114,7 +114,7 @@ struct SettledLabel: View {
             Image(systemName: "checkmark").foregroundStyle(.green)
         }
         .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Shade.softWords)
         .labelIconToTitleSpacing(5)
     }
 }

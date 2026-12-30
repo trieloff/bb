@@ -97,7 +97,7 @@ struct LetterName: View {
             .accessibilityHidden(true)
             Text(letter.name(on: model.board)).bold().foregroundStyle(ink ?? .words)
             if let did = letter.from?.did {
-                Text(did).foregroundStyle(did == "failed" ? AnyShapeStyle(Shade.alarming) : AnyShapeStyle(.secondary)).layoutPriority(1)
+                Text(did).foregroundStyle(did == "failed" ? AnyShapeStyle(Shade.alarming) : AnyShapeStyle(Shade.softWords)).layoutPriority(1)
             }
         }
         .font(.subheadline)

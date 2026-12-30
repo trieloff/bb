@@ -93,7 +93,7 @@ struct AllThreadsList: View {
             if let failure = archive.failure {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Couldn’t load older threads. \(failure)", systemImage: "wifi.exclamationmark")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Shade.softWords)
                     Button("Try again") { Task { await more() } }
                 }
             } else if !isBeforeWeek {
@@ -169,7 +169,7 @@ struct SearchHeading<Extra: View>: View {
                     // A heading is secondary by itself, so a style would add to that.
                     .foregroundStyle(Color.primary)
                 if let count {
-                    Text(count).font(.subheadline).monospacedDigit().foregroundStyle(Color.secondary)
+                    Text(count).font(.subheadline).monospacedDigit().foregroundStyle(Shade.softWords)
                         .accessibilityLabel(spoken ?? count)
                 }
             }

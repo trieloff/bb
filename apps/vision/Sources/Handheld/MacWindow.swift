@@ -78,7 +78,7 @@
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
                 if let line = thread.map(shell.subtitle), !line.isEmpty {
-                    Text(line).font(.subheadline).foregroundStyle(.secondary)
+                    Text(line).font(.subheadline).foregroundStyle(Shade.softWords)
                 }
             }
             .lineLimit(1)

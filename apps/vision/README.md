@@ -118,16 +118,19 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   along. A list with no thread open is no step, nor is a page in a sheet: ⌘[ closes it.
   Archived and deleted threads are passed over until that's taken back. What was ahead goes
   once something else opens (`Views/Journey.swift`).
-- **Work** has three sections: Pinned, Unread and At work. A thread is only in the
-  first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
-  a dot for news, the last picture in the thread (or its drawing), its title and when it had news or for how long it has worked, whom it works
-  for with its key numbers, and two lines of what it asks, does or answered. The
-  numbers are open decisions, what's for you, pull requests, workers, queued messages,
-  jobs, the next run of an automation, and changed lines, as many as there's room
-  for. "Read all" asks first above ten and can be taken back. A thread is read once
-  you open it, but its row stays until you leave the list, so nothing moves when you
-  come back. Unread coordinators are in Projects only. The pictures
-  stay on the device, small, and never come from another server than bb's.
+- **Work** is a wall of tiles: what's pinned, then Unread, At work and Snoozed. A thread is only
+  in the first of them that fits. A tile has the last picture in the thread (or its texture)
+  and its title; the newest unread one goes across, with what it says. A dot is news, and
+  an orange or red sign means that it waits for you. At work, the more a thread did since you
+  read it, the larger its tile: with lines changed, commits, calls of tools, and a bar for
+  each stretch of that time, as high as it was busy. The numbers need bb-decisions with
+  `listSinceRead`; without it the tiles have only the time. The rows are full however many
+  tiles there are (`Model/WallPlan.swift`), and none moves while you look: they're arranged
+  anew when you come back to the tab or the app. Hold a tile for its menu; "Select" there turns
+  the wall into rows with all their words and numbers. "Read all" asks first above ten and
+  can be taken back. A thread is read once you open it, but its tile stays until you leave the
+  list. Unread coordinators are in Projects only. The pictures stay on the device, small,
+  and never come from another server than bb's.
 - **Projects** has a row for each: its picture, its name, its repository or folder,
   and how many threads are open, the one used last first. Tap it for a new thread
   there, or hold it to see its threads. The plus button adds a project: a repository
@@ -173,10 +176,14 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   select and copy all of it, with what the agent thought before.
 - **What came of it** shows instead of the output where the app can tell: the threads a
   call started, told or put away, a decision with its options or pictures and what
-  you answered, a snooze and when it ends, pull requests and issues as they stand now,
-  tests and checks with the names of what failed, a commit, an automation, a
-  coordinator's status and what a web search found. Touch such a card to go to the
-  thread, the decision or the page. Its title line or a long press has the whole call.
+  you answered, a snooze with what ended it, pull requests and issues as they stand now
+  or as a list, tests, checks and builds with what failed, a commit, an automation, a
+  coordinator's status, what a web search found, and a page that was read or opened, as a
+  link's card shows it. So do commits, changes and the working copy as git has them, the
+  first lines of a file, a skill, a customer's question, a server's answer and a download.
+  A secret shows its name only, here and in the whole call. A command that did several of
+  these has a line for each. Touch such a card to go to the thread, the decision or the
+  page. Its title line or a long press has the whole call.
 - **Threads an answer names** are small cards below it, with how they stand.
 - **Pictures** an agent looked at, made or shows, and those you sent, are strips of
   their own, in their own proportions. One opens as large as the window, and so does
@@ -743,12 +750,15 @@ Apple has to allow an app in CarPlay, and only from iOS 26.4 on for apps to talk
 
 1. Ask for it at [developer.apple.com/carplay](https://developer.apple.com/carplay/), as a
    voice-based conversational app.
-2. Once it's granted, turn on the capability for the App ID, and make its App Store profile
-   anew.
-3. Add `BB_VISION_IPHONE_ENTITLEMENTS = Car` to `Config/Local.xcconfig`.
+2. Once it's granted, turn on the capability for the App ID. That makes all profiles of
+   that App ID invalid, so make both anew, the iPhone's and the Mac's, and replace them in
+   the secrets of `testflight`.
 
-Until then the app is signed without it and isn't in CarPlay. A build for the Simulator
-always has it. It's silent there, as on the watch.
+Apple has allowed it since 30 December 2026 for the App ID whose profiles are in the secrets of
+`testflight`. An App ID of your own needs its
+own permission: until then add `BB_VISION_IPHONE_ENTITLEMENTS = App` to
+`Config/Local.xcconfig`, and the app is signed without it and isn't in CarPlay. A build for
+the Simulator always has it. It's silent there, as on the watch.
 
 ## Siri and Shortcuts
 
@@ -1143,6 +1153,8 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
    BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
    BB_VISION_MAC_PROFILE = bb Vision Mac App Store
    BB_VISION_MAC_SHARE_PROFILE = bb Vision Mac Share App Store
+   // Until Apple allows this App ID in CarPlay.
+   BB_VISION_IPHONE_ENTITLEMENTS = App
    ```
 
    The last two are of the type Mac Catalyst App Store. The Mac's package also needs a Mac
@@ -1222,8 +1234,11 @@ while there may be more to come or if the last call has a look (below).
 With the rest of a call comes its `look` (`src/looks`), if it did one of the things
 `DisplayLook` lists. The package reads that from the command, the tool's arguments and
 the output, and is sure or says nothing: a name in a variable, an output that was cut
-or a call that failed leaves the terminal. Only tests and checks that found
-something are shown although they failed. `src/shell.ts` takes commands apart, for this
+or a call that failed leaves the terminal. Only tests, checks and builds that found
+something are shown although they failed. `src/looks/index.ts` reads each part of a
+command by itself. If two or more say something, the look is `several`, and what's known
+of the others is their name. One that says little, like git's status, only shows if there
+was nothing else to see. `secrets.ts` takes a secret out of what's shown. `src/shell.ts` takes commands apart, for this
 and for the signs. The title line only says that there will be a look, for the card to
 be on paper from the start. `LookCard.swift` has the paper, and each kind its own
 view, which adds what the app knows by now: how a thread or a pull request stands, or
@@ -1597,6 +1612,11 @@ but VoiceOver still says it in full.
     (`AnswerWords` in `AttentionAnswer.swift`).
 
 [The concepts](docs/concepts/README.md) show which words and signs each thing has now.
+
+Second lines, times and all other words that stand back are in `Shade.softWords`, or its
+`inRow` in a list one can choose from. It has 6.4:1 or more on every ground and is stronger with
+Increase Contrast. The system's `.secondary` and `.tertiary` are for signs alone: in light they
+have 3.4:1 and 1.7:1 on white. `Scripts/sources.test.mjs` finds them on a `Text`.
 
 ## Signs
 

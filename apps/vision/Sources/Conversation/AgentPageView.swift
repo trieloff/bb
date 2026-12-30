@@ -35,7 +35,7 @@ struct AgentPageView: View {
             case .failure(let reason):
                 Label(reason, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Shade.softWords)
                     .frame(maxWidth: .infinity, alignment: .leading)
             case .text(let text):
                 paper(text).grows(page, isOpen: isLarge, in: space)
@@ -175,7 +175,7 @@ struct UnfinishedPage: View {
         if isBeingWritten {
             Label("Writing a page…", systemImage: "macwindow")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Shade.softWords)
                 .modifier(Pulsing(isOn: true))
         } else {
             CodeBlock(language: "html", code: source)

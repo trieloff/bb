@@ -133,7 +133,7 @@ private struct CodeLineRow: View {
         } else {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(line.number.map(String.init) ?? "")
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Shade.softWords)
                     .fixedSize()
                     .frame(width: width, alignment: .trailing)
                 Text(sign).foregroundStyle(tint).frame(width: 8)

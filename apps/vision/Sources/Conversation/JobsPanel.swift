@@ -161,7 +161,7 @@ private struct JobTerminal: View {
     private func screen(_ lines: [TerminalText.Line]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(job.notes, id: \.self) { note in
-                Text(model.board.told(note)).foregroundStyle(.secondary).learnsNames(in: note)
+                Text(model.board.told(note)).foregroundStyle(Shade.softWords).learnsNames(in: note)
             }
             ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                 Text(TerminalText([line]).attributed(strong: .code(.caption, isStrong: true)))

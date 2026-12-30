@@ -27,7 +27,7 @@ struct ContextPanel: View {
             Text(usage.estimated ? "~\(tokens)" : tokens)
                 .accessibilityLabel("\(tokens) tokens\(usage.estimated ? ", estimated" : "")")
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
         }
         .monospacedDigit()
         CompactButton(conversation: conversation)
@@ -160,7 +160,7 @@ private struct CategoryRow: View {
                     }
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Shade.softWords)
                 .padding(.leading, 20)
                 .padding(.vertical, 6)
             } label: {
@@ -183,7 +183,7 @@ private struct CategoryRow: View {
                     Double(category.tokens) / Double(max(1, capacity)),
                     format: .percent.precision(.fractionLength(1))
                 )
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Shade.softWords)
                 .frame(minWidth: 48, alignment: .trailing)
             }
         }
