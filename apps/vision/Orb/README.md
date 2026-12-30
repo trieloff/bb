@@ -63,19 +63,33 @@ After a change to `orb.json` or `orb.shader`, make them anew, here in `Orb`:
 
 ```sh
 tool=$(mktemp -d)/orb
-swiftc -O -parse-as-library OrbRenderer.swift OrbSubject.swift OrbPaint.swift tools/*.swift -o "$tool"
+swiftc -O -parse-as-library Orb[PRS]*.swift tools/*.swift -o "$tool"
 "$tool" watch . ../Watch/Orb
 ```
 
+## It hears, gives way and spins
+
+With `alive` 1 it isn't a picture any more; at 0, as for the watch and the car, nothing of this is there. `play` in
+`orb.json` has the times and sizes. `OrbPlay` works them out for each moment, and the shader draws them:
+
+- `life` is an array of numbers, which the host hands over like the picture. The first `VOICE_STEPS` are the voice's
+  heights, now to 0.9 s ago, from the edge to the middle. Then come six for each of `TOUCHES` fingers: the place on
+  the ball, how deep the dent is, how far its wave has run, and how high that is.
+- `spin` is a quaternion. Shape, light and picture turn by it; the voice and the dents stay where they are.
+- `heardAt` and `touchedAt` have the heights for a place on the ball, all around, for whoever draws it as a body.
+- `OrbVoice` makes the heights: wide high rings for a low voice, fine ones for a whistle, a single one for a "p".
+  Without a wave it makes some of the level.
+- `OrbSound` works out the sound of a touch. `orb sounds . <dir>` writes the three there are to choose from.
+
 ## Where the level comes from
 
-| Surface                    | Level                               | Working                                                |
-| -------------------------- | ----------------------------------- | ------------------------------------------------------ |
-| App (`PageTalk.levels`)    | input and output, about 15 a second | there, as `.thinking`                                  |
-| Watch (`OpenLine.level`)   | about 10 a second                   | there, as `OpenLine.isWorking`                         |
-| CarPlay (`OpenLine`)       | known, but CarPlay can't show it    | the same                                               |
-| Browser (`voice.levels()`) | at any time                         | `state.thinking` is there; `statusText` doesn't use it |
-| Live Activity, widgets     | none needed                         | the app has none for the talk yet                      |
+| Surface                    | Level                                                          | Working                                                |
+| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------ |
+| App (`PageTalk.levels`)    | input and output, about 15 a second, and the microphone's wave | there, as `.thinking`                                  |
+| Watch (`OpenLine.level`)   | about 10 a second                                              | there, as `OpenLine.isWorking`                         |
+| CarPlay (`OpenLine`)       | known, but CarPlay can't show it                               | the same                                               |
+| Browser (`voice.levels()`) | at any time                                                    | `state.thinking` is there; `statusText` doesn't use it |
+| Live Activity, widgets     | none needed                                                    | the app has none for the talk yet                      |
 
 ## Widgets
 

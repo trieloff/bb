@@ -41,7 +41,8 @@ enum PageMessage: Equatable {
         case "talkLevels":
             guard let input = message["input"] as? Double, let output = message["output"] as? Double
             else { return nil }
-            self = .talkLevels(.init(input: input, output: output))
+            self = .talkLevels(
+                .init(input: input, output: output, wave: message["wave"] as? [Double] ?? []))
         case "items":
             guard let items = Self.decode([PageToolbar.Item].self, message["items"]) else {
                 return nil
