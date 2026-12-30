@@ -37,6 +37,10 @@ final class Agenda {
     @ObservationIgnored private var visit = 0
     @ObservationIgnored private var names: [String: String] = [:]
     @ObservationIgnored private var nextRead = ContinuousClock.now
+    /// What the server had said when each list was asked for, by the project or thread.
+    @ObservationIgnored private var known: [String: Mark] = [:]
+
+    private struct Mark: Equatable { let news, gaps: Int }
     @ObservationIgnored private var last: Task<Void, Never>?
 
     /// The answer has every automation there ever was, so it isn't asked for often.
@@ -55,6 +59,7 @@ final class Agenda {
         self.send = send
         visit += 1
         (all, names, news, waiting, started) = ([], [:], [:], [:], [:])
+        known = [:]
         nextRead = .now
         last = nil
     }
@@ -62,7 +67,7 @@ final class Agenda {
     /// Has the next read ask the server, whenever the last one was.
     func readSoon() { nextRead = .now }
 
-    /// Only for a view that shows it.
+    /// Everything there ever was, only for a view that shows what's next in all threads.
     func read() async {
         guard ContinuousClock.now >= nextRead else { return }
         nextRead = .now + Self.interval
@@ -82,20 +87,35 @@ final class Agenda {
         }
     }
 
-    /// Those of a coordinator's projects anew, which is less than all.
-    func read(projects: Set<String>) async {
-        for id in projects.sorted() {
-            await merge(AutomationCall.list(in: id)) { $0.projectID == id }
+    /// Those of one thread's page. What the server has said nothing new of isn't asked for again,
+    /// but for `anew`.
+    func read(_ scope: AutomationScope, anew: Bool = false) async {
+        for id in scope.places.sorted() { await read(project: id, anew: anew) }
+        let id = scope.threadID
+        await merge(AutomationCall.list(writingTo: id), of: id, anew: anew) { [self] in
+            news.values.reduce(0, +)
+        } over: {
+            $0.threadID == id
         }
     }
 
-    func read(writingTo threadID: String) async {
-        await merge(AutomationCall.list(writingTo: threadID)) { $0.threadID == threadID }
+    private func read(project id: String, anew: Bool) async {
+        await merge(AutomationCall.list(in: id), of: id, anew: anew) { [self] in
+            news[id] ?? 0
+        } over: {
+            $0.projectID == id
+        }
     }
 
-    private func merge(_ call: ThreadBoard.Request, over isOne: @escaping (Automation) -> Bool) async {
+    private func merge(
+        _ call: ThreadBoard.Request, of id: String, anew: Bool, news: @escaping () -> Int,
+        over isOne: @escaping (Automation) -> Bool
+    ) async {
         await inTurn { [self] in
-            guard let rows = try? await ask(call, Self.list) else { return }
+            // From before the answer, as something may change meanwhile.
+            let mark = Mark(news: news(), gaps: gaps)
+            guard anew || known[id] != mark, let rows = try? await ask(call, Self.list) else { return }
+            known[id] = mark
             let ids = Set(rows.map(\.id))
             let new = all.filter { !isOne($0) && !ids.contains($0.id) } + rows
             if new.sorted(by: { $0.id < $1.id }) != all.sorted(by: { $0.id < $1.id }) { all = new }
@@ -170,7 +190,7 @@ final class Agenda {
         }
         guard visit == self.visit else { return nil }
         // If it failed, someone else may have been faster.
-        await merge(AutomationCall.list(in: one.projectID)) { $0.projectID == one.projectID }
+        await read(project: one.projectID, anew: true)
         if visit == self.visit { waiting[one.id] = waiting[one.id].flatMap { $0 > 1 ? $0 - 1 : nil } }
         return failure
     }

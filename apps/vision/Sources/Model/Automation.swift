@@ -101,6 +101,11 @@ struct AutomationScope: Equatable, Sendable {
     var projectIDs: Set<String>?
     /// The threads of all coordinators, by ID, each with those it works for.
     var coordinators: [String: Set<String>] = [:]
+    /// The projects its workers are in, which may be others than its own.
+    var workerProjectIDs: Set<String> = []
+
+    /// Where all of them are but those that write to the thread itself, which can be anywhere.
+    var places: Set<String> { projectIDs?.union(workerProjectIDs) ?? [] }
 
     func has(_ one: Automation) -> Bool {
         guard let projectIDs else { return one.threadID == threadID }
@@ -133,7 +138,9 @@ extension ThreadBoard {
         }
         return AutomationScope(
             threadID: thread.id, projectIDs: Set(own.projectIDs ?? []).union([thread.projectID]),
-            coordinators: owners)
+            coordinators: owners,
+            workerProjectIDs: Set(
+                threads.filter { owners[$0.id]?.contains(thread.id) == true }.map(\.projectID)))
     }
 }
 

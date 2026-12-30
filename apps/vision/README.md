@@ -300,8 +300,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   hold one to run, pause or delete it. Open it for its message, its times and its last runs, each
   of which leads to its thread. What has stood still for a week is folded, as agents leave
   hundreds, and what had its one time isn't listed. An agent makes new ones. `Agenda.swift` asks the
-  plugin for all of them every five minutes at most, and for one project's as a thread
-  opens and once the server says that something changed there. Usual schedules are in words (`Cadence.swift`), others as cron has
+  plugin for what a thread's page shows, project by project, and again once the server says that
+  something changed there. Only Up next asks for all of them, every five minutes at most. Usual schedules are in words (`Cadence.swift`), others as cron has
   them.
 - **Servers** a thread shares through bb connect are in its details, each with its port and
   address. A tap opens it, and holding it copies the link. bb connect doesn't keep which
