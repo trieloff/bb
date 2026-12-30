@@ -736,11 +736,27 @@ Untracked files:
     expect(ran(command, output)).toEqual({
       kind: "changes",
       files: [
-        { path: "src/a.ts", added: 7, removed: 1 },
-        { path: "logo.png", added: 0, removed: 0 },
+        { path: "src/a.ts", added: 7, removed: 1, isRough: false },
+        { path: "logo.png", added: 0, removed: 0, isRough: false },
       ],
       count: 2,
       added: 7,
+      removed: 1,
+    });
+  });
+
+  it("says where git's bars are too short to count both sides", () => {
+    const stat = [
+      ` src/a.ts | 101 ${"+".repeat(31)}-`,
+      ` src/b.ts | 200 ${"+".repeat(40)}`,
+      " 2 files changed, 300 insertions(+), 1 deletion(-)\n",
+    ].join("\n");
+    expect(ran("git diff --stat", stat)).toMatchObject({
+      files: [
+        { path: "src/a.ts", isRough: true },
+        { path: "src/b.ts", added: 200, removed: 0, isRough: false },
+      ],
+      added: 300,
       removed: 1,
     });
   });

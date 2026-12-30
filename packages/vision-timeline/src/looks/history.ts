@@ -189,6 +189,7 @@ interface ChangedFile {
   path: string;
   added: number;
   removed: number;
+  isRough: boolean;
 }
 
 function filesInDiff(output: string): ChangedFile[] {
@@ -198,7 +199,7 @@ function filesInDiff(output: string): ChangedFile[] {
   for (const line of output.split("\n")) {
     const path = /^diff --(?:git a\/.* b\/|cc )(.+)$/u.exec(line)?.[1];
     if (path !== undefined) {
-      file = { path, added: 0, removed: 0 };
+      file = { path, added: 0, removed: 0, isRough: false };
       files.push(file);
       isInside = false;
     } else if (line.startsWith("@@")) {
@@ -216,6 +217,7 @@ function filesInStat(output: string): ChangedFile[] {
     path: groups.path ?? "",
     added: Number(groups.added),
     removed: Number(groups.removed),
+    isRough: false,
   }));
   if (numbers.length > 0) return numbers;
   return [...output.matchAll(STAT)].map(({ groups = {} }) => {
@@ -223,7 +225,13 @@ function filesInStat(output: string): ChangedFile[] {
     const count = Number(groups.count ?? 0);
     const plus = marks.replaceAll("-", "").length;
     const added = marks === "" ? 0 : Math.round((count * plus) / marks.length);
-    return { path, added, removed: count - added };
+    const isMixed = plus > 0 && plus < marks.length;
+    return {
+      path,
+      added,
+      removed: count - added,
+      isRough: isMixed && marks.length < count,
+    };
   });
 }
 
