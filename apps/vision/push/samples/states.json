@@ -594,12 +594,14 @@
           {
             "threadId": "thr_worker",
             "hue": 130,
-            "picture": null
+            "picture": null,
+            "createdAt": 1799996400500
           },
           {
             "threadId": "thr_flock_harbor",
             "hue": 249,
-            "picture": "0123456789abcdef01234567"
+            "picture": "0123456789abcdef01234567",
+            "createdAt": 1790000000999
           }
         ]
       },
@@ -628,11 +630,13 @@
             "label": "Teal #12A594"
           },
           "cover": {
-            "hue": 130
+            "hue": 130,
+            "createdAt": 1799996400
           },
           "coordinatorCover": {
             "hue": 249,
-            "picture": "0123456789abcdef01234567"
+            "picture": "0123456789abcdef01234567",
+            "createdAt": 1790000000
           }
         },
         "waiting": 3,

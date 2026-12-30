@@ -7,12 +7,19 @@ struct ThreadLook: Hashable, Sendable {
     let hue: Int
     /// By its hash; nil while the thread has a drawing instead.
     var picture: String?
+    /// When the thread was created, in milliseconds since 1970; nil if the server doesn't say.
+    var createdAt: Double?
 
     var colours: SkyColours { SkyColours(hue: hue) }
+
+    /// The same as in the app.
+    var texture: Texture {
+        Texture(threadID: threadID, createdAt: createdAt.map { Date(timeIntervalSince1970: $0 / 1000) })
+    }
 }
 
 extension ThreadLook: Decodable {
-    private enum CodingKeys: String, CodingKey { case threadID = "threadId", hue, picture }
+    private enum CodingKeys: String, CodingKey { case threadID = "threadId", hue, picture, createdAt }
 }
 
 extension ThreadLook {

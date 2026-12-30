@@ -6,7 +6,7 @@ import Testing
 
 @Suite("What the colour in a thread's header is made of")
 struct TextureTests {
-    private static let kinds: [Texture?] = [.grain, .print, .ribs, nil]
+    private static let kinds: [Texture?] = Texture.allCases + [nil]
 
     private func art(
         _ texture: Texture?, _ place: TextureArt.Place, hue: Int = 225, isDark: Bool = false,
@@ -56,10 +56,21 @@ struct TextureTests {
         let known: [(String, Texture)] = [
             ("thr_garden", .print), ("thr_kitchen", .ribs), ("thr_lamps", .print), ("thr_shop", .print),
         ]
-        for (thread, texture) in known { #expect(Texture(threadID: thread) == texture, "\(thread)") }
-        let many = Dictionary(grouping: (0..<3000).map { Texture(threadID: "thr_\($0)") }) { $0 }
+        let before = Texture.moreSince - 1
+        for (thread, texture) in known {
+            #expect(Texture(threadID: thread, createdAt: before) == texture, "\(thread)")
+            #expect(Texture(threadID: thread, createdAt: nil) == texture, "\(thread)")
+        }
+        let new: [(String, Texture)] = [
+            ("thr_garden", .wash), ("thr_kitchen", .chalk), ("thr_lamps", .facets),
+        ]
+        for (thread, texture) in new {
+            #expect(Texture(threadID: thread, createdAt: Texture.moreSince) == texture, "\(thread)")
+        }
+        let many = Dictionary(
+            grouping: (0..<9000).map { Texture(threadID: "thr_\($0)", createdAt: .distantFuture) }) { $0 }
         for texture in Texture.allCases {
-            #expect((900...1100).contains(many[texture]?.count ?? 0), "\(texture) isn't as frequent")
+            #expect((880...1120).contains(many[texture]?.count ?? 0), "\(texture) isn't as frequent")
         }
     }
 
@@ -170,6 +181,25 @@ struct TextureTests {
         }
     }
 
+    @Test(
+        "A picture stays whole, and its lower edge is made of the texture",
+        arguments: [Texture.paper, .wash, .chalk, .mosaic, .facets, .knit], [false, true])
+    func framesPictures(texture: Texture, isDark: Bool) throws {
+        let art = art(texture, .band(bar: 0), hue: 67, isDark: isDark, CGSize(width: 120, height: 80))
+        let picture = try #require(
+            Pixels(width: art.width, height: art.height) {
+                $0.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+                $0.fill(CGRect(x: 0, y: 0, width: art.width, height: art.height))
+            })
+        let seen = try Seen(art, picture)
+        #expect(seen.parts[0..<50 * seen.width].allSatisfy { $0.z > 0.98 && $0.x < 0.02 })
+        let below = SIMD3<Double>(Oklab.screen(isDark ? 0.278 : 0.921, isDark ? 0.037 : 0.027, 67)) / 255
+        for colour in seen.row(79) { #expect(abs((colour - below).sum()) < 0.03, "A line is left") }
+        let edge = seen.parts[60 * seen.width..<78 * seen.width]
+        let left = edge.count { $0.z > 0.9 && $0.x < 0.1 }
+        #expect((edge.count / 10..<edge.count * 95 / 100).contains(left), "\(left) of \(edge.count)")
+    }
+
     @Test("A picture is darker only where it's light, and only behind the bar") func darkensLittle() throws {
         let art = art(.grain, .top, CGSize(width: 80, height: 60))
         func alpha(_ white: Double) throws -> [Double] {
@@ -201,9 +231,9 @@ struct TextureTests {
         ]
         for (thread, outline) in known { #expect(Outline(threadID: thread) == outline, "\(thread)") }
         var looks: [String: Int] = [:]
-        for index in 0..<4800 {
+        for index in 0..<14400 {
             let id = "thr_\(index)"
-            looks["\(Outline(threadID: id)) \(Texture(threadID: id))", default: 0] += 1
+            looks["\(Outline(threadID: id)) \(Texture(threadID: id, createdAt: .distantFuture))", default: 0] += 1
         }
         #expect(looks.count == Outline.allCases.count * Texture.allCases.count)
         #expect(looks.values.allSatisfy { (120...280).contains($0) }, "\(looks)")

@@ -45,6 +45,7 @@ const queueSchema = z.object({
         threadId: z.string(),
         hue: z.number(),
         picture: z.string().nullable(),
+        createdAt: z.number().optional(),
       }),
     )
     .optional(),

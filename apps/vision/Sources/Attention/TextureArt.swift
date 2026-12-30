@@ -77,6 +77,17 @@ struct TextureArt: Hashable, Sendable {
         switch texture {
         case .print: return print(picture)
         case .ribs: return ribs(picture.map { under($0, bar: bar) })
+        case .paper, .wash, .chalk, .mosaic, .facets, .knit:
+            // In pieces, a picture couldn't be told any more.
+            if let picture { return framed(under(picture, bar: bar)) }
+            return switch texture {
+            case .paper: layers(isWash: false)
+            case .wash: layers(isWash: true)
+            case .chalk: chalk()
+            case .mosaic: mosaic()
+            case .facets: facets()
+            default: knit()
+            }
         case .grain, nil: return grain(picture.map { under($0, bar: bar) })
         }
     }
@@ -106,7 +117,7 @@ struct TextureArt: Hashable, Sendable {
         }
     }
 
-    private func colour(_ lightness: Double, _ chroma: Double, _ turn: Double = 0) -> SIMD3<Float> {
+    func colour(_ lightness: Double, _ chroma: Double, _ turn: Double = 0) -> SIMD3<Float> {
         Oklab.screen(lightness, chroma, Double(hue) + turn)
     }
 
@@ -114,10 +125,10 @@ struct TextureArt: Hashable, Sendable {
     private var groundColour: SIMD3<Float> { isDark ? colour(0.165, 0.014) : colour(0.970, 0.007) }
     private var bubble: SIMD3<Float> { isDark ? colour(0.315, 0.045) : colour(0.905, 0.034) }
     private var tint: SIMD3<Float> { isDark ? colour(0.215, 0.030) : colour(0.948, 0.017) }
-    private var glow: SIMD3<Float> { isDark ? colour(0.278, 0.037) : colour(0.921, 0.027) }
+    var glow: SIMD3<Float> { isDark ? colour(0.278, 0.037) : colour(0.921, 0.027) }
 
     /// With fewer steps there'd be rings.
-    private func ramp() -> [SIMD3<Float>] {
+    func ramp() -> [SIMD3<Float>] {
         let tones = tones
         return (0..<Self.steps).map { step in
             let at = Float(step) / Float(Self.steps - 1)
@@ -135,21 +146,24 @@ struct TextureArt: Hashable, Sendable {
     // MARK: - The hill
 
     /// How deep in the thread's outline a place is, from 0 to 1.
-    private struct Hill {
+    struct Hill {
         let isSky: Bool
         let height: Float
         /// Where it begins at each pixel from the left, as a share of the height.
         let edges: [Float]
         let soft: Float
 
-        func depth(_ x: Int, _ y: Float) -> Float {
+        func depth(_ x: Int, _ y: Float) -> Float { clamp(slope(x, y)) }
+
+        /// The same, going on above the outline and below its end.
+        func slope(_ x: Int, _ y: Float) -> Float {
             let y = y / height
             if isSky { return smooth(0.10, 1.25, y) * 0.62 }
-            return clamp((y - edges[min(max(x, 0), edges.count - 1)]) / soft + 0.28)
+            return (y - edges[min(max(x, 0), edges.count - 1)]) / soft + 0.28
         }
     }
 
-    private var hill: Hill {
+    var hill: Hill {
         let shape: (top: Float, rise: Float, soft: Float) =
             place == .tile ? (0.20, 0.52, texture == .print ? 0.42 : 0.30) : place == .open ? (0.24, 0.40, 0.46) : isOnGlass ? (0.10, 0.55, 0.95) : (0.16, 0.52, 0.92)
         let heights = outline.heights
@@ -179,7 +193,7 @@ struct TextureArt: Hashable, Sendable {
     // MARK: - Grain
 
     /// Between about -1 and 1, mostly close to 0, and always the same at a place.
-    private struct Noise {
+    struct Noise {
         let cell: Int
         let coarse, fine: Float
 
@@ -404,6 +418,9 @@ struct TextureArt: Hashable, Sendable {
         // On glass there's only the colour, and what's behind it shows.
         let strong: (glow: Float, grain: Float, dots: Float, ribs: Float) =
             isOnGlass ? (0.5, 0.16, 0.30, 0.30) : (0.75, 0.44, 0.42, 0.42)
+        let trace = trace()
+        let layers = texture == .paper || texture == .wash ? lastLayers(isWash: texture == .wash) : nil
+        let traced: Float = isOnGlass ? 0.6 : 1
         let rows = (0..<height).map { y -> (glow: Float, fade: Float) in
             (strong.glow * clamp(1 - Float(y) / Float(110 * scale)), pow(1 - Float(y) / whole, 1.3))
         }
@@ -417,6 +434,8 @@ struct TextureArt: Hashable, Sendable {
                     share * 0.62 + dots.ink(Float(x) + 0.5, Float(y) + 0.5) * strong.dots
                     * (0.35 + 0.65 * fade)
             case .ribs: share += shine[x] * strong.ribs * fade
+            case .chalk, .mosaic, .facets, .knit: share += trace(x, y) * traced * fade
+            case .paper, .wash: share = (layers?(x, y) ?? 0) * traced
             case nil: break
             }
             if texture != .grain { share += (Noise.at(x, y, 5) - 0.5) * 0.02 * fade }
@@ -433,6 +452,7 @@ struct TextureArt: Hashable, Sendable {
         let dots = Dots(step: (isOnGlass ? 8 : 6) * scale, reach: 0.72, width: width, height: height) {
             clamp($1 / whole).squareRoot()
         }
+        let frayed = frayed(from: 0)
         return Pixels(width: width, height: height, hasAlpha: true) { x, y in
             let down = Float(y) / whole
             let cover: Float =
@@ -440,6 +460,7 @@ struct TextureArt: Hashable, Sendable {
                 case .grain:
                     smooth(0.12, 0.88, clamp(down * 1.25 - 0.12 + noise(x, y) * 0.34 * sin(.pi * down)))
                 case .print: dots.ink(Float(x) + 0.5, Float(y) + 0.5)
+                case .paper, .wash, .chalk, .mosaic, .facets, .knit: frayed(x, y).cover
                 case .ribs, nil: 0
                 }
             return SIMD4(tint, cover)
@@ -479,13 +500,6 @@ struct TextureArt: Hashable, Sendable {
             SIMD4(0, 0, 0, 1 - shadow(x, y))
         }
     }
-}
-
-private func clamp(_ value: Float) -> Float { min(1, max(0, value)) }
-
-private func smooth(_ from: Float, _ to: Float, _ value: Float) -> Float {
-    let share = clamp((value - from) / (to - from))
-    return share * share * (3 - 2 * share)
 }
 
 /// How light a picture is around each place.
@@ -552,7 +566,7 @@ struct Pixels: Sendable {
         }
     }
 
-    fileprivate init(width: Int, height: Int, _ colour: (_ x: Int, _ y: Int) -> SIMD3<Float>) {
+    init(width: Int, height: Int, _ colour: (_ x: Int, _ y: Int) -> SIMD3<Float>) {
         self.init(width: width, height: height, hasAlpha: false) { SIMD4(colour($0, $1), 1) }
     }
 
