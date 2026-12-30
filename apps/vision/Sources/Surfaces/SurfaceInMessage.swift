@@ -88,6 +88,8 @@ final class SurfaceReading {
         if let text, let model = try? SurfaceModel(text, place: place, environmentID: environmentID, send: send) {
             // Its first values are there with it.
             if text.calls != nil { await model.calls.settle(within: .milliseconds(150)) }
+            // A newer one may have come in the meantime.
+            guard source == self.source else { return }
             state = .made(model)
         } else {
             state = .broken
