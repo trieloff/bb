@@ -8,6 +8,8 @@ private final class QueueStub: URLProtocol, @unchecked Sendable {
     static let host = "queue.example.test"
     nonisolated(unsafe) static var answers: [String: String] = [:]
     nonisolated(unsafe) static var sent = 0
+    /// What it says to whatever has no answer. The app asks again after a 503.
+    nonisolated(unsafe) static var refusal = 503
     /// What was asked of it besides reading, in that order.
     nonisolated(unsafe) static var acts: [String] = []
 
@@ -23,7 +25,7 @@ private final class QueueStub: URLProtocol, @unchecked Sendable {
         client?.urlProtocol(
             self,
             didReceive: HTTPURLResponse(
-                url: url, statusCode: answer == nil ? 503 : 200, httpVersion: nil,
+                url: url, statusCode: answer == nil ? Self.refusal : 200, httpVersion: nil,
                 headerFields: ["content-type": "application/json"])!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data((answer ?? "{}").utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -107,6 +109,8 @@ struct PendingReadsTests {
             return
         }
         QueueStub.acts = []
+        QueueStub.refusal = 409
+        defer { QueueStub.refusal = 503 }
         let deny = try #require(plan.choices.first { $0.decision == .deny })
         await pending.choose(deny, for: ask, saying: "Blue, please")
         #expect(QueueStub.acts == acts)
