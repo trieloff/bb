@@ -62,7 +62,7 @@ struct ThreadTitle: View {
 
 extension WebShell {
     func origin(of thread: ThreadReference) -> ThreadOrigin? {
-        model.board.origin(of: thread.threadID) ?? notices.parent.flatMap(ThreadOrigin.init)
+        model.board.origin(of: thread.threadID) ?? notices.parent.map(ThreadOrigin.init)
     }
 
     /// Goes to the thread this one belongs to.
@@ -71,9 +71,9 @@ extension WebShell {
             places.follow(
                 ThreadReference(
                     profileID: thread.profileID, threadID: id, projectID: other.projectID))
-        } else if let chip = notices.parent {
+        } else if let parent = notices.parent {
             // One that's put away is only known to the page.
-            notices.press(chip)
+            notices.press(parent.id)
         }
     }
 
@@ -97,11 +97,10 @@ struct ThreadOrigin: Equatable {
 
 extension ThreadOrigin {
     /// What the page says of it.
-    init?(_ chip: PageNotices.Chip) {
-        guard let title = chip.brief else { return nil }
+    init(_ parent: PageNotices.Parent) {
         self.init(
-            threadID: nil, title: title.withoutCoordinator,
-            role: chip.title.hasPrefix("Forked") ? "Original" : "Parent")
+            threadID: nil, title: parent.name.withoutCoordinator,
+            role: parent.title.hasPrefix("Forked") ? "Original" : "Parent")
     }
 }
 

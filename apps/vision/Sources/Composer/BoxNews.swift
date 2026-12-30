@@ -22,12 +22,10 @@ struct BoxNews {
         case jobs([ActiveWork.Item])
         /// Its workers: sub-agents, and threads it started.
         case agents(count: Int, title: String, needsYou: Bool)
-        case chip(PageNotices.Chip)
 
         var id: String {
             switch self {
             case .notice(let notice): "notice " + notice.id
-            case .chip(let chip): "chip " + chip.id
             default: name
             }
         }
@@ -45,7 +43,6 @@ struct BoxNews {
             case .queue: "pill-queue"
             case .jobs: "pill-jobs"
             case .agents: "pill-agents"
-            case .chip: "chip"
             }
         }
     }
@@ -119,8 +116,6 @@ struct BoxNews {
             subjects.insert(subjects.remove(at: index), at: 0)
         }
         if place != .newThread { subjects += shell.background }
-        // The title says which thread it belongs to.
-        subjects += shell.notices.state.chips.filter { $0.brief == nil }.map(Subject.chip)
         (head, signs) = Self.arrange(subjects, isCrowded: isCrowded, hasWords: hasWords)
     }
 
@@ -152,7 +147,7 @@ extension BoxNews.Subject {
         case .talk: true
         case .panel, .undo, .cutOff, .entry, .asleep, .card: !isCrowded
         case .notice(let notice): !isCrowded || notice.isAlert == true && !notice.isShort
-        case .queue, .jobs, .agents, .chip: false
+        case .queue, .jobs, .agents: false
         }
     }
 
@@ -186,7 +181,6 @@ extension BoxNews.Subject {
         case .queue: "text.append"
         case .jobs: "apple.terminal"
         case .agents: AppTab.work.symbol
-        case .chip(let chip): PageMenuIcon.symbol(for: chip.icon) ?? "ellipsis.circle"
         }
     }
 
@@ -211,7 +205,7 @@ extension BoxNews.Subject {
         case .notice(let notice): notice.isAlert == true ? .alarming : .softWords
         case .queue(let messages): messages.contains(where: \.isBad) ? .alarming : .softWords
         case .agents(_, _, let needsYou): needsYou ? Attention.Entry.Kind.question.shade : .softWords
-        case .asleep, .jobs, .chip: .softWords
+        case .asleep, .jobs: .softWords
         }
     }
 
@@ -225,7 +219,6 @@ extension BoxNews.Subject {
         case .queue(let messages): Self.shown(messages).count.formatted()
         case .jobs(let items): items.count.formatted()
         case .agents(let count, _, _): count.formatted()
-        case .chip(let chip): chip.label.flatMap { $0.count <= 10 ? $0 : nil }
         }
     }
 
@@ -247,7 +240,6 @@ extension BoxNews.Subject {
         case .jobs(let items): items.count == 1 ? "1 job" : "\(items.count) jobs"
         case .agents(let count, let title, let needsYou):
             "\(Word.workers(count))\(needsYou ? ", needs you" : ""), \(title)"
-        case .chip(let chip): chip.title
         }
     }
 
@@ -354,7 +346,6 @@ extension BoxNews {
         case .queue, .jobs, .agents:
             shell.composer.interrupt()
             shell.openPill = subject.pill
-        case .chip(let chip): shell.notices.press(chip)
         }
     }
 
@@ -429,7 +420,7 @@ struct BoxHead: View {
         case .asleep(let thread, let until): asleep(thread, until: until)
         case .card(let card): leftOut(card).modifier(place)
         case .notice(let notice): NoticeCard(notices: shell.notices, notice: notice, isInBox: true)
-        case .queue, .jobs, .agents, .chip: EmptyView()
+        case .queue, .jobs, .agents: EmptyView()
         }
     }
 
