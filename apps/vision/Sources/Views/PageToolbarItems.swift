@@ -8,9 +8,17 @@ struct PluginToolbarItems: ToolbarContent {
     var showsOnlyActive = false
     /// Whether they lie on a picture, where the bar doesn't see to their colour.
     var isOnPicture: (() -> Bool)?
+    /// Leaves out all but one, which is on if any is.
+    var showsOne = false
+
+    private var items: [PageToolbar.Item] {
+        let items = shell.toolbar.items.filter { $0.isOn || !showsOnlyActive }
+        guard showsOne else { return items }
+        return (items.first(where: \.isOn) ?? items.first).map { [$0] } ?? []
+    }
 
     var body: some ToolbarContent {
-        ForEach(shell.toolbar.items.filter { $0.isOn || !showsOnlyActive }) { item in
+        ForEach(items) { item in
             ToolbarItem(placement: placement) {
                 PluginToolbarButton(shell: shell, offered: item, isOnPicture: isOnPicture)
             }

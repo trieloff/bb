@@ -518,6 +518,9 @@ Settings → Mobile, or `bb connect machine-code`.
 - With the toolbar there, a thread has no bar at the top. Its title, which opens
   its header, floats over the messages instead (`SideTitle` in
   `Sources/Tabs/ThreadPane.swift`).
+- Closed, a thread's arrow, or the sign to stop the agent, is in that column too, at the
+  height of the message box (`OutsideArrow` in `Sources/Composer/MessageBox.swift`). With the
+  keyboard up there's room for one more button above it: a plugin's, or else the details.
 - A thread's details open over it, and it keeps its place. As a column they would
   take the toolbar beside the camera from the thread.
 - Folded like a book, the list and the page keep to a half each.

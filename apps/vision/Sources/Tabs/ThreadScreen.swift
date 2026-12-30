@@ -6,6 +6,8 @@ import SwiftUI
 /// for the page to show.
 struct ThreadScreen: View {
     @Environment(\.floatingRoom) private var floatingRoom
+    @Environment(\.barsRunDownSide) private var barsRunDownSide
+    @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let thread: ThreadReference
     /// Whether it's the one in view, which has the page.
@@ -97,7 +99,7 @@ struct ThreadScreen: View {
                 }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
-                MessageBox(shell: shell, place: .thread(thread))
+                MessageBox(shell: shell, place: .thread(thread), outside: sendPlace(in: proxy, column))
                     .padding(.horizontal, column.inset)
                     .padding(.vertical, 8)
                     .fadesWhatIsBehind()
@@ -117,6 +119,14 @@ struct ThreadScreen: View {
             }
         }
         .modifier(KeepsPlace(isWide: true))
+    }
+
+    /// On a closed iPhone Duo the words need the width, and the arrow has room below the
+    /// bar's buttons. Open, those are far from the box.
+    private func sendPlace(in proxy: GeometryProxy, _ column: ThreadColumn) -> SendPlace? {
+        guard barsRunDownSide, places.isStacked, let bar = BarColumn(insets: proxy.safeAreaInsets)
+        else { return nil }
+        return SendPlace(edge: bar.edge, distance: column.inset + BarColumn.gap)
     }
 
     private struct Setting: Equatable {

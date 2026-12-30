@@ -526,6 +526,12 @@ final class SmokeTests: XCTestCase {
         }
 
         #if os(iOS)
+            // On a closed iPhone Duo they share a column above the keyboard.
+            let (send, talk) = (app.buttons["send-message"].firstMatch, app.buttons["Talk to DoubbleV"].firstMatch)
+            expect(talk, "The plugin's button isn't in the bar")
+            XCTAssertTrue(until { !send.frame.intersects(talk.frame) }, "\(send.frame) is over \(talk.frame)")
+            XCTAssertFalse(send.frame.intersects(messageBox.frame), "The arrow is over the words")
+
             // A tap on the messages ends writing, and the draft stays.
             // At the edge of what's in view, where there's nothing to open: the
             // scroll view itself goes on under the list of an iPad.
