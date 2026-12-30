@@ -210,7 +210,8 @@ struct ThreadHits: Decodable, Sendable {
         let isLeft = sieve(rows.map(\.0))
         var threads = Found(isCapped: isCapped)
         var messages = Found(isCapped: isCapped)
-        var mentions: [Finding] = []
+        // Titles with only some of the words, and messages in the middle of a thread.
+        var others: (threads: [Finding], messages: [Finding]) = ([], [])
         for (thread, matches) in rows where isLeft(thread) {
             var isNamed = false
             for match in matches {
@@ -219,7 +220,7 @@ struct ThreadHits: Decodable, Sendable {
                     if match.isBeginning {
                         messages.items.append(.message(thread, hit))
                     } else {
-                        mentions.append(.message(thread, hit))
+                        others.messages.append(.message(thread, hit))
                     }
                 } else if !isNamed {
                     isNamed = true
@@ -227,11 +228,16 @@ struct ThreadHits: Decodable, Sendable {
                     let title = match.text == thread.title
                         ? match.marked
                         : MarkedText(thread.title, words: words)
-                    threads.items.append(.thread(thread, title: title))
+                    if words.allSatisfy({ thread.title.localizedStandardContains($0) }) {
+                        threads.items.append(.thread(thread, title: title))
+                    } else {
+                        others.threads.append(.thread(thread, title: title))
+                    }
                 }
             }
         }
-        messages.items += mentions
+        threads.items += others.threads
+        messages.items += others.messages
         return (threads, messages)
     }
 }

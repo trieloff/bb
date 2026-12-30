@@ -305,6 +305,10 @@ struct SearcherTests {
                 """))
         await find(.init("dark"))
         #expect(ids(.threads) == ["new", "done", "old", "about"].map(Finding.ID.thread))
+        // A title with all the words comes before later ones with some.
+        await find(.init("bo ab"))
+        #expect(ids(.threads) == ["about", "new", "done", "old"].map(Finding.ID.thread))
+        await find(.init("dark"))
         // What began with the words comes before what only mentions them.
         #expect(
             ids(.messages) == [
