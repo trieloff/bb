@@ -29,6 +29,7 @@ want on the server, and the app finds them by itself:
 | [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with DoubbleV](#talking-with-doubblev)                                                     | No Talk button                                                             |
 | [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                     | Links are only in the text                                                 |
 | [A2UI](https://github.com/ai-ecoverse/bb-a2ui)           | Agents answer with [surfaces](#whats-native-everywhere): cards, charts, forms                       | Agents make none, and buttons in older ones send nothing                   |
+| [FMC](https://github.com/ai-ecoverse/bb-fmc)             | [Diagrams](#diagrams) of systems in messages and files, with notes on their parts                   | They're shown as code                                                      |
 | [Rex](https://github.com/ai-ecoverse/bb-rex)             | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                        | No terminal                                                                |
 
 ```sh
@@ -37,6 +38,7 @@ bb plugin install git:github.com/ai-ecoverse/bb-audio
 bb plugin install git:github.com/ai-ecoverse/bb-unfurl
 bb plugin install git:github.com/ai-ecoverse/bb-a2ui
 bb plugin install git:github.com/ai-ecoverse/bb-rex
+bb plugin install git:github.com/ai-ecoverse/bb-fmc
 ```
 
 Decisions needs bb 0.51, the others 0.52. Take Decisions and Audio from their
@@ -1505,6 +1507,28 @@ apart, by the ending, the type or the `kind` the Decisions plugin gives.
   SceneKit draws them, off the main thread and one at a time (`ModelStudio`).
 
 Where nothing can move, as in the car, there's a film's still or the sign of what it is.
+
+## Diagrams
+
+Agents write [FMC](http://www.fmc-modeling.org) diagrams in Graphviz's language, in a code block
+of the language `fmc` or a file that ends in `.fmc.dot`. The plugin lays one out (`draw`), and
+says what to paint where in numbers and in names of colours. The app has the colours and the
+fonts, and tells the plugin how wide each sign is that occurs, so that all words fit
+(`DiagramWidths`). No web view, script or SVG is part of it.
+
+- In a thread it's a picture, painted once off the main thread, no higher than others are.
+  `DiagramStore` keeps the answers for a week and the sizes, so that a thread that opens again
+  doesn't move. While the agent still writes there's only its place. If it can't be drawn, there's
+  the code with the reason above it, and without the plugin only the code.
+- `DiagramBoard` is the canvas that a tap opens, and that a file has beside the thread. What's in
+  view is painted anew for each size once a finger rests, over a rough one of all. A
+  `CATiledLayer` did that at first, but its thread commits what else has changed in the app, and
+  UIKit ended the app as the keyboard came.
+- A tap finds the smallest node there, else the nearest line within a finger's reach, else the
+  frame around it (`Diagram.part`). What's written on it is kept until it's sent, across launches
+  too (`DiagramNotes`), and goes out as one message through the plugin (`annotate`).
+
+`Tests/Diagrams` has the plugin's answers to its own examples.
 
 ## Surfaces that calculate
 

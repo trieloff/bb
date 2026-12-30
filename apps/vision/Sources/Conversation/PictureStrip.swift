@@ -118,9 +118,9 @@ struct PictureStrip: View {
     @State private var ownShow = PictureShow()
 
     #if os(visionOS)
-        private static let height = 280.0
+        static let height = 280.0
     #else
-        private static let height = 220.0
+        static let height = 220.0
     #endif
     /// How many are loaded at a time.
     private static let few = 4
