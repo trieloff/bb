@@ -28,10 +28,10 @@ struct AnswerLook: View {
             } words: {
                 Text(isPackage ? look.path : look.host).font(.subheadline.bold()).lineLimit(2).truncationMode(.middle)
                 if !isPackage, look.path != "/" {
-                    Text(look.path).font(.code(.caption)).foregroundStyle(.secondary).lineLimit(2).truncationMode(.middle)
+                    Text(look.path).font(.code(.caption)).foregroundStyle(Shade.softWords).lineLimit(2).truncationMode(.middle)
                 }
                 ForEach(look.fields, id: \.name) { field in
-                    Text("\(Text(field.name).foregroundStyle(.secondary)) \(Text(field.value).bold())")
+                    Text("\(Text(field.name).foregroundStyle(Shade.softWords)) \(Text(field.value).bold())")
                         .font(.footnote).lineLimit(1)
                 }
             }
@@ -65,7 +65,7 @@ struct DownloadLook: View {
                 LookSign(symbol: "arrow.down.document", shade: .link)
             } words: {
                 Text(look.name).font(.subheadline.bold()).lineLimit(3).truncationMode(.middle)
-                Text(look.host).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                Text(look.host).font(.footnote).foregroundStyle(Shade.softWords).lineLimit(1)
             }
         }
     }

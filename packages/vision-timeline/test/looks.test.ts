@@ -868,6 +868,42 @@ describe("runs on GitHub", () => {
     });
   });
 
+  it.each([
+    [
+      "gh search prs --author=@me --json number,title,repository",
+      '[{"number":12,"title":"Paint it","repository":{"name":"kiosk","nameWithOwner":"demo/kiosk"}},{"number":12,"title":"Paint it","repository":{"name":"shop","nameWithOwner":"demo/shop"}}]',
+    ],
+    [
+      "gh search prs --author=@me",
+      "demo/kiosk\t12\topen\tPaint it\t\t2027-01-15T07:00:00Z\ndemo/shop\t12\topen\tPaint it\t\t2027-01-15T07:00:00Z\n",
+    ],
+  ])("keeps apart what %s found in two repositories", (command, output) => {
+    expect(ran(command, output)).toMatchObject({
+      did: "listed",
+      items: [
+        { number: 12, repo: "demo/kiosk", title: "Paint it" },
+        { number: 12, repo: "demo/shop", title: "Paint it" },
+      ],
+    });
+  });
+
+  it.each([
+    [
+      "gh search prs --author=@me --json number,title",
+      '[{"number":12,"title":"Paint it"}]',
+    ],
+    [
+      "gh pr list -R demo/kiosk; gh pr list -R demo/shop",
+      "12\tPaint it\tpaint\tOPEN\n13\tSell it\tsell\tOPEN\n",
+    ],
+    [
+      "gh pr list; gh issue list",
+      "12\tPaint it\tpaint\tOPEN\n13\tOPEN\tSell it\t\t2027-01-15\n",
+    ],
+  ])("doesn't guess whose number it is in %s", (command, output) => {
+    expect(ran(command, output)).toBeNull();
+  });
+
   it("knows the numbers a loop goes through", () => {
     expect(
       ran("for n in 12 13; do gh pr view $n -R demo/kiosk --json state; done"),

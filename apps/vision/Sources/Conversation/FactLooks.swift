@@ -38,7 +38,7 @@ struct SnoozeLook: View {
                 Text(time).font(.title2.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                 if woke != nil, look.woke?.by != .time {
                     Text("Until \(planned.when(from: start, in: .sentence))")
-                        .font(.footnote).strikethrough().foregroundStyle(.secondary).lineLimit(1)
+                        .font(.footnote).strikethrough().foregroundStyle(Shade.softWords).lineLimit(1)
                 }
                 if let pull {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {

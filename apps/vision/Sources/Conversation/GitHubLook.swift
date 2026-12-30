@@ -201,7 +201,7 @@ struct GitHubLook: View {
             Button { subject.url.map { openURL($0) } ?? open() } label: {
                 HStack(spacing: 8) {
                     Image(sign: subject.symbol).foregroundStyle(subject.shade).frame(width: 20)
-                    Text(verbatim: "#\(subject.item.number)").monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                    Text(verbatim: "#\(subject.item.number)").monospacedDigit().foregroundStyle(Shade.softWords).fixedSize()
                     Text(subject.title ?? " ").fontWeight(.semibold)
                     Spacer(minLength: 0)
                     if let checks = subject.checks { ChecksBadge(sign: checks, progress: subject.progress) }

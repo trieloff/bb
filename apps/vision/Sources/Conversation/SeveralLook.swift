@@ -41,7 +41,7 @@ struct SeveralLook: View {
                     HStack(spacing: 9) {
                         Image(sign: line.symbol).foregroundStyle(line.shade).frame(width: 20)
                         Text(line.name).fontWeight(.semibold).fixedSize()
-                        Text(line.words).foregroundStyle(.secondary)
+                        Text(line.words).foregroundStyle(Shade.softWords)
                         Spacer(minLength: 0)
                     }
                     .frame(maxHeight: .infinity)

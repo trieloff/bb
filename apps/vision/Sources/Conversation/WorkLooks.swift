@@ -31,7 +31,7 @@ struct BuildLook: View {
                     let problem = look.problems[index]
                     VStack(alignment: .leading, spacing: 1) {
                         Text(problem.place).font(.code(.caption)).lineLimit(1).truncationMode(.middle)
-                        Text(problem.text).font(.footnote).foregroundStyle(.secondary)
+                        Text(problem.text).font(.footnote).foregroundStyle(Shade.softWords)
                             .lineLimit(look.problems.count == 1 ? 4 : 2)
                     }
                 }
@@ -97,7 +97,7 @@ struct ReadingLook: View {
                     LookSign(symbol: "book.closed", shade: .link)
                 } words: {
                     Text(skill).font(.subheadline.bold()).lineLimit(2)
-                    if let about = look.about { Text(about).font(.footnote).foregroundStyle(.secondary) }
+                    if let about = look.about { Text(about).font(.footnote).foregroundStyle(Shade.softWords) }
                 }
             } else {
                 CodeFace(code: .init(path: look.path, from: look.from, lines: look.lines)).padding(8)
@@ -128,9 +128,9 @@ struct SecretLook: View {
             } words: {
                 Text(look.name).font(.subheadline.bold()).lineLimit(3)
                 if let vault = look.vault {
-                    Text(vault).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text(vault).font(.footnote).foregroundStyle(Shade.softWords).lineLimit(2)
                 }
-                if look.did != .deleted { Text(verbatim: "••••••••").foregroundStyle(.tertiary) }
+                if look.did != .deleted { Text(verbatim: "••••••••").foregroundStyle(Shade.softWords) }
             }
         }
     }
@@ -172,7 +172,7 @@ struct TicketsLook: View {
                         Text(ticket.title).fontWeight(.semibold)
                         Spacer(minLength: 0)
                         if let customer = ticket.customer {
-                            Text(customer).font(.caption).foregroundStyle(.secondary).frame(maxWidth: 90, alignment: .trailing)
+                            Text(customer).font(.caption).foregroundStyle(Shade.softWords).frame(maxWidth: 90, alignment: .trailing)
                         }
                     }
                 }
@@ -190,7 +190,7 @@ struct TicketsLook: View {
                     .background(Shade.linkGround, in: .rect(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 0) {
                     if let customer = ticket.customer { Text(customer).font(.subheadline.bold()) }
-                    Text(ticket.place).font(.caption).foregroundStyle(.secondary)
+                    Text(ticket.place).font(.caption).foregroundStyle(Shade.softWords)
                 }
                 .lineLimit(1)
             }
