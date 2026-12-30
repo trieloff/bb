@@ -18,6 +18,8 @@ struct ThreadLists: Equatable, Sendable {
     var unread: [ThreadFamily] = []
     /// Began last first.
     var working: [ThreadFamily] = []
+    /// The one that wakes next first.
+    var snoozed: [ThreadFamily] = []
     var coordinators: [ThreadFamily] = []
     /// Those of them that the person has in front, in their order.
     var pinnedCoordinators: [ThreadFamily] = []
@@ -47,6 +49,7 @@ struct ThreadLists: Equatable, Sendable {
             let isAway =
                 family.shelf.parking != nil || known.isSnoozed(family.thread, at: time)
             if !isAway { pinned += family.pinned }
+            if known.isSnoozed(family.thread, at: time), family.shelf.parking != .settled { snoozed.append(family) }
             if !isAway, family.isUnread || family.contains(anyOf: opened) {
                 unread.append(family)
             } else if family.isWorking {
@@ -54,6 +57,9 @@ struct ThreadLists: Equatable, Sendable {
             }
         }
         pinned.removeAll { known.coordinators[$0.id] != nil }
+        snoozed.removeAll { known.coordinators[$0.id] != nil }
+        let wakes = { (family: ThreadFamily) in known.snoozes[family.id]?.until ?? .distantFuture }
+        snoozed.sort { (wakes($0), $0.id) < (wakes($1), $1.id) }
         let listed = Set(pinned.map(\.id))
         unread.removeAll { listed.contains($0.id) }
         working.removeAll { listed.contains($0.id) }

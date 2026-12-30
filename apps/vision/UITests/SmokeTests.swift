@@ -46,8 +46,14 @@ final class SmokeTests: XCTestCase {
     /// By the whole row, which has a time at least to tell. The words in it are
     /// there for tests too, and may name another thread.
     func thread(_ title: String) -> XCUIElement {
-        threads.cells.staticTexts
-            .matching(NSPredicate(format: "label == %@ AND value != nil AND value != ''", title))
+        threads.cells.descendants(matching: .any)
+            .matching(
+                NSPredicate(
+                    format: """
+                        label == %@ AND value != nil AND value != '' \
+                        AND (elementType == %lu OR identifier == 'work-tile')
+                        """, title, XCUIElement.ElementType.staticText.rawValue)
+            )
             .firstMatch
     }
 
@@ -126,7 +132,9 @@ final class SmokeTests: XCTestCase {
         for _ in 0..<12 {
             // Rows of one height may come to stand where others did.
             let row = threads.cells.firstMatch
-            let words = row.staticTexts.firstMatch
+            let words = row.descendants(matching: .any).matching(
+                NSPredicate(format: "label != ''")
+            ).firstMatch
             let top = "\(row.frame.minY) \(words.exists ? words.label : "")"
             if top == last { break }
             last = top

@@ -166,6 +166,7 @@ struct ThreadListsTests {
         let all = lists(
             [asking] + threads.dropFirst(), [coordinator("calm")],
             waiting: [entry("asks", .question)], snoozed: ["snoozed", "calm"])
+        #expect(all.snoozed.map(\.id) == ["snoozed"])
         #expect(Set(all.unread.map(\.id)) == ["asks", "failed"])
         #expect(all.pinned.map(\.id) == ["resting"])
         #expect(all.places.signs == ["asks": .question])

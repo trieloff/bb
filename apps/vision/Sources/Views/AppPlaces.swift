@@ -273,7 +273,8 @@ final class AppPlaces {
 
     /// Notes that what just opened came from its card. Beside the list, it doesn't grow.
     func noteCard(_ id: String) {
-        card = isStacked && tab == .projects && path(in: .projects).first?.threadID == id ? id : nil
+        let hasCards = tab == .projects || tab == .work
+        card = isStacked && hasCards && path(in: tab).first?.threadID == id ? id : nil
     }
 
     /// Has a thread beside the Inbox's list, or nothing, whichever tab shows.
