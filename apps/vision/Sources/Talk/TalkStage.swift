@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Where a window shows all of the talk: over everything on a phone, in the
-/// left half of an open iPhone Duo, in a panel at the top right on iPad, and in
-/// a window of its own on Apple Vision Pro. Where the app stays in view, it also
-/// stays in use.
+/// left half of an open iPhone Duo, in a panel at the top right on iPad, and as an
+/// orb in the room on Apple Vision Pro (`OrbHost`). Where the app stays in view, it
+/// also stays in use.
 struct TalkStage: ViewModifier {
     let shell: WebShell?
     /// Whether it's for the sheet with a page of bb's. That needs its own: nothing
@@ -21,20 +21,39 @@ struct TalkStage: ViewModifier {
 
     #if os(visionOS)
         @Environment(AppModel.self) private var model
+        @Environment(\.openImmersiveSpace) private var openSpace
+        @Environment(\.dismissImmersiveSpace) private var closeSpace
         @Environment(\.openWindow) private var openWindow
+        @Environment(\.dismissWindow) private var closeWindow
+
+        private var doors: OrbHost.Doors {
+            .init(openSpace: openSpace, closeSpace: closeSpace, openWindow: openWindow, closeWindow: closeWindow)
+        }
+
+        /// Whether a talk may begin or go on here.
+        private var offersTalk: Bool {
+            shell?.talk.call?.isLive == true || shell?.toolbar.items.contains(where: \.beginsTalk) == true
+        }
 
         func body(content: Content) -> some View {
             content
                 .background { about }
+                .background { if offersTalk, !isInSheet, let shell { OrbWindow(flight: shell.talk.flight) } }
+                .task(id: offersTalk) {
+                    guard offersTalk, !isInSheet else { return }
+                    try? await Task.sleep(for: .seconds(1))
+                    if !Task.isCancelled { model.orb.prepare() }
+                }
                 .onChange(of: !isInSheet && shell?.talk.isFull == true) { _, isFull in
-                    guard isFull else { return }
-                    model.talking = shell
-                    openWindow(id: WindowID.talk, value: RoomKey.only)
+                    guard let shell, !isInSheet else { return }
+                    if isFull {
+                        model.orb.begin(shell, with: doors)
+                    } else if model.orb.shell === shell {
+                        model.orb.leave()
+                    }
                 }
                 // The talk went with the page it was in.
-                .onChange(of: shell.map { ObjectIdentifier($0) }) { old, _ in
-                    if model.talking.map({ ObjectIdentifier($0) }) == old { model.talking = nil }
-                }
+                .onChange(of: shell.map { ObjectIdentifier($0) }) { old, _ in model.orb.forget(old) }
         }
     #else
         @Environment(AppPlaces.self) private var places

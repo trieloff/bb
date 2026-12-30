@@ -3,14 +3,16 @@
 `orb.json` has the states, titles, colours, times and sizes. `orb.shader` has the shapes and the light, in a
 language that is both Metal and WebGL 2. All else only feeds them:
 
-| File                            | For                                                                                           |
-| ------------------------------- | --------------------------------------------------------------------------------------------- |
-| `OrbTokens.h`, `OrbState.swift` | Written from `orb.json`: the shader's colours and times, the views' states                    |
-| `Orb.metal`                     | iPhone, iPad, Mac, Apple Vision Pro: SwiftUI's `colorEffect`, for `OrbView` in `Sources/Talk` |
-| `OrbOrder.swift`                | Which state shows when several are true                                                       |
-| `OrbRenderer.swift`             | Pictures: CarPlay's frames, the watch's sheet, stills                                         |
-| `tools/watch.swift`             | Writes the watch's pictures                                                                   |
-| `tools/orb.swift`               | Writes what's written from `orb.json` and the frames, and checks seams, edges and sizes       |
+| File                             | For                                                                                           |
+| -------------------------------- | --------------------------------------------------------------------------------------------- |
+| `OrbTokens.h`, `OrbState.swift`  | Written from `orb.json`: the shader's colours and times, the views' states                    |
+| `Orb.metal`                      | iPhone, iPad, Mac, Apple Vision Pro: SwiftUI's `colorEffect`, for `OrbView` in `Sources/Talk` |
+| `OrbBody.metal`, `OrbBody.swift` | Apple Vision Pro: the orb as a mesh, see [In the round](#in-the-round)                        |
+| `OrbOrder.swift`                 | Which state shows when several are true                                                       |
+| `OrbLook.swift`                  | All that makes one picture of it, as the shader takes it                                      |
+| `OrbRenderer.swift`              | Pictures: CarPlay's frames, the watch's sheet, stills                                         |
+| `tools/watch.swift`              | Writes the watch's pictures                                                                   |
+| `tools/orb.swift`                | Writes what's written from `orb.json` and the frames, and checks seams, edges and sizes       |
 
 `orb sign . ../Resources/Assets.xcassets/TalkSign.imageset` draws the sign of the button to talk.
 
@@ -63,7 +65,7 @@ After a change to `orb.json` or `orb.shader`, make them anew, here in `Orb`:
 
 ```sh
 tool=$(mktemp -d)/orb
-swiftc -O -parse-as-library Orb[PRS]*.swift tools/*.swift -o "$tool"
+swiftc -O -parse-as-library Orb[LPRS]*.swift tools/*.swift -o "$tool"
 "$tool" watch . ../Watch/Orb
 ```
 
@@ -122,3 +124,14 @@ In the app `OrbView` takes an `OrbArrival`. With one it fills the room it's give
 - All orbs of a talk share an `OrbMemory`, so that one takes over from another unseen. `OrbFlight` moves the one
   that goes from a button to its place and back.
 - With Reduce Motion the sign and the orb fade into each other.
+
+## In the round
+
+On Apple Vision Pro the orb is a body in the room. `OrbBody.metal` takes the field from `orb.shader` and lays a mesh
+around it, anew for each frame: one point for each cell the skin goes through, moved onto the skin, and one face for
+each edge between. So it's closed however the drops join and part, which `OrbBodyTests` checks. From the front it's the
+orb of all other surfaces. With depth, connecting leans and sways, and working is two lids with a light between them.
+
+Its metal is `../Resources/OrbMetal.usda.txt`, a material for RealityKit. The room comes into it by itself. What the talk
+is about is light of its own: `orbRoom` draws all that `mirrored` gives into one picture, and the material looks it up for each
+eye. It ends in `.txt` so that Xcode copies it as it is.

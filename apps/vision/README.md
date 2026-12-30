@@ -959,7 +959,7 @@ the talk goes on whatever the app shows.
   and goes behind the ground (`PageTalk.showsFull`). From the bar the orb goes back alone. The
   orb's places are free meanwhile. It turns round wherever it is, and is gone after 2.5 s whatever
   happens. The system says where the button is (`frame(ofBarButton:)`), and on a Mac the click.
-  With Reduce Motion, and on Apple Vision Pro, it becomes the orb where it's shown.
+  With Reduce Motion it becomes the orb where it's shown.
 - Opened for a talk by Siri, Shortcuts or the Action button, the app shows the talk right away
   (`PageTalk.expect`), with the icon over it that becomes the orb. The page starts the call as soon
   as it can. If it can't within 20 seconds, or you hang up before, the talk is gone again.
@@ -974,13 +974,39 @@ the talk goes on whatever the app shows.
   for every orb: the metal mirrors the thread's pictures, or its drawing, in its colours. About no
   thread, or one of another server than the one in view, it has the icon's light.
 - `TalkStage` puts the full view, `TalkView`, where the device has room for it. On Apple
-  Vision Pro that's a window of its own (`TalkWindow.swift`), to put anywhere in the room.
-  visionOS forgets that place once the talk is over and the window is gone. What's on its card
-  opens in the main window.
+  Vision Pro that's the orb itself, [in the room](#the-orb-in-the-room). What's on its card opens
+  in the main window.
 - Each talk says which device it's on (`Device.current`, and the car in CarPlay), and the voice
   leaves out what can only be done on others. An older plugin leaves nothing out.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
   answer given there is sent as from the inbox, and the voice is told.
+
+### The orb in the room
+
+On Apple Vision Pro a talk has no window. The orb is a thing in the room, 26 cm across, with the
+room in its metal. `Sources/Vision` has it, and [Orb](Orb/README.md) how it gets its body.
+
+- **In the room, or beside other apps.** An immersive space hides all other apps' windows. So a
+  button puts the orb into a volume beside them, and another one back. The next talk opens where
+  the last one was. The talk goes on in the volume if the space can't open or the system closes it,
+  as with the Digital Crown. `OrbHousing` decides, `OrbHost` opens and closes.
+- **Its place** (`OrbPlace.start`) is beside the window the talk begins in, so that the thread stays
+  readable. A bar below moves it, as under any window, and with both hands on the orb it gets
+  larger or smaller. From then on that's its place, also for the next talk if it's at hand:
+  `OrbWorld` keeps an anchor there, for which visionOS asks no permission. Holding the Digital
+  Crown brings it back beside the window.
+- **There and back** (`OrbJourney`): the icon's two drops come out of the bar with the button, and
+  meet where it hangs. Only RealityKit says where a window is in the room, and only while the space
+  is open, so `OrbWindow` has an empty scene in it.
+- **Around it** (`OrbParts`) stand what was said last, the buttons, and the card or all that was
+  said. In a volume they're ornaments, so nothing is cut off at its edges.
+- **Its light** falls on tables and walls from visionOS 27 on, in the thread's colour.
+- **Drawn only as needed** (`OrbPace`): at the display's rate while it's quick, less often while it
+  only breathes, coarser from far or when the device is hot, and not at all while it's still or away.
+- **With Reduce Motion** it stands still, and fades from one state to the next.
+- The voice comes from the window that has the page. WebKit puts a page's sound where its window
+  is, whatever the app asks of its own audio session. To hear it from the orb, the page would
+  have to live in the orb's scene.
 
 ## On the Mac
 

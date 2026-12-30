@@ -1,4 +1,4 @@
-// swiftc -O -parse-as-library Orb[PRS]*.swift tools/*.swift -o /tmp/…/orb
+// swiftc -O -parse-as-library Orb[LPRS]*.swift tools/*.swift -o /tmp/…/orb
 //   orb tokens .         writes OrbTokens.h and OrbState.swift from orb.json
 //   orb frames . <dir>   writes CarPlay's frames as HEIC with alpha, 300 px
 //   orb watch . <dir>    writes the watch's pictures (watch.swift)

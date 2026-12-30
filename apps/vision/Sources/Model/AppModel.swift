@@ -37,8 +37,8 @@ final class AppModel {
     #if os(visionOS)
         /// The design that's open in a window of its own.
         var openDesign: OpenDesign?
-        /// The page whose talk is in a window of its own.
-        weak var talking: WebShell?
+        /// The orb of a talk, in the room.
+        let orb: OrbHost
     #endif
 
     @ObservationIgnored private var sessions: [String: ServerSession] = [:]
@@ -58,6 +58,9 @@ final class AppModel {
         self.defaults = defaults
         self.credentials = credentials
         self.client = client
+        #if os(visionOS)
+            orb = OrbHost(defaults: defaults)
+        #endif
         if let data = defaults.data(forKey: Self.profilesKey),
             let stored = try? JSONDecoder().decode([ServerProfile].self, from: data)
         {

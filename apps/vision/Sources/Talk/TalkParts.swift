@@ -119,3 +119,233 @@ struct TalkMicrophone: View {
             .accessibilityIdentifier("talk-mute")
     }
 }
+
+/// The voice for the next talk, and what the plugin has to set.
+struct TalkSound<Label: View>: View {
+    let talk: PageTalk
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        Menu {
+            if let voices = talk.voices, !voices.voices.isEmpty {
+                Picker(
+                    "Voice for the next talk",
+                    selection: Binding { voices.chosen } set: { talk.choose($0) }
+                ) {
+                    ForEach(voices.voices) { voice in
+                        Text(voice.name).tag(voice.id)
+                    }
+                }
+                .pickerStyle(.inline)
+            }
+            Button("Voice and key…", systemImage: "slider.horizontal.3") { talk.openSettings() }
+        } label: {
+            label
+        }
+        .menuStyle(.button)
+        .accessibilityLabel("Sound")
+        .accessibilityIdentifier("talk-sound")
+    }
+}
+
+/// How long the talk goes, and what it costs.
+struct TalkClock: View {
+    let talk: PageTalk
+    /// Whether the orb is here, small and without its word, as there's no room below.
+    let hasOrb: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if hasOrb {
+                TalkSign(talk: talk, side: 28)
+                    .accessibilityElement()
+                    .accessibilityLabel(OrbState(talk.staged).title)
+                    // It's written beside it then.
+                    .accessibilityHidden(OrbState(talk.staged) == .connecting)
+            }
+            times
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("talk-clock")
+    }
+
+    private var times: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { time in
+            if let call = talk.staged {
+                VStack(spacing: 0) {
+                    if hasOrb, !call.isConnected {
+                        Text(call.brief(at: time.date)).font(.headline)
+                    }
+                    if let spend = call.spend {
+                        let now = call.clock(at: time.date)
+                        if call.isConnected { Text(spend.time(at: now)).font(.headline) }
+                        Text(spend.price(at: now)).font(.subheadline)
+                            .foregroundStyle(Shade.softWords)
+                    } else if call.isConnected {
+                        Text("Talk with \(Word.app)").font(.headline)
+                    }
+                }
+                .monospacedDigit()
+                .multilineTextAlignment(.center)
+            }
+        }
+    }
+}
+
+/// What the voice answered for the person, and what they answered themselves,
+/// as long as it can be taken back.
+struct TalkReceipts: View {
+    let talk: PageTalk
+    let desk: AttentionDesk
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.5)) { time in
+            let answers = (talk.staged?.answers ?? []).filter { $0.isOpen(at: time.date) }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(answers) { answer in
+                    receipt("\(answer.label), to \(answer.to)") { talk.undo(answer) }
+                }
+                if let undoable = desk.undoable {
+                    receipt(undoable.text) {
+                        Task {
+                            await desk.undo()
+                            talk.note(undoable.text, for: undoable.entryID, isUndone: true)
+                        }
+                    }
+                }
+                if let failure = desk.failure {
+                    Label(failure.reason, systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(Shade.alarming)
+                }
+            }
+        }
+    }
+
+    private func receipt(_ text: String, undo: @escaping () -> Void) -> some View {
+        UndoLabel(text: text, undo: undo).background(Shade.hollow, in: .capsule)
+    }
+}
+
+/// All that was said, by both, with what the voice did.
+struct TalkText: View {
+    let talk: PageTalk
+
+    var body: some View {
+        ScrollView { TalkLines(talk: talk) }
+            .defaultScrollAnchor(.bottom)
+            .accessibilityIdentifier("talk-lines")
+    }
+}
+
+struct TalkLines: View {
+    let talk: PageTalk
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 16) {
+            ForEach(talk.staged?.lines ?? []) {
+                TalkCaption(line: $0, font: .headline)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .textSelection(.enabled)
+    }
+}
+
+/// Says something in writing, as where speaking would disturb.
+struct TalkField: View {
+    #if os(visionOS)
+        private static let side = 60.0
+    #else
+        private static let side = Reach.hand
+    #endif
+
+    let talk: PageTalk
+    let close: () -> Void
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button(action: close) {
+                Image(systemName: "xmark").font(.body.bold())
+                    .frame(width: Self.side, height: Self.side).contentShape(.circle)
+                    .lightsUp(in: .circle)
+            }
+            .accessibilityLabel("Stop typing")
+            TextField("Write to \(Word.app)", text: $text, axis: .vertical)
+                .lineLimit(1...4)
+                .textFieldStyle(.plain)
+                .focused($isFocused)
+                .submitLabel(.send)
+                .onSubmit(send)
+                .onChange(of: text) {
+                    // In a field that grows, the key for sending breaks the line.
+                    if text.hasSuffix("\n") { send() }
+                }
+                .accessibilityIdentifier("talk-field")
+            Button(action: send) {
+                Image(systemName: "arrow.up").font(.body.bold())
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(Shade.suggestion, in: .circle)
+                    .frame(width: Self.side, height: Self.side)
+                    .contentShape(.circle)
+                    .lightsUp(in: .circle)
+            }
+            .disabled(isEmpty)
+            .opacity(isEmpty ? 0.45 : 1)
+            .accessibilityLabel("Send")
+            .accessibilityIdentifier("talk-send")
+        }
+        .buttonStyle(.plain)
+        .padding(4)
+        .background(Shade.hollow, in: .rect(cornerRadius: Self.side / 2 + 4, style: .continuous))
+        #if os(visionOS)
+            .background { TalkKeyWindow { isFocused = true } }
+        #else
+            .onAppear { isFocused = true }
+        #endif
+        .onChange(of: isFocused) { if !isFocused { close() } }
+    }
+
+    private func send() {
+        talk.say(text)
+        text = ""
+        isFocused = true
+    }
+}
+
+#if os(visionOS)
+    /// The talk's window gets what's typed only once it's the key window. Focus
+    /// alone doesn't make it that.
+    private struct TalkKeyWindow: UIViewRepresentable {
+        let onReady: () -> Void
+
+        func makeUIView(context: Context) -> Probe { Probe(onReady: onReady) }
+        func updateUIView(_ view: Probe, context: Context) {}
+
+        final class Probe: UIView {
+            private let onReady: () -> Void
+
+            init(onReady: @escaping () -> Void) {
+                self.onReady = onReady
+                super.init(frame: .zero)
+                isUserInteractionEnabled = false
+            }
+
+            required init?(coder: NSCoder) { nil }
+
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                guard let window else { return }
+                Task {
+                    window.makeKey()
+                    onReady()
+                }
+            }
+        }
+    }
+#endif

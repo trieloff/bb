@@ -71,7 +71,19 @@ targets:
         destinationFilters: [iOS]
       # The sign of a talk. OrbTokens.h and orb.shader are part of Orb.metal.
       - path: Orb
-        includes: [Orb.metal, OrbState.swift, OrbOrder.swift, OrbSubject.swift, OrbPlay.swift, OrbSound.swift]
+        includes:
+          [
+            Orb.metal,
+            OrbState.swift,
+            OrbOrder.swift,
+            OrbSubject.swift,
+            OrbPlay.swift,
+            OrbSound.swift,
+          ]
+      # And as a thing in the room.
+      - path: Orb
+        includes: [OrbBody.metal, OrbBody.swift, OrbLook.swift]
+        destinationFilters: [visionOS]
       - path: Orb
         includes: [OrbPaint.swift]
         destinationFilters: [iOS]
@@ -284,6 +296,13 @@ targets:
         excludes: [Surfaces]
       # Tells whether what's written from orb.json is up to date.
       - Orb/OrbRenderer.swift
+      # The orb in the room, tested on the iPhone, where the other tests run.
+      - path: Orb
+        includes: [OrbBody.swift, OrbLook.swift]
+        destinationFilters: [iOS]
+      - path: Sources/Vision
+        includes: [OrbPlace.swift]
+        destinationFilters: [iOS]
       # The samples that bb's plugin a2ui is tested with, as a folder.
       - path: Tests/Surfaces
         type: folder

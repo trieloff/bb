@@ -3,6 +3,8 @@ import { contextImage, sketch } from "./stand-in-pictures.mjs";
 
 const coordinator = (threadId, title) => ({ threadId, title });
 
+let askedAt = Date.now();
+
 const entry = (id, kind, threadId, minutes, fields) => ({
   id,
   kind,
@@ -19,7 +21,7 @@ const entry = (id, kind, threadId, minutes, fields) => ({
   waiting: 0,
   questions: null,
   source: { type: "thread" },
-  since: Date.now() - minutes * 60_000,
+  since: askedAt - minutes * 60_000,
   ...fields,
 });
 
@@ -57,6 +59,7 @@ let answered = new Map();
 
 export function setTalk(isWanted, hasPictures = false) {
   isOn = isWanted;
+  askedAt = Date.now();
   isPictured = hasPictures;
   answered = new Map();
 }
