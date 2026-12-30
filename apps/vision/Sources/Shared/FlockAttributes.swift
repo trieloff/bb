@@ -65,14 +65,18 @@ struct FlockState: Codable, Hashable, Sendable {
         struct Cover: Codable, Hashable, Sendable {
             let hue: Int
             var picture: String?
+            /// In seconds since 1970. The thread's texture goes by it.
+            var createdAt: Int?
 
             init?(_ look: ThreadLook?) {
                 guard let look else { return nil }
                 (hue, picture) = (look.hue, look.picture)
+                createdAt = look.createdAt.map { Int($0 / 1000) }
             }
 
             func look(of threadID: String) -> ThreadLook {
-                ThreadLook(threadID: threadID, hue: hue, picture: picture)
+                ThreadLook(
+                    threadID: threadID, hue: hue, picture: picture, createdAt: createdAt.map { Double($0) * 1000 })
             }
         }
 

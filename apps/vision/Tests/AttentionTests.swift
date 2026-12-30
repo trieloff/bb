@@ -33,6 +33,12 @@ struct AttentionTests {
         #expect(known.asker == ThreadLook(threadID: "thr_a", hue: 200))
         // The card has the coordinator's name, so it has its picture, too.
         #expect(known.shown == ThreadLook(threadID: "thr_c", hue: 40, picture: "ab12"))
+        // Without a date it's one of the first three textures, as in the app.
+        #expect(known.shown.texture == .print)
+        let new = try queue(#""covers":[{"threadId":"thr_c","hue":40,"picture":null,"createdAt":1798675200000}],"#)
+        #expect(new.shown.texture == .wash)
+        let onLockScreen = FlockState.Thing.Cover(new.shown)?.look(of: "thr_c")
+        #expect(onLockScreen == new.shown)
         // An older server doesn't say it, and then it's the colour of the project's name.
         let older = try queue("")
         #expect(older.shown == ThreadLook(threadID: "thr_c", name: "Garden", isAlone: true))

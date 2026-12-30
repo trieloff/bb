@@ -175,6 +175,7 @@ extension ServerLink.Coordinator {
         struct Picture: Decodable { let hash, from: String }
         let hue: Int
         let pictures: [Picture]
+        let createdAt: Double?
     }
 
     init(from decoder: any Decoder) throws {
@@ -186,7 +187,7 @@ extension ServerLink.Coordinator {
         look = try values.decodeIfPresent(Cover.self, forKey: .cover).map {
             // Its project's would be the same for all threads there.
             let own = $0.pictures.first { $0.from != "readme" && $0.from != "repo" }
-            return ThreadLook(threadID: id, hue: $0.hue, picture: own?.hash)
+            return ThreadLook(threadID: id, hue: $0.hue, picture: own?.hash, createdAt: $0.createdAt)
         }
         hours = try values.decodeIfPresent(Work.self, forKey: .metrics)?.mttr
             ?? values.decodeIfPresent(Work.self, forKey: .threadStats)?.mttr ?? []
