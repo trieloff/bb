@@ -1,0 +1,59 @@
+{
+  "queue": {
+    "entries": [
+      {
+        "id": "anywhere",
+        "kind": "loose",
+        "threadId": "thr_harbor",
+        "projectId": "proj_demo",
+        "title": "Harbor Coordinator",
+        "since": 1000,
+        "text": "Read the new names",
+        "options": [],
+        "multiSelect": false,
+        "allowsText": false,
+        "waiting": 0,
+        "source": { "type": "card", "itemId": "anywhere" },
+        "devices": []
+      },
+      {
+        "id": "mac",
+        "kind": "loose",
+        "threadId": "thr_harbor",
+        "projectId": "proj_demo",
+        "title": "Harbor Coordinator",
+        "since": 2000,
+        "text": "On your Mac, share a link",
+        "options": [],
+        "multiSelect": false,
+        "allowsText": false,
+        "waiting": 0,
+        "source": { "type": "card", "itemId": "mac" },
+        "devices": ["mac"]
+      },
+      {
+        "id": "iphone",
+        "kind": "loose",
+        "threadId": "thr_harbor",
+        "projectId": "proj_demo",
+        "title": "Harbor Coordinator",
+        "since": 3000,
+        "text": "On your iPhone, look at the widget",
+        "options": [],
+        "multiSelect": false,
+        "allowsText": false,
+        "waiting": 0,
+        "source": { "type": "card", "itemId": "iphone" },
+        "devices": ["iphone"]
+      }
+    ],
+    "held": [],
+    "coordinators": { "total": 1, "working": 0 }
+  },
+  "shown": {
+    "iphone": ["anywhere", "iphone"],
+    "ipad": ["anywhere"],
+    "mac": ["anywhere", "mac"],
+    "vision": ["anywhere"]
+  }
+}

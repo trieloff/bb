@@ -60,8 +60,9 @@ struct NewThreadScreen: View {
             if scenePhase == .active { await composer.wall?.shots.open() }
         }
         .onDisappear {
-            // Left on, it would make one of whatever is begun next.
-            composer.start?.forgetCoordinator()
+            // Left as it is, whatever is begun next would be a coordinator, or in another
+            // thread's place.
+            composer.start?.forgetWhatWasForOne()
             composer.wall?.shots.close()
         }
         .presentsSheet(isPresented: $isChoosingBranch) {

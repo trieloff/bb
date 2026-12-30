@@ -45,7 +45,7 @@ final class CarDesk {
     @ObservationIgnored private let patience: Duration
 
     init(
-        link: ServerLink? = try? ServerLink.current(), line: OpenLine = OpenLine(),
+        link: ServerLink? = try? ServerLink.current(), line: OpenLine = OpenLine(on: .car),
         patience: Duration = .seconds(5)
     ) {
         self.link = link

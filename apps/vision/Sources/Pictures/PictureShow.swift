@@ -283,7 +283,9 @@ extension MessageText.Block {
         case .quote(let blocks): blocks.flatMap(\.shown)
         case .list(let items): items.flatMap { $0.blocks.flatMap(\.shown) }
         case .table(let table): table.rows.joined().flatMap(Self.linked)
-        case .code, .page, .unfinishedPage, .surface, .unfinishedSurface, .rule: []
+        case .code, .page, .unfinishedPage, .surface, .unfinishedSurface, .diagram,
+            .unfinishedDiagram, .rule:
+            []
         }
     }
 

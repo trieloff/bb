@@ -125,10 +125,19 @@ export function describePlaces(json: string): string {
       : PROJECT_CHECKOUT_ENVIRONMENT_PROVIDER_ID;
   const byId = (id: string | undefined) =>
     providers.find(({ provider }) => provider.id === id);
+  const canServe = ({ provider, hosts }: (typeof providers)[number]) =>
+    hosts.some(
+      ({ id }) => provider.machineAvailability[id]?.status !== "unavailable",
+    );
   const reuses = chosen.place === REUSE && worktrees.length > 0;
   const current = reuses
     ? undefined
-    : (byId(chosen.place) ?? byId(usual) ?? providers[0]);
+    : ([byId(chosen.place), byId(usual)].find(
+        (place) => place !== undefined && canServe(place),
+      ) ??
+      byId(chosen.place) ??
+      byId(usual) ??
+      providers[0]);
 
   const reasonAgainst = (host: Host): string | null => {
     const availability = current?.provider.machineAvailability[host.id];

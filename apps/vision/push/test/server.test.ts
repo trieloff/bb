@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { visionPush } from "../server.js";
+import type { Queue } from "../src/flock.js";
 import {
   entry,
   inPem,
@@ -24,7 +25,11 @@ afterEach(async () => {
   for (const close of closing.splice(0).reverse()) await close();
 });
 
-async function open(settings: Record<string, string>, hasWork = true) {
+async function open(
+  settings: Record<string, string>,
+  hasWork = true,
+  waits = queue([entry("one")]),
+) {
   const apple = await standInForApple();
   closing.push(apple.close);
   const asked: string[] = [];
@@ -61,7 +66,7 @@ async function open(settings: Record<string, string>, hasWork = true) {
             };
           }
           return method === "listQueue"
-            ? queue([entry("one")])
+            ? waits
             : {
                 coordinators: [
                   {
@@ -135,6 +140,43 @@ describe("the plugin", () => {
         JSON.parse(readFileSync(sample, "utf8")),
       ),
     ).toEqual({ ok: true });
+  });
+
+  it("counts what the app counts there, and everything for one that doesn't say", async () => {
+    const file = new URL("../samples/by-device.json", import.meta.url);
+    const sample = JSON.parse(readFileSync(file, "utf8")) as {
+      queue: Queue;
+      shown: Record<string, string[]>;
+    };
+    const { harness, apple } = await open(configured, true, sample.queue);
+    const kinds = Object.keys(sample.shown);
+    const devices = [...kinds.map((kind) => ({ kind })), {}];
+    for (const [index, kind] of devices.entries())
+      await harness.behavior.callRpc("register", {
+        ...registration({
+          device: `device-${String(index)}`,
+          activity: tokenOf(String(index)),
+        }),
+        ...kind,
+      });
+    await expect(
+      harness.behavior.callRpc("register", {
+        ...registration({ device: "device-new" }),
+        kind: "ring",
+      }),
+    ).rejects.toThrow();
+    harness.behavior.runService("sender");
+    await vi.waitFor(() => expect(apple.heard).toHaveLength(devices.length));
+    const counted = apple.heard.map(({ path, body }) => [
+      devices.findIndex((_, index) => path.endsWith(tokenOf(String(index)))),
+      shownIn(body).card.things ?? 1,
+    ]);
+    expect(new Map(counted.map(([index, count]) => [index, count]))).toEqual(
+      new Map([
+        ...kinds.map((kind, index) => [index, sample.shown[kind]?.length]),
+        [kinds.length, sample.queue.entries.length],
+      ] as [number, number][]),
+    );
   });
 
   it("takes no token that isn't one", async () => {

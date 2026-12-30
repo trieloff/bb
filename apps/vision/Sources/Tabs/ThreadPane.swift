@@ -33,6 +33,7 @@ struct ThreadPane<Page: View>: View {
                 shell: shell, tab: tab, thread: thread, isOnShow: isOnShow, look: look,
                 hasPicture: cover?.own.isEmpty == false)
         )
+        .hasOutsideArrow(of: shell, in: sky, isHidden: look.isOpen)
         .onChange(of: thread) { look.isOpen = false }
         .onChange(of: look.isOpen) { _, isOpen in if isOpen { UIApplication.stopWriting() } }
         .task(id: Reading(threadID: thread.threadID, date: turnedAt)) {

@@ -16,6 +16,7 @@ struct BBVisionApp: App {
 
     init() {
         WebCache.keepNothing()
+        NewThreadChoices.move()
         _model = State(initialValue: AppModel())
         #if os(iOS)
             WatchHandover.shared.start()
