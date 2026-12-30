@@ -51,7 +51,7 @@ struct PictureShowTests {
         let there = try file(CGSize(width: 40, height: 20))
         let show = PictureShow()
         let slides = ["a", "gone", "lost", "b"].map { PictureShow.Slide(place: "", source: $0) }
-        show.open(slides[0].id, among: slides) { source in
+        show.open(slides[0].id, among: slides) { source, _ in
             source.count == 1 ? .there(there, shape: 2) : .gone
         }
         #expect(show.count == "1 of 4")
@@ -70,7 +70,7 @@ struct PictureShowTests {
         let show = PictureShow()
         let slides = ["a", "b", "c", "d"].map { PictureShow.Slide(place: "", source: $0) }
         func width(_ index: Int) -> Double? { (show.looks[slides[index].id]?.size.width).map(Double.init) }
-        show.open(slides[0].id, among: slides) { _ in .there(large, shape: 2) }
+        show.open(slides[0].id, among: slides) { _, _ in .there(large, shape: 2) }
         await show.prepare()
         #expect([width(0), width(1), width(2)] == [2400, 2400, nil])
         await show.sharpen()

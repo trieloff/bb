@@ -98,11 +98,11 @@ extension Parcel {
             entry.passage, threadID: entry.threadID, projectID: entry.projectID, projectName: entry.projectName)
         isForOthers = entry.kind != .secret
         if let question = entry.questionPictures {
-            pictures += question.images.indices.map { index in { await board.picture(index, of: question) } }
+            pictures += question.images.indices.map { index in { await board.file(of: ThreadBoard.item(index, of: question)) } }
         }
         if entry.isOnCard {
             pictures += entry.options.indices.filter { entry.options[$0].image != nil }
-                .map { index in { await board.picture(index, of: entry) } }
+                .map { index in { await board.file(of: ThreadBoard.item(index, of: entry)) } }
         }
     }
 

@@ -124,11 +124,24 @@ final class CarDesk {
             for source in sources {
                 guard let self, !Task.isCancelled else { return }
                 let key = source.picture
-                guard pictures[key] == nil, !useless.contains(key),
-                    let data = try? await Self.data(source, from: link)
-                else { continue }
+                guard pictures[key] == nil, !useless.contains(key) else { continue }
+                // Nothing moves here. A film has a still, if the server makes one.
+                guard source.showing != .model else {
+                    pictures[key] = CarSign.sign(of: .model)
+                    continue
+                }
+                let data: Data
+                do {
+                    data = try await Self.data(source, from: link)
+                } catch ServerLink.Failure.status(404) where source.showing == .film {
+                    data = Data()
+                } catch {
+                    continue
+                }
                 if let picture = await PictureReader.image(in: data, fitting: 900) {
                     pictures[key] = picture
+                } else if source.showing == .film {
+                    pictures[key] = CarSign.sign(of: .film)
                 } else {
                     useless.insert(key)
                 }
@@ -139,11 +152,14 @@ final class CarDesk {
 
     private static func data(_ source: CarPlan.PictureSource, from link: ServerLink) async throws -> Data {
         if let request = ThreadBoard.webRequest(for: source.address) {
+            // Nobody makes a still of one that's elsewhere.
+            guard source.showing == .picture else { return Data() }
             return try await URLSession.shared.data(for: request).0
         }
         let entry = source.entry
         let request = ThreadBoard.request(
-            for: source.place, of: source.itemID, in: entry.threadID, posted: entry.since)
+            for: source.place, of: source.itemID, in: entry.threadID, posted: entry.since,
+            isStill: source.showing == .film)
         return try await link.send(request.method, request.path, query: request.query, canRepeat: true)
     }
 

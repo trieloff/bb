@@ -279,7 +279,7 @@ private struct SidePicture: View {
         let files = Dictionary((open + [file]).map { (slide($0).id.source, $0) }) { first, _ in first }
         var slides = open.map(slide)
         if !slides.contains(where: { $0.id == slide(file).id }) { slides.append(slide(file)) }
-        show.open(slide(file).id, among: slides, look: look) { [room] source in
+        show.open(slide(file).id, among: slides, look: look) { [room] source, _ in
             guard let file = files[source] else { return .gone }
             if case .picture(let copy) = await SideFileContent.load(file, room) { return .there(copy, shape: 1) }
             return .gone

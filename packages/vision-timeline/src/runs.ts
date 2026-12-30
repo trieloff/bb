@@ -196,7 +196,20 @@ function hasContent(row: CallRow): boolean {
   }
 }
 
+const MOVING = /\.(?:mp4|m4v|mov|webm|glb|stl|usdz)$/iu;
+
+export function isMoving(source: string): boolean {
+  return MOVING.test(source);
+}
+
 export function displayPicture(row: CallRow): DisplayPicture | null {
+  if (row.workKind === "file-read") {
+    const isShown =
+      row.status === "completed" &&
+      row.path.startsWith("/") &&
+      isMoving(row.path);
+    return isShown ? { id: row.id, path: row.path } : null;
+  }
   const isPicture =
     row.workKind === "image-view" || row.workKind === "image-generation";
   return isPicture && row.path !== null ? { id: row.id, path: row.path } : null;

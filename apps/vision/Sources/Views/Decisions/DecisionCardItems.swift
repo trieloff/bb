@@ -229,7 +229,8 @@ private struct OptionGallery: View {
     let options: [String]
     let choose: (String) -> Void
     let show: ([URL], URL) -> Void
-    @State private var files: [Int: URL] = [:]
+    /// How each looks in small.
+    @State private var stills: [Int: Still] = [:]
     @State private var hasLooked = false
 
     var body: some View {
@@ -237,13 +238,15 @@ private struct OptionGallery: View {
             ForEach(options.indices, id: \.self) { index in
                 VStack(spacing: 8) {
                     Button {
-                        if let file = files[index] { show(files.sorted { $0.key < $1.key }.map(\.value), file) }
+                        Task { await open(index) }
                     } label: {
-                        PictureTile(file: files[index], isMissing: hasLooked && files[index] == nil)
+                        PictureTile(
+                            file: stills[index]?.file, isMissing: hasLooked && stills[index] == nil,
+                            showing: showing(index), still: stills[index])
                     }
                     .buttonStyle(.plain)
-                    .disabled(files[index] == nil)
-                    .accessibilityLabel("View \(options[index])")
+                    .disabled(stills[index] == nil)
+                    .accessibilityLabel("View \(showing(index).spoken(options[index], seconds: stills[index]?.seconds))")
                     ChoiceButton(
                         title: options[index], isProminent: options[index] == item.recommended
                     ) { choose(options[index]) }
@@ -252,16 +255,30 @@ private struct OptionGallery: View {
         }
         .task(id: item) {
             for index in options.indices {
-                files[index] = await board.picture(index, of: item, on: card)
+                if let one = ThreadBoard.item(index, of: item, on: card) { stills[index] = await board.still(of: one) }
             }
             hasLooked = true
         }
+    }
+
+    private func showing(_ index: Int) -> Showing {
+        ThreadBoard.item(index, of: item, on: card)?.showing ?? .picture
+    }
+
+    /// With the pictures beside it. A film or a model only comes once it's asked for.
+    private func open(_ index: Int) async {
+        guard let file = await board.file(of: ThreadBoard.item(index, of: item, on: card)) else { return }
+        var files = stills.filter { showing($0.key) == .picture }.compactMapValues(\.file)
+        files[index] = file
+        show(files.sorted { $0.key < $1.key }.map(\.value), file)
     }
 }
 
 private struct PictureTile: View {
     let file: URL?
     let isMissing: Bool
+    let showing: Showing
+    let still: Still?
     @State private var picture: UIImage?
 
     var body: some View {
@@ -270,6 +287,9 @@ private struct PictureTile: View {
             .overlay {
                 if let picture {
                     Image(uiImage: picture).resizable().scaledToFit()
+                        .overlay { ShowingSign(showing: showing, seconds: still?.seconds, hasStill: true) }
+                } else if showing != .picture, let still, still.file == nil {
+                    ShowingSign(showing: showing, seconds: still.seconds, hasStill: false)
                 } else if isMissing {
                     Text("Picture unavailable").font(.caption).foregroundStyle(Shade.softWords)
                 } else {

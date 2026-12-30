@@ -37,7 +37,8 @@ struct DesignGallery: View {
                         title: design.choice.title, finding: model.board.designs[entry, design.index],
                         sketch: model.board.designs.sketch(on: design.index, of: entry)?.look,
                         size: CGSize(width: cardWidth(design, height), height: height),
-                        choice: design.choice, id: .design(design.index, of: entry)
+                        choice: design.choice, showing: entry.options[design.index].showing,
+                        id: .design(design.index, of: entry)
                     ) {
                         focus.sheet = .pictures(entry, design.index)
                     } take: {
@@ -65,7 +66,11 @@ struct DesignGallery: View {
     }
 
     private func shape(_ index: Int) -> Double {
-        if case .there(let look) = model.board.designs[entry, index] { look.shape } else { 4.0 / 3 }
+        switch model.board.designs[entry, index] {
+        case .there(let look): look.shape
+        case .moving(let still): still.shape
+        case .missing, nil: entry.options[index].showing.shape
+        }
     }
 
     /// The same for all, and as much as there's room for the widest.
@@ -102,6 +107,7 @@ private struct DesignCard: View {
     let sketch: DesignDesk.Look?
     let size: CGSize
     let choice: AttentionChoice
+    let showing: Showing
     let id: PictureShow.Slide.ID
     let open: () -> Void
     let take: () -> Void
@@ -112,8 +118,8 @@ private struct DesignCard: View {
         VStack(spacing: 0) {
             Button(action: open) { picture }
                 .buttonStyle(.plain)
-                .disabled(look == nil)
-                .accessibilityLabel(title)
+                .disabled(!canOpen)
+                .accessibilityLabel(showing.spoken(title, seconds: still?.seconds))
                 .grows(id)
                 .accessibilityHint("Opens it large")
                 .accessibilityIdentifier("design")
@@ -139,10 +145,10 @@ private struct DesignCard: View {
         .frame(width: size.width)
         .background(isInPanel ? .hollow : Shade.paper, in: shape)
         .clipShape(shape)
-        .task(id: look) {
-            guard let look else { return }
+        .task(id: file) {
+            guard let file else { return }
             let side = max(size.width, size.height, 380) * displayScale
-            image = await PictureReader.image(in: look.file, fitting: side)
+            image = await PictureReader.image(in: file, fitting: side)
         }
     }
 
@@ -151,8 +157,13 @@ private struct DesignCard: View {
         return if case .there(let look) = finding { look } else { nil }
     }
 
+    private var still: Still? { if case .moving(let still) = finding { still } else { nil } }
+    private var file: URL? { look?.file ?? still?.file }
+    /// Where a film or a model has no still, there's still the film or the model.
+    private var canOpen: Bool { look != nil || still != nil }
+
     private var picture: some View {
-        PicturePlace(image: image, isMissing: finding == .missing)
+        PicturePlace(image: image, isMissing: finding == .missing, showing: showing, still: still)
             .overlay(alignment: .topTrailing) {
                 if sketch != nil {
                     Image(systemName: "pencil.tip")

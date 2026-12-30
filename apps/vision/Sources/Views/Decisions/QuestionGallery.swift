@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What a question is about, above its answers. One tapped opens large, with the others
+/// What a question is about, above its answers: pictures, films and models. One tapped opens large, with the others
 /// beside it.
 struct QuestionGallery: View {
     @Environment(\.sideRoom) private var sideRoom
@@ -27,7 +27,8 @@ struct QuestionGallery: View {
             cardWidth($0.index)
         } card: { place in
             QuestionPicture(
-                board: board, question: question, index: place.index,
+                board: board, count: question.images.count, item: ThreadBoard.item(place.index, of: question),
+                index: place.index,
                 size: CGSize(width: cardWidth(place.index), height: height)
             ) { open(place.index, $0) }
             .grows(slide(place.index).id)
@@ -64,16 +65,16 @@ struct QuestionGallery: View {
 
     private func slide(_ index: Int) -> PictureShow.Slide {
         let name = PictureShow.Slide(place: "", source: question.images[index].image).title
-        return .init(place: "\(question.threadID)/\(question.itemID)", source: String(index), label: name)
+        return .init(
+            place: "\(question.threadID)/\(question.itemID)", source: String(index), label: name,
+            showing: question.images[index].showing)
     }
 
     private func open(_ index: Int, _ look: UIImage?) {
         show.open(slide(index).id, among: question.images.indices.map(slide), look: look) {
-            [board, question] source in
-            guard let index = Int(source), let file = await board.picture(index, of: question),
-                let shape = await PictureReader.shape(of: file)
-            else { return .gone }
-            return .there(file, shape: shape)
+            [board, question] source, isAsked in
+            guard let item = Int(source).flatMap({ ThreadBoard.item($0, of: question) }) else { return .gone }
+            return await board.fate(of: item, isAsked: isAsked)
         }
     }
 }
@@ -81,17 +82,23 @@ struct QuestionGallery: View {
 private struct QuestionPicture: View {
     @Environment(\.displayScale) private var displayScale
     let board: ThreadBoard
-    let question: QuestionPictures
+    let count: Int
+    let item: ThreadBoard.CardItem?
     let index: Int
     let size: CGSize
     let open: (UIImage?) -> Void
     @State private var image: UIImage?
+    @State private var still: Still?
     @State private var isMissing = false
+
+    private var showing: Showing { item?.showing ?? .picture }
+    /// Where a film or a model has no still, there's still the film or the model.
+    private var canOpen: Bool { showing == .picture ? image != nil : still != nil }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         Button { open(image) } label: {
-            PicturePlace(image: image, isMissing: isMissing)
+            PicturePlace(image: image, isMissing: isMissing, showing: showing, still: still)
                 .frame(width: size.width, height: size.height)
                 .clipShape(shape)
                 .overlay { shape.strokeBorder(.separator, lineWidth: 0.5) }
@@ -99,30 +106,32 @@ private struct QuestionPicture: View {
                 .lightsUp(in: shape)
         }
         .buttonStyle(.plain)
-        .disabled(image == nil)
+        .disabled(!canOpen)
         .accessibilityLabel(label)
         .accessibilityIdentifier("question-picture")
         // The strip says which one of them it is.
         .speaks(
             SpokenCard(
-                label: isMissing ? label : "Picture", traits: [.isButton, .isImage],
-                open: image == nil ? nil : { open(image) }))
+                label: isMissing ? label : showing.spoken("", seconds: still?.seconds), traits: [.isButton, .isImage],
+                open: canOpen ? { open(image) } : nil))
         .task {
-            guard image == nil else { return }
+            guard image == nil, let item else { return }
+            let still = await board.still(of: item)
             var found: UIImage?
-            if let file = await board.picture(index, of: question) {
+            if let file = still?.file {
                 let side = max(size.width, size.height, 500) * displayScale
                 found = await PictureReader.image(in: file, fitting: side)
             }
             guard !Task.isCancelled else { return }
-            (image, isMissing) = (found, found == nil)
+            (image, self.still, isMissing) = (found, still, found == nil && showing == .picture)
         }
     }
 
     private var label: String {
         if isMissing { return "Picture unavailable" }
-        let count = question.images.count
-        return count > 1 ? "Picture \(index + 1) of \(count)" : "Picture"
+        let name = showing.spoken("", seconds: still?.seconds)
+        guard count > 1 else { return name }
+        return showing == .picture ? "Picture \(index + 1) of \(count)" : "\(name), \(index + 1) of \(count)"
     }
 }
 
@@ -130,12 +139,18 @@ private struct QuestionPicture: View {
 struct PicturePlace: View {
     let image: UIImage?
     let isMissing: Bool
+    var showing = Showing.picture
+    /// What's known of a film or a model by now.
+    var still: Still?
 
     var body: some View {
         Rectangle().fill(Shade.hollow)
             .overlay {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFit()
+                        .overlay { ShowingSign(showing: showing, seconds: still?.seconds, hasStill: true) }
+                } else if showing != .picture, let still, still.file == nil {
+                    ShowingSign(showing: showing, seconds: still.seconds, hasStill: false)
                 } else if isMissing {
                     Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Shade.softWords)
                         .accessibilityLabel("Picture unavailable")

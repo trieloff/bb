@@ -11,9 +11,19 @@ final class PictureFates {
         case gone
         /// It may come another time.
         case unreachable
+        /// One that only comes once somebody asks for it, with how many bytes it has.
+        case waits(Int?)
     }
 
     private var fates: [String: Fate] = [:]
+    /// How films and models look.
+    var stills: [String: Still] = [:]
+
+    /// How wide one is for its height.
+    func shape(of source: String) -> Double {
+        if case .there(_, let shape) = fates[source] { return shape }
+        return stills[source]?.shape ?? Showing(source).shape
+    }
 
     subscript(source: String) -> Fate? {
         get { fates[source] }
@@ -22,7 +32,11 @@ final class PictureFates {
 }
 
 extension Conversation {
-    func fate(of source: String) async -> PictureFates.Fate {
+    /// - Parameter isAsked: whether the person asked for just this one. A large film or model
+    ///   waits for that.
+    func fate(of source: String, isAsked: Bool = false) async -> PictureFates.Fate {
+        let showing = Showing(source)
+        guard showing == .picture else { return await fate(of: source, showing, isAsked) }
         do {
             let file = try await fetchFile(source)
             guard let shape = await PictureReader.shape(of: file) else { return .gone }
@@ -33,16 +47,53 @@ extension Conversation {
             return .unreachable
         }
     }
+
+    /// The same for a tile, for which the still from last time will do.
+    func tile(of source: String) async -> PictureFates.Fate {
+        if Showing(source) != .picture, let still = await Stills.kept(stillKey(source)) {
+            pictures.stills[source] = still
+            return .waits(nil)
+        }
+        return await fate(of: source)
+    }
+
+    private func stillKey(_ source: String) -> Stills.Key {
+        .init(profileID: session.profile.id, name: "\(threadID) \(source)")
+    }
+
+    private func fate(of source: String, _ showing: Showing, _ isAsked: Bool) async -> PictureFates.Fate {
+        do {
+            let file = try await fetchLarge(source, isAsked: isAsked)
+            let drawing = Task {
+                let still = await Stills.make(of: file, showing, as: stillKey(source))
+                pictures.stills[source] = still
+                return still
+            }
+            // Whoever wants to see it needn't wait for the still.
+            let still = isAsked ? pictures.stills[source] : await drawing.value
+            return .there(file, shape: still?.shape ?? showing.shape)
+        } catch let large as LargeFile.Waits {
+            return .waits(large.bytes)
+        } catch let failure as ThreadBoard.RequestFailure where (400..<500).contains(failure.status) {
+            return .gone
+        } catch {
+            return .unreachable
+        }
+    }
 }
 
-/// Pictures side by side, all of one height, that open large. Those whose file is
-/// gone are left out.
+/// Pictures, films and models side by side, all of one height, that open large. Those whose
+/// file is gone are left out.
 struct PictureStrip: View {
     struct Picture: Equatable, Identifiable, Sendable {
         /// An address, or a path on the server.
         let source: String
         var label = ""
+        /// How large its file is, if somebody said so.
+        var bytes: Int?
         let id: String
+
+        var showing: Showing { Showing(source) }
     }
 
     @Environment(Conversation.self) private var conversation
@@ -91,6 +142,7 @@ struct PictureStrip: View {
                 } card: { picture in
                     PictureCard(
                         picture: picture, fate: conversation.pictures[picture.source],
+                        still: conversation.pictures.stills[picture.source],
                         size: CGSize(width: width(picture), height: Self.height)
                     ) { open(picture, $0) }
                     .grows(slide(picture).id)
@@ -100,16 +152,19 @@ struct PictureStrip: View {
                 if place != .far { await load() }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(left.count == 1 ? "1 picture" : "\(left.count) pictures")
+            .accessibilityLabel(words)
             .accessibilityIdentifier("pictures")
         }
     }
 
+    private var words: String {
+        guard left.allSatisfy({ $0.showing == .picture }) else { return left.count == 1 ? "" : "\(left.count) items" }
+        return left.count == 1 ? "1 picture" : "\(left.count) pictures"
+    }
+
     /// As its own proportions have it, but still to be recognised and tapped.
     private func width(_ picture: Picture) -> Double {
-        let shape =
-            if case .there(_, let shape) = conversation.pictures[picture.source] { shape } else { 4.0 / 3 }
-        return min(max(Self.height * shape, 96), max(column.width, 96))
+        min(max(Self.height * conversation.pictures.shape(of: picture.source), 96), max(column.width, 96))
     }
 
     private func load() async {
@@ -119,7 +174,7 @@ struct PictureStrip: View {
             var next = wanted.makeIterator()
             func add() {
                 guard let source = next.next() else { return }
-                group.addTask { (source, await conversation.fate(of: source)) }
+                group.addTask { (source, await conversation.tile(of: source)) }
             }
             for _ in 0..<Self.few { add() }
             for await (source, fate) in group where !Task.isCancelled {
@@ -134,6 +189,7 @@ private struct PictureCard: View {
     @Environment(\.displayScale) private var displayScale
     let picture: PictureStrip.Picture
     let fate: PictureFates.Fate?
+    let still: Still?
     let size: CGSize
     let open: (UIImage?) -> Void
     @State private var image: UIImage?
@@ -144,9 +200,13 @@ private struct PictureCard: View {
                 .overlay {
                     if let image {
                         Image(uiImage: image).resizable().scaledToFill()
-                    } else if fate == .unreachable {
+                    } else if fate == .unreachable, picture.showing == .picture {
                         Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
                     }
+                }
+                .overlay {
+                    ShowingSign(
+                        showing: picture.showing, seconds: still?.seconds, bytes: bytes, hasStill: image != nil)
                 }
                 .frame(width: size.width, height: size.height)
                 .clipShape(GalleryCard.shape)
@@ -155,21 +215,31 @@ private struct PictureCard: View {
                 .lightsUp(in: GalleryCard.shape)
         }
         .buttonStyle(.plain)
-        .disabled(file == nil)
-        .task(id: file) {
-            guard let file else { return }
+        .disabled(!canOpen)
+        .task(id: look) {
+            guard let file = look else { return }
             image = await PictureReader.image(in: file, fitting: max(size.width, size.height) * displayScale)
         }
-        .accessibilityLabel(picture.label.isEmpty ? "Picture" : picture.label)
-        .accessibilityIdentifier("picture")
+        .accessibilityLabel(words)
+        .accessibilityIdentifier(picture.showing == .picture ? "picture" : picture.showing.rawValue)
         .speaks(
             SpokenCard(
-                label: picture.label.isEmpty ? "Picture" : picture.label,
-                value: fate == .unreachable ? "Unavailable" : "", traits: [.isButton, .isImage],
-                open: file == nil ? nil : { open(image) }))
+                label: words, value: fate == .unreachable ? "Unavailable" : "", traits: [.isButton, .isImage],
+                open: canOpen ? { open(image) } : nil))
     }
 
-    private var file: URL? { if case .there(let file, _) = fate { file } else { nil } }
+    private var words: String { picture.showing.spoken(picture.label, seconds: still?.seconds) }
+
+    /// What there is to see of it in small.
+    private var look: URL? {
+        guard picture.showing == .picture else { return still?.file }
+        return if case .there(let file, _) = fate { file } else { nil }
+    }
+
+    private var bytes: Int? { if case .waits(let bytes) = fate { bytes ?? picture.bytes } else { nil } }
+
+    /// A film or a model may be asked for again, whatever became of it.
+    private var canOpen: Bool { picture.showing == .picture ? look != nil : fate != nil }
 }
 
 enum PictureReader {
