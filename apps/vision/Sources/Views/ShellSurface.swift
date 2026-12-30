@@ -134,7 +134,7 @@ struct PageServices: ViewModifier {
             .background { PillPlace(shell: shell) }
             .background { ChoicesPlace(shell: shell) }
             .background { SendLaterPlace(shell: shell) }
-            .background { ChipPlace(notices: shell.notices) }
+            .background { ParentPlace(notices: shell.notices) }
             .task(id: ObjectIdentifier(shell)) {
                 shell.onShowInbox = places.map { places in
                     { places.showInbox(first: $0, entry: $1) }

@@ -26,7 +26,7 @@ function installNotices() {
   var HEIGHT = "--bb-vision-notices-height";
   var SQUEEZED = "[data-promptbox-hide-tiny]";
   var KNOWN = ["words", "row", "button"];
-  var NOTHING = { toasts: [], chips: [], cards: [], frame: null };
+  var NOTHING = { toasts: [], parent: null, cards: [], frame: null };
 
   var last = JSON.stringify(NOTHING);
   var isDue = false;
@@ -114,33 +114,28 @@ function installNotices() {
     return reader.itemsOf(region, [null].concat(folds));
   };
 
-  var readChip = function (control, card, segment) {
-    var chip = reader.readControl(control);
+  var readParent = function (control, card, segment) {
+    var item = reader.readControl(control);
+    var title = segment ? reader.wordsOf(segment) : item.value || item.title;
+    if (!RELATION.test(title)) return [];
     var isToggle = control.matches(TOGGLE);
-    var label = segment
-      ? reader.wordsOf(segment)
-      : chip.value || (chip.opensMenu && chip.isIcon ? null : chip.title);
-    return {
-      id: chip.id,
-      title: segment ? reader.wordsOf(segment) : chip.title,
-      label: label,
-      brief: RELATION.test(label) ? label.replace(RELATION, "") : null,
-      icon: segment ? reader.iconOf(segment) : chip.icon,
-      isDisabled: chip.isDisabled,
-      opensMenu: chip.opensMenu,
-      isOpen: isToggle
-        ? control.getAttribute("aria-expanded") === "true"
-        : null,
-      items: isToggle ? openedBy(control, card) : [],
-    };
+    return [
+      {
+        id: item.id,
+        title: title,
+        name: title.replace(RELATION, ""),
+        isOpen: isToggle && control.getAttribute("aria-expanded") === "true",
+        items: isToggle ? openedBy(control, card) : [],
+      },
+    ];
   };
 
-  var chipsOf = function (segment, card) {
-    if (segment.matches(CONTROL)) return [readChip(segment, card)];
+  var parentIn = function (segment, card) {
+    if (segment.matches(CONTROL)) return readParent(segment, card, null);
     var controls = shown(segment, CONTROL);
     var isNamed = controls.length === 1 && controls[0].matches("a");
-    return controls.map(function (control) {
-      return readChip(control, card, isNamed ? segment : null);
+    return controls.flatMap(function (control) {
+      return readParent(control, card, isNamed ? segment : null);
     });
   };
 
@@ -223,15 +218,16 @@ function installNotices() {
     var asides = partsOf(segments).filter(function (segment) {
       return isMeant(segment) && (isStrip || isAside(segment));
     });
-    var chips = asides.flatMap(function (segment) {
-      return chipsOf(segment, card);
-    });
+    var parent =
+      asides.flatMap(function (segment) {
+        return parentIn(segment, card);
+      })[0] || null;
     var notice = isStrip ? null : readNotice(card, asides);
-    var isRead = chips.concat(notice || []).every(function (part) {
-      return part.items.every(isKnown);
+    var isRead = [parent, notice].every(function (part) {
+      return part === null || part.items.every(isKnown);
     });
-    return isRead && (notice || chips.length)
-      ? { chips: chips, notice: notice }
+    return isRead && (isStrip || notice || parent)
+      ? { parent: parent, notice: notice }
       : null;
   };
 
@@ -280,9 +276,10 @@ function installNotices() {
       stack && !shell.matches(PRIMARY) && shell.getBoundingClientRect();
     var state = {
       toasts: readToasts(),
-      chips: found.flatMap(function (card) {
-        return card.chips;
-      }),
+      parent:
+        found.flatMap(function (card) {
+          return card.parent || [];
+        })[0] || null,
       cards: found.flatMap(function (card) {
         return card.notice || [];
       }),
