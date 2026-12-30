@@ -28,9 +28,11 @@ struct AttentionCard: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 header
-                Text(stop.title)
-                    .font(titleFont)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let title = stop.title {
+                    Text(title)
+                        .font(titleFont)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if case .one(let entry) = stop {
                     if entry.kind == .approval, let command = entry.detail {
                         Text(command)
@@ -74,7 +76,7 @@ struct AttentionCard: View {
     private var header: some View {
         HStack(spacing: 10) {
             // The headline says the same.
-            StopTile(stop: stop, side: 27).padding(.vertical, -3)
+            StopTile(stop: stop, side: 27).padding(.top, -3)
             if let open {
                 Button(action: open) {
                     HStack(spacing: 5) {
@@ -126,17 +128,22 @@ struct AttentionChip: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 9) {
-                StopTile(stop: stop, side: 27).padding(.vertical, -3)
-                Text(stop.name).bold().frame(maxWidth: 150, alignment: .leading)
-            }
-            TimelineView(.everyMinute) { time in
-                let brief = stop.brief(at: time.date)
-                Text(brief)
-                    .accessibilityLabel(brief == stop.kind.spoken ? brief : "\(stop.kind.spoken), \(brief)")
-                    .foregroundStyle(Shade.softWords)
-                    .frame(maxWidth: 170, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            // Beside both lines, for the sign at its corner to cover neither.
+            HStack(spacing: 11) {
+                StopTile(stop: stop, side: 32)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(stop.label).bold().frame(maxWidth: 150, alignment: .leading)
+                    TimelineView(.everyMinute) { time in
+                        let brief = stop.brief(at: time.date)
+                        Text(brief)
+                            .accessibilityLabel(
+                                brief == stop.kind.spoken || stop.kind == .loose
+                                    ? brief : "\(stop.kind.spoken), \(brief)")
+                            .foregroundStyle(Shade.softWords)
+                            .frame(maxWidth: 170, alignment: .leading)
+                    }
+                }
             }
             Spacer(minLength: 0)
         }
@@ -169,7 +176,7 @@ struct OthersChip: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(paces.count == 1 ? "1 other" : "\(paces.count) others").bold()
-            Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
+            Text(Word.atWork(paces.count { $0.state == .working })).foregroundStyle(Shade.softWords)
             Spacer(minLength: 0)
         }
         .font(.body)

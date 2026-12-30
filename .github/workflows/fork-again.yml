@@ -1,0 +1,36 @@
+name: DoubbleVision again
+
+# GitHub sometimes gives up on finding a Mac for a job, and the run fails without having
+# begun. This starts such jobs again, once. GitHub only runs it as it is on main.
+
+on:
+  workflow_run:
+    workflows: [DoubbleVision, "DoubbleVision, every test"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  again:
+    name: Start again what got no Mac
+    if: github.repository == 'trieloff/bb' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24.x"
+          package-manager-cache: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: node apps/vision/Scripts/again.mjs

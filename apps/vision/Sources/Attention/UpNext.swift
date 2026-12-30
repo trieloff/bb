@@ -5,6 +5,8 @@ import Foundation
 struct UpNext: Equatable, Sendable {
     /// An automation that starts an agent. One that only runs a script wants nobody.
     struct Automation: Equatable, Identifiable, Sendable {
+        static let symbol = "clock.arrow.trianglehead.2.counterclockwise.rotate.90"
+
         let id, name: String
         let date: Date
         /// Nil if it begins a thread of its own.

@@ -5,7 +5,7 @@ import SwiftUI
 /// Vision Pro and iPad, a thread opens in a window of its own from its menu.
 ///
 ///     ThreadList(tab: .work, families: all) {
-///         Section("Working") { ThreadRows(families: working, style: .working, places: places) }
+///         Section(Word.atWork) { ThreadRows(families: working, style: .working, places: places) }
 ///     }
 struct ThreadList<Content: View>: View {
     @Environment(AppModel.self) private var model

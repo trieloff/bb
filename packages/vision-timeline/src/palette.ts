@@ -31,9 +31,18 @@ interface PaletteThread {
   updatedAt: number;
 }
 
+interface PaletteProject {
+  id: string;
+  name: string;
+  usedAt: number;
+  isPersonal: boolean;
+  isArchived: boolean;
+  coordinatorId: string | null;
+}
+
 interface PalettePlaces {
   threads: PaletteThread[];
-  projects: { id: string; name: string; usedAt: number; isPersonal: boolean }[];
+  projects: PaletteProject[];
 }
 
 interface PaletteCommand {
@@ -56,11 +65,7 @@ interface KnownThread extends PaletteThread {
   isArchived: boolean;
 }
 
-interface KnownProject {
-  id: string;
-  name: string;
-  usedAt: number;
-  isPersonal: boolean;
+interface KnownProject extends PaletteProject {
   text: Text;
 }
 
@@ -171,6 +176,7 @@ function findPlaces(
     )
     .map(({ project, hit }) => ({
       tier: hit.tier,
+      coordinatorId: project.coordinatorId,
       row: {
         kind: "project" as const,
         id: project.id,
@@ -179,12 +185,25 @@ function findPlaces(
         projectId: project.id,
         place: null,
         at: null,
-        isArchived: false,
+        isArchived: project.isArchived,
       },
     }));
-  return [...threads, ...projects].sort(
-    (left, right) => left.tier - right.tier,
-  );
+  const listed = new Set<string>();
+  return [...threads, ...projects]
+    .sort((left, right) => left.tier - right.tier)
+    .flatMap(({ tier, row }) => {
+      const own =
+        row.kind === "thread"
+          ? projects.filter(({ coordinatorId }) => coordinatorId === row.id)
+          : [];
+      const rows = own.length > 0 ? own.map((project) => project.row) : [row];
+      return rows.flatMap((one) => {
+        const key = `${one.kind} ${one.id}`;
+        if (listed.has(key)) return [];
+        listed.add(key);
+        return [{ tier, row: one }];
+      });
+    });
 }
 
 function findCommand(
@@ -231,20 +250,26 @@ function findCommands(
     .sort((left, right) => left.tier - right.tier);
 }
 
-export function searchPalette(json: string): string {
-  const question = JSON.parse(json) as PaletteQuestion;
+const isSure = ({ tier }: Found) => tier < LETTERS;
+const isOld = ({ row }: Found) => row.isArchived;
+
+function findAll(question: PaletteQuestion): {
+  places: Found[];
+  commands: Found[];
+} {
   const query = readQuery(question.query);
   const look = (forgives: boolean) => ({
     places: findPlaces(question, query, forgives),
     commands: findCommands(question, query, forgives),
   });
-  const isSure = ({ tier }: Found) => tier < LETTERS;
   const sure = look(false);
-  const { places, commands } = [...sure.places, ...sure.commands].some(isSure)
-    ? sure
-    : look(true);
+  return [...sure.places, ...sure.commands].some(isSure) ? sure : look(true);
+}
+
+export function searchPalette(json: string): string {
+  const question = JSON.parse(json) as PaletteQuestion;
+  const { places, commands } = findAll(question);
   const kept = Math.min(commands.filter(isSure).length, LEAST_COMMANDS);
-  const isOld = ({ row }: Found) => row.isArchived;
   const live = places.filter((found) => !isOld(found));
   const found = [
     ...live.slice(0, Math.max(question.most - kept, 0)),
@@ -255,5 +280,25 @@ export function searchPalette(json: string): string {
     ...found.filter(isSure),
     ...found.filter((one) => !isSure(one)),
   ].slice(0, question.most);
+  return JSON.stringify(rows.map(({ row }) => row));
+}
+
+export function searchProjects(json: string): string {
+  const question = JSON.parse(json) as Pick<
+    PaletteQuestion,
+    "server" | "query"
+  >;
+  const { places } = findAll({
+    ...question,
+    threadId: null,
+    recents: [],
+    commands: [],
+    most: 0,
+  });
+  const projects = places.filter(({ row }) => row.kind === "project");
+  const rows = [
+    ...projects.filter((found) => !isOld(found)),
+    ...projects.filter(isOld),
+  ];
   return JSON.stringify(rows.map(({ row }) => row));
 }

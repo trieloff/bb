@@ -17,6 +17,7 @@ struct MessageTable: View {
     @State private var given: Double?
     @State private var isLarge = false
     @State private var isSelecting = false
+    @Namespace private var space
     /// The row VoiceOver is at.
     @State private var heard = 0
 
@@ -52,6 +53,7 @@ struct MessageTable: View {
             } preview: {
                 lifted(fit, look)
             }
+            .grows("table", isOpen: isLarge, in: space)
             if look.isPushed || table.body.count > Self.few { enlarge }
         }
         .padding(.vertical, 4)
@@ -64,6 +66,7 @@ struct MessageTable: View {
             LargeTable(table: table)
                 .environment(\.openURL, OpenURLAction(handler: open))
                 .colours(of: sky)
+                .grown(from: "table", in: space)
         }
         .presentsSheet(isPresented: $isSelecting) {
             TextSelectionSheet(text: TableCopy(table, names: model.board.names(in: table)).markdown)

@@ -155,17 +155,17 @@ struct NumberSign: View {
         case .issues: gitHub(.issue)
         case .draft: gitHub(.pullDraft)
         case .merged: gitHub(.pullMerged)
-        case .passing: checked("checkmark.circle.fill", .pullOpen)
-        case .red: checked("xmark.circle.fill", .alarming)
+        case .passing: checked(.passed)
+        case .red: checked(.failed)
         }
     }
 
     private func gitHub(_ sign: GitHubSign) -> some View {
-        Image(sign: sign.symbol).foregroundStyle(shade(sign.shade))
+        Image(sign).foregroundStyle(shade(sign.shade))
     }
 
     /// How the checks went, at the corner of an open pull request, which makes room for it.
-    private func checked(_ symbol: String, _ shade: Shade) -> some View {
+    private func checked(_ checks: ChecksSign) -> some View {
         let badge = size * 0.6
         return gitHub(.pull)
             .padding(.trailing, badge * 0.7)
@@ -176,8 +176,8 @@ struct NumberSign: View {
             }
             .compositingGroup()
             .overlay(alignment: .bottomTrailing) {
-                Image(systemName: symbol).font(.system(size: badge, weight: .bold))
-                    .foregroundStyle(self.shade(shade))
+                Image(systemName: "\(checks.symbol).circle.fill").font(.system(size: badge, weight: .bold))
+                    .foregroundStyle(shade(checks.shade))
                     .frame(width: badge, height: badge)
                     .offset(y: badge * 0.3)
             }

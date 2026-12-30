@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  globSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -10,6 +11,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  utimesSync,
 } from "node:fs";
 import path from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
@@ -24,9 +26,11 @@ import {
 const BUILDS = path.join(CACHE, "builds");
 const MODULES = path.join(CACHE, "modules");
 const NOTE = "build.json";
-const KEPT = 2;
+const NOTE_OF_MODULES = "versions.json";
 const MOST_KEPT = 12;
+const LARGEST = 3 * 1024 ** 3;
 const DAY = 24 * 60 * 60 * 1000;
+const MODULES_KEPT = 7 * DAY;
 const BUILT_FROM = ["apps/vision", "packages"];
 
 const git = (repo, ...args) =>
@@ -188,24 +192,43 @@ function outdated(kept, now = Date.now()) {
     const own = sdksIn(folder).map((sdk) => `${sdk} ${checkout}`);
     const isLatest = own.some((name) => !covered.has(name));
     for (const name of own) covered.add(name);
-    if (index < KEPT) return false;
     return !isLatest || index >= MOST_KEPT || now - built > DAY;
   });
 }
 
-export async function clearOldBuilds() {
+function sizeOf(folder) {
+  const options = { encoding: "utf8" };
+  const size = execFileSync("/usr/bin/du", ["-sk", folder], options);
+  return Number.parseInt(size, 10) * 1024;
+}
+
+async function removeUnused(folder) {
+  const leaving = path.join(BUILDS, `.leaving-${path.basename(folder)}`);
+  renameSync(folder, leaving);
+  if ((await livingOf(usersOf(leaving))).length > 0) {
+    renameSync(leaving, folder);
+    return false;
+  }
+  rmSync(leaving, { recursive: true, force: true });
+  return true;
+}
+
+export async function clearOldBuilds(largest = LARGEST) {
   const kept = buildsKept();
   const known = new Set(kept.map(({ folder }) => folder));
   for (const name of readdirSync(BUILDS)) {
     const folder = path.join(BUILDS, name);
     if (!known.has(folder)) rmSync(folder, { recursive: true, force: true });
   }
-  for (const { folder } of outdated(kept)) {
-    const leaving = path.join(BUILDS, `.leaving-${path.basename(folder)}`);
-    renameSync(folder, leaving);
-    if ((await livingOf(usersOf(leaving))).length > 0)
-      renameSync(leaving, folder);
-    else rmSync(leaving, { recursive: true, force: true });
+  for (const { folder } of outdated(kept)) await removeUnused(folder);
+  const left = buildsKept().map(({ folder }) => ({
+    folder,
+    size: sizeOf(folder),
+  }));
+  let total = left.reduce((sum, { size }) => sum + size, 0);
+  for (const { folder, size } of left.slice(1).reverse()) {
+    if (total <= largest) break;
+    if (await removeUnused(folder)) total -= size;
   }
 }
 
@@ -232,16 +255,28 @@ export async function keepBuild({ state, checkout, sdk, products, source }) {
   return buildOf(state, [sdk]);
 }
 
-export function packagesOf(project) {
+function codeOf(folder) {
+  const files = globSync(["Package.swift", "Sources/**/*.swift"], {
+    cwd: folder,
+  }).sort();
+  if (files.length === 0) return undefined;
+  const mark = createHash("sha256");
+  for (const file of files)
+    mark.update(`\0${file}\0`).update(readFileSync(path.join(folder, file)));
+  return mark.digest("hex").slice(0, 12);
+}
+
+export function packagesOf(project, app) {
   const [, block] = /^packages:\n((?:(?: .*|#.*)?\n)+)/mu.exec(project) ?? [];
   const packages = [
     ...(block ?? "").matchAll(/^ {2}(\w+):\n((?: {4}.*\n)+)/gmu),
-  ].map(([, name, lines]) => [
-    name,
-    /^ {4}(?:revision|exactVersion|version|from|branch): *(\S+)/mu.exec(
-      lines,
-    )?.[1],
-  ]);
+  ].map(([, name, lines]) => {
+    const [, key, value] =
+      /^ {4}(revision|exactVersion|version|from|branch|path): *(\S+)/mu.exec(
+        lines,
+      ) ?? [];
+    return [name, key === "path" ? codeOf(path.join(app, value)) : value];
+  });
   if (packages.length === 0 || packages.some(([, version]) => !version))
     throw new Error("Can't read the packages' versions in project.yml");
   return Object.fromEntries(packages);
@@ -255,30 +290,50 @@ export function versionsFor(app) {
   const [, swift] = /Apple Swift version ([^\n]+)/u.exec(compiler) ?? [];
   if (!swift) throw new Error("Can't tell the version of Swift");
   const project = readFileSync(path.join(app, "project.yml"), "utf8");
-  return { ...packagesOf(project), swift };
+  return { ...packagesOf(project, app), swift };
 }
 
-export const modulesFor = (platform) => path.join(MODULES, platform);
+const digestOf = (text) =>
+  createHash("sha256").update(text).digest("hex").slice(0, 8);
+
+export function modulesFor(platform, versions) {
+  const mark = digestOf(JSON.stringify(Object.entries(versions).sort()));
+  return path.join(MODULES, `${platform}-${mark}`);
+}
 
 const modulesIn = (folder) =>
   readdirSync(folder)
-    .filter((name) => name.endsWith(".swiftmodule"))
+    .filter((name) => /\.(?:swiftmodule|framework)$/u.test(name))
     .filter((name) => !name.startsWith("BBVision"));
 
 function isWhole(module) {
+  const { name, ext } = path.parse(module);
+  if (ext === ".framework")
+    return isWhole(path.join(module, "Modules", `${name}.swiftmodule`));
   if (!existsSync(module)) return false;
   if (!statSync(module).isDirectory()) return statSync(module).size > 0;
   return readdirSync(module).some(
     (name) =>
-      name.endsWith(".swiftmodule") &&
+      /\.swift(?:module|interface)$/u.test(name) &&
       statSync(path.join(module, name)).size > 0,
   );
+}
+
+function clearOldModules(now = Date.now()) {
+  for (const name of readdirSync(MODULES)) {
+    if (!/^[a-z]+-[0-9a-f]{8}(?:\.new|\.old)?$/u.test(name)) continue;
+    const folder = path.join(MODULES, name);
+    const note = path.join(folder, NOTE_OF_MODULES);
+    const { mtimeMs } = statSync(existsSync(note) ? note : folder);
+    if (now - mtimeMs > MODULES_KEPT)
+      rmSync(folder, { recursive: true, force: true });
+  }
 }
 
 export function keepModules(platform, products, versions) {
   const modules = modulesIn(products);
   if (modules.length === 0) throw new Error(`No modules in ${products}`);
-  const folder = modulesFor(platform);
+  const folder = modulesFor(platform, versions);
   const [draft, old] = [`${folder}.new`, `${folder}.old`];
   for (const rest of [draft, old])
     rmSync(rest, { recursive: true, force: true });
@@ -289,25 +344,22 @@ export function keepModules(platform, products, versions) {
       path.join(products, module),
       path.join(draft, module),
     ]);
-  writeWhole(path.join(draft, "versions.json"), { versions, modules });
+  writeWhole(path.join(draft, NOTE_OF_MODULES), { versions, modules });
   if (existsSync(folder)) renameSync(folder, old);
   renameSync(draft, folder);
   rmSync(old, { recursive: true, force: true });
+  clearOldModules();
 }
 
 export function lackOfModules(platform, versions) {
-  const folder = modulesFor(platform);
-  const note = readNote(path.join(folder, "versions.json"));
-  if (!note?.modules?.length) return "The packages' modules are missing";
-  const gone = note.modules.filter((name) => !isWhole(path.join(folder, name)));
+  const folder = modulesFor(platform, versions);
+  const note = path.join(folder, NOTE_OF_MODULES);
+  const { modules } = readNote(note) ?? {};
+  if (!modules?.length)
+    return "For these versions, the packages' modules are missing";
+  const gone = modules.filter((name) => !isWhole(path.join(folder, name)));
   if (gone.length > 0) return `Missing of the packages: ${gone.join(", ")}`;
-  const others = Object.keys({ ...note.versions, ...versions }).filter(
-    (name) => note.versions[name] !== versions[name],
-  );
-  if (others.length === 0) return null;
-  return `The packages' modules are of another version: ${others
-    .map(
-      (name) => `${name} ${note.versions[name]} instead of ${versions[name]}`,
-    )
-    .join(", ")}`;
+  const now = new Date();
+  utimesSync(note, now, now);
+  return null;
 }

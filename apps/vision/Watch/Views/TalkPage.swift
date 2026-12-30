@@ -111,7 +111,7 @@ private struct LiveTalk: View {
     @ViewBuilder
     private var subject: some View {
         if let stop {
-            Button(action: goToCard) { soft(stop.title) }
+            Button(action: goToCard) { soft(stop.title ?? stop.label) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("talk-subject")
         } else if let mate = desk.mate(about: line.subject), let headline = mate.headline {
@@ -182,7 +182,7 @@ private struct LiveTalk: View {
                         deed.text, systemImage: deed.isDone ? "checkmark" : "exclamationmark.triangle.fill"
                     )
                     .wristFont(.small)
-                    .foregroundStyle(deed.isDone ? Shade.going : .asking)
+                    .foregroundStyle(deed.isDone ? Shade.going : .warning)
                     .lineLimit(1)
                 }
             }
@@ -284,7 +284,7 @@ struct StartBar: View {
                 withAnimation { desk.go(to: first) }
             } label: {
                 Text("\(desk.stops.count)").font(.headline).monospacedDigit()
-                    .foregroundStyle(first.kind.shade)
+                    .foregroundStyle(first.kind.shade.inWriting)
             }
             .accessibilityLabel(
                 desk.stops.count == 1 ? "1 thing waits" : "\(desk.stops.count) things wait")

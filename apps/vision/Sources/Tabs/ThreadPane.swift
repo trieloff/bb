@@ -18,6 +18,9 @@ struct ThreadPane<Page: View>: View {
         layout(
             ThreadScreen(shell: shell, thread: thread, isOnShow: isOnShow, cover: cover, look: look)
         )
+        #if targetEnvironment(macCatalyst)
+            .modifier(ClearOfInspector())
+        #endif
         .colours(of: sky)
         .transaction(value: sky) { if look.fades { $0.animation = .easeOut(duration: 0.3) } }
         .onChange(of: Beside(isOnShow: isOnShow, sky: sky), initial: true) { _, beside in

@@ -145,7 +145,7 @@ private struct SelectionActions: View {
             }
             Spacer()
             Button(
-                hasPlugin ? "Settle" : "Archive", systemImage: hasPlugin ? "checkmark" : "archivebox"
+                model.board.ending.verb, systemImage: model.board.ending.symbol
             ) { hand.archive(families, next: nil) }
             Spacer()
             Button("Reply", systemImage: "arrowshape.turn.up.left") { sheet = .reply(families) }
@@ -201,7 +201,7 @@ struct SelectionMenu: View {
                     .disabled(!families.allSatisfy { $0.isAtRest && $0.shelf.parking == nil })
             }
             Button(
-                hasPlugin ? "Settle" : "Archive", systemImage: hasPlugin ? "checkmark" : "archivebox"
+                model.board.ending.verb, systemImage: model.board.ending.symbol
             ) { hand.archive(families, next: nil) }
         }
         PinAllButton(families: families, hand: hand)

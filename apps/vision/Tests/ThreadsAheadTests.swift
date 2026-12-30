@@ -165,8 +165,9 @@ struct ThreadsAheadTests {
                 conversation.readBefore = { board.thread(id)?.readAt }
                 return conversation
             }
+            // When the Mac's memory runs short, it would rest for longer than a test waits.
             ahead = ThreadsAhead(
-                conversations: conversations, board: board, profileID: "ahead", supply: { .init() })
+                conversations: conversations, board: board, profileID: "ahead", supply: { .init() }, pressure: nil)
             await board.refresh()
             ahead.order(.list(.work)) { ["thr_a", "thr_b", "thr_c"] }
             places.tab = .work

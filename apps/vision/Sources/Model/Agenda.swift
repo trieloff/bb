@@ -7,6 +7,9 @@ import Observation
 final class Agenda {
     typealias Item = UpNext.Automation
 
+    /// The clock alone means later.
+    nonisolated static let symbol = UpNext.Automation.symbol
+
     /// The next one first.
     private(set) var items: [Item] = []
 

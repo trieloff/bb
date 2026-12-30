@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Views in a list that keep their own menus, drags and drops. A list takes those from all
 /// it has and gives them to its rows as a whole, so a row with several cards would have the
@@ -8,32 +9,115 @@ import SwiftUI
 /// SwiftUI opens no menus in here, so they're UIKit's. That one is the host's own and not
 /// its content's, so it stays open when what's below it changes.
 struct OwnHost<Content: View>: UIViewControllerRepresentable {
+    /// What can be dropped here. Without it, that's for the content to say.
+    var carried: Carried?
     /// What's held at a place, if there's anything with a menu.
     let held: @MainActor (_ place: CGPoint, _ size: CGSize) -> HeldPart?
     @ViewBuilder let content: Content
 
-    func makeCoordinator() -> HoldMenus { HoldMenus(held: held) }
+    /// While the list hasn't made room yet for one more row, the first one stays in place, and
+    /// with it what a finger is over.
+    struct Kept: View {
+        let content: Content
 
-    func makeUIViewController(context: Context) -> UIHostingController<Content> {
-        let host = UIHostingController(rootView: content)
+        var body: some View { content.frame(minHeight: 0, alignment: .top) }
+    }
+
+    @MainActor
+    final class Coordinator {
+        let menus: HoldMenus
+        let drops = Drops()
+
+        init(menus: HoldMenus) { self.menus = menus }
+    }
+
+    private var kept: Kept { Kept(content: content) }
+
+    func makeCoordinator() -> Coordinator { Coordinator(menus: HoldMenus(held: held)) }
+
+    func makeUIViewController(context: Context) -> UIHostingController<Kept> {
+        let host = UIHostingController(rootView: kept)
         host.view.backgroundColor = .clear
+        // The list hears of it when the cards need another row.
+        host.sizingOptions = .intrinsicContentSize
         // It's laid out within what the list keeps clear of.
         host.safeAreaRegions = []
-        host.view.addInteraction(UIContextMenuInteraction(delegate: context.coordinator))
+        host.view.addInteraction(UIContextMenuInteraction(delegate: context.coordinator.menus))
+        if carried != nil { host.view.addInteraction(UIDropInteraction(delegate: context.coordinator.drops)) }
         return host
     }
 
-    func updateUIViewController(_ host: UIHostingController<Content>, context: Context) {
-        context.coordinator.held = held
-        host.rootView = content
+    func updateUIViewController(_ host: UIHostingController<Kept>, context: Context) {
+        context.coordinator.menus.held = held
+        context.coordinator.drops.carried = carried
+        host.rootView = kept
     }
 
     func sizeThatFits(
-        _ proposal: ProposedViewSize, uiViewController host: UIHostingController<Content>, context: Context
+        _ proposal: ProposedViewSize, uiViewController host: UIHostingController<Kept>, context: Context
     ) -> CGSize? {
         guard let width = proposal.width, width > 0, width.isFinite else { return nil }
         let size = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
         return CGSize(width: width, height: size.height)
+    }
+}
+
+/// What's done with what someone drags here.
+struct Carried {
+    let type: UTType
+    /// Whether it has just come or is on its way.
+    let move: @MainActor (_ place: CGPoint, _ size: CGSize) -> Void
+    let leave: @MainActor () -> Void
+    /// It was let go, here or, after `leave`, elsewhere.
+    let drop: @MainActor () -> Void
+}
+
+/// The system tells an app that's busy that a drag has left when it was let go, or tells it
+/// nothing. So it isn't asked what happened, only where the finger was when the drag ended.
+@MainActor
+final class Drops: NSObject, UIDropInteractionDelegate {
+    fileprivate var carried: Carried?
+    private var isDone = false
+
+    func dropInteraction(_ interaction: UIDropInteraction, canHandle session: any UIDropSession) -> Bool {
+        carried.map { session.hasItemsConforming(toTypeIdentifiers: [$0.type.identifier]) } ?? false
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnter session: any UIDropSession) {
+        isDone = false
+        follow(session, over: interaction.view)
+    }
+
+    func dropInteraction(
+        _ interaction: UIDropInteraction, sessionDidUpdate session: any UIDropSession
+    ) -> UIDropProposal {
+        follow(session, over: interaction.view)
+        return UIDropProposal(operation: .move)
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidExit session: any UIDropSession) {
+        follow(session, over: interaction.view)
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, performDrop session: any UIDropSession) {
+        end(session, over: interaction.view)
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidEnd session: any UIDropSession) {
+        end(session, over: interaction.view)
+    }
+
+    private func follow(_ session: any UIDropSession, over view: UIView?) {
+        guard let view, let carried, !isDone else { return }
+        let place = session.location(in: view)
+        if view.bounds.contains(place) { carried.move(place, view.bounds.size) } else { carried.leave() }
+    }
+
+    private func end(_ session: any UIDropSession, over view: UIView?) {
+        guard !isDone else { return }
+        follow(session, over: view)
+        isDone = true
+        carried?.drop()
     }
 }
 

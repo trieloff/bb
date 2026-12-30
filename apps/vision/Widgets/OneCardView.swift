@@ -242,12 +242,12 @@ struct OneCardBody: View {
         let left = things.count { !$0.isTicked }
         return VStack(alignment: .leading, spacing: 5) {
             Header(
-                symbol: "checklist", shade: shade(Attention.Entry.Kind.loose.shade), isLoud: true,
-                name: "For you", headline: "For you",
-                place: asOf?.moment(from: entry.date, for: locale) ?? "\(left)", tone: tone
+                symbol: Attention.Entry.Kind.loose.symbol, shade: shade(Attention.Entry.Kind.loose.shade), isLoud: true,
+                name: Word.forYou(left), headline: Word.forYou(left),
+                place: asOf?.moment(from: entry.date, for: locale), tone: tone
             )
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("For you, \(Attention.Stop.things(left))")
+            .accessibilityLabel(Word.forYou(left))
             Things(things: things, isSmall: isSmall, tone: tone)
         }
         .padding(cardMargins)
@@ -291,11 +291,11 @@ struct OneCardBody: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Header(
                             symbol: AttentionSymbol.calm, shade: shade(.going),
-                            name: calm.name ?? "Nothing for you",
-                            headline: calm.name ?? "Nothing for you",
+                            name: calm.name ?? Word.nothing,
+                            headline: calm.name ?? Word.nothing,
                             place: isSmall ? nil : time, tone: tone)
                         VStack(alignment: .leading, spacing: 1) {
-                            if calm.name != nil { Text("Nothing for you").lineLimit(1) }
+                            if calm.name != nil { Text(Word.nothing).lineLimit(1) }
                             if let more { Text(more).lineLimit(lines).privacySensitive() }
                             if isSmall { Text(time).monospacedDigit().lineLimit(1) }
                         }
@@ -406,10 +406,10 @@ private struct Header: View {
                     .padding(.trailing, 4)
             } else {
                 // The sign stays while the device is locked.
-                Image(systemName: symbol).foregroundStyle(shade).widgetAccentable()
+                Image(systemName: symbol).signed(in: shade).widgetAccentable()
                     .privacySensitive(false)
             }
-            Text(name).foregroundStyle(isLoud ? shade : tone.words).widgetAccentable(isLoud)
+            Text(name).foregroundStyle(isLoud ? shade.inWriting : tone.words).widgetAccentable(isLoud)
                 .fixedSize(horizontal: !isCut, vertical: false)
             Spacer(minLength: 4)
             if let place {
@@ -835,7 +835,7 @@ private struct SignAndNumber: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(face.count.map { "\($0) waiting" } ?? face.spoken)
+        .accessibilityLabel(face.count.map { Word.waiting($0) } ?? face.spoken)
     }
 
     private var symbol: String { face.count == nil ? face.symbol : AttentionSymbol.queue }
@@ -850,7 +850,7 @@ private struct AfarCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Image(systemName: face.symbol).font(.system(size: isSmall ? 40 : 46, weight: .semibold))
-                    .foregroundStyle(shade)
+                    .signed(in: shade)
                 Spacer()
                 if let count = face.count, count > 1 {
                     Text("\(count)").font(.system(size: 40, weight: .bold)).monospacedDigit()
@@ -959,7 +959,7 @@ extension OneCardFace {
         case .sent(let given, _, _): given.words
         case .ticked: "Done"
         case .trouble(let trouble): trouble.words
-        case .calm: "Nothing for you"
+        case .calm: Word.nothing
         case .silent: "No news"
         case .needs(let need): need.words
         }

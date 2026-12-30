@@ -134,15 +134,6 @@ struct SideTab: Identifiable, Equatable, Sendable {
         ])
     }
 
-    static func fixed(plugin: String, tab: String) -> SideTab? {
-        SideTab([
-            "id": .string("plugin-fixed:\(plugin):\(tab)"), "kind": "plugin-fixed",
-            "pluginId": .string(plugin), "tabId": .string(tab),
-        ])
-    }
-
-    static let info = fixed(plugin: "bb--core", tab: "info")
-
     static func panel(plugin: String, action: String, title: String, params: String) -> SideTab? {
         SideTab([
             "id": .string(id("plugin-panel", "\(plugin):\(action):\(params)")),

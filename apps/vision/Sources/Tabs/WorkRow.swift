@@ -63,7 +63,7 @@ private struct WorkRow: View {
             }
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .overlay(alignment: .topLeading) { NewsDot(isOn: family.isUnread) }
+        .marksNews(family.isUnread, y: 10.5)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(thread.title)
@@ -142,29 +142,14 @@ private struct WorkRow: View {
     }
 
     private func spoken(_ state: String?, _ figures: [ThreadFigure]) -> String {
-        ([family.isUnread ? "Unread" : nil, family.isWorking ? "Working" : nil, state?.nonEmpty, place, time]
+        ([family.isUnread ? Word.unread : nil, family.isWorking ? Word.working : nil, state?.nonEmpty, place, time]
             + figures.map(\.spoken))
             .compactMap(\.self).joined(separator: ", ")
     }
 }
 
-/// Says that a row has something new. In the middle of its first line, before all
-/// that's in line.
-struct NewsDot: View {
-    let isOn: Bool
-
-    var body: some View {
-        Circle()
-            .fill(Shade.inWords.inRow)
-            .frame(width: 9, height: 9)
-            .opacity(isOn ? 1 : 0)
-            .offset(x: -13.5, y: 6)
-    }
-}
-
 /// Whom a thread works for, and to the right as many of its numbers as there's room for.
 private struct FittingFigures: View {
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var needsMoreThanColour
     let place: String
     let figures: [ThreadFigure]
 
@@ -185,11 +170,9 @@ private struct FittingFigures: View {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     if let symbol = figure.symbol {
                         Image(sign: symbol).imageScale(.small)
-                            .foregroundStyle(figure.shade.inRow)
+                            .signedInRow(figure.shade)
                     }
-                    if figure.isBroken, needsMoreThanColour {
-                        Image(systemName: "xmark").imageScale(.small).foregroundStyle(figure.shade.inRow)
-                    }
+                    if let checks = figure.checks { ChecksBadge(sign: checks, progress: figure.progress) }
                     ForEach(Array(figure.pieces.enumerated()), id: \.offset) { _, piece in
                         Text(piece.text).foregroundStyle((piece.shade ?? .softWords).inRow)
                     }

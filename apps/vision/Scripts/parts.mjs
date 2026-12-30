@@ -22,7 +22,7 @@ export function selectionOf({ named, all, leftOut = [], part, unitTests }) {
   const isOurs = (_, index) => !part || index % part.of === part.part - 1;
   const isLeft = (test) => !leftOut.includes(test);
   if (named.length > 0) {
-    const only = named.filter(isLeft).filter(isOurs);
+    const only = named.filter(isOurs).filter(isLeft);
     if (only.length === 0) throw new Error("There's no test in this part.");
     return { only, skip: leftOut };
   }
@@ -30,7 +30,7 @@ export function selectionOf({ named, all, leftOut = [], part, unitTests }) {
   const alsoOut = isWithoutUnits
     ? leftOut.filter((test) => all.includes(test))
     : leftOut;
-  const ours = part ? all.filter(isLeft).filter(isOurs) : all;
+  const ours = all.filter(isOurs);
   return {
     only: [],
     skip: [
