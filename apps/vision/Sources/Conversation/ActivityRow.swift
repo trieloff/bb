@@ -125,12 +125,13 @@ struct TitleLine: View {
             if part.element.isStrong { segment.inlinePresentationIntent = .stronglyEmphasized }
             text += segment
         }
-        return Text(text)
+        return Text(text).foregroundStyle(Shade.softWords)
     }
 
-    private func colour(of segment: TimelineTitle.Segment) -> Color {
+    /// Nil for the soft grey.
+    private func colour(of segment: TimelineTitle.Segment) -> Color? {
         if title.tone == .warning { return .orange }
-        return segment.isStrong && !isQuiet && segment.accent == nil ? .primary : .secondary
+        return segment.isStrong && !isQuiet && segment.accent == nil ? .primary : nil
     }
 }
 
@@ -140,9 +141,9 @@ private struct NoteText: View {
     var body: some View {
         switch note {
         case .text(let text, let isBad):
-            Text(text).foregroundStyle(isBad ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
+            Text(text).foregroundStyle(isBad ? AnyShapeStyle(.red) : AnyShapeStyle(Shade.softWords))
         case .since(let date):
-            Text(date, style: .timer).monospacedDigit().foregroundStyle(.tertiary)
+            Text(date, style: .timer).monospacedDigit().foregroundStyle(Shade.softWords)
                 .accessibilityLabel("since \(date.when(from: .now, in: .sentence))")
         case .diff(let added, let removed):
             HStack(spacing: 4) {

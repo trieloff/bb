@@ -71,7 +71,7 @@ struct WorkItem: View {
                             }
                         }
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Shade.softWords)
                     }
                     Spacer(minLength: 0)
                     if let id = item.stopId {
@@ -87,7 +87,7 @@ struct WorkItem: View {
                 }
             }
             ForEach(item.notes, id: \.self) { note in
-                Text(model.board.told(note)).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+                Text(model.board.told(note)).font(.footnote).foregroundStyle(Shade.softWords).textSelection(.enabled)
                     .learnsNames(in: note)
             }
             ForEach(Array(item.bodies.enumerated()), id: \.offset) { _, body in
@@ -117,7 +117,7 @@ private struct ChildRow: View {
                             .font(.footnote)
                             .foregroundStyle(
                                 standing.asks
-                                    ? AnyShapeStyle(Shade.words) : AnyShapeStyle(.secondary))
+                                    ? AnyShapeStyle(Shade.words) : AnyShapeStyle(Shade.softWords))
                             .accessibilityHidden(true)
                     }
                 }

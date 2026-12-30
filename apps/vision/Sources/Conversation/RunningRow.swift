@@ -61,7 +61,7 @@ struct RunningRow: View {
                 }
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .frame(minHeight: Self.height)
             .contentShape(.rect)
         }
@@ -85,7 +85,7 @@ struct RunningRow: View {
                     .accessibilityHidden(true)
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .frame(minHeight: conversation.working == nil ? Reach.hand : 32, alignment: .leading)
             .contentShape(.rect.inset(by: -6))
         }

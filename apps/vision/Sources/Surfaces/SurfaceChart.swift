@@ -78,7 +78,7 @@ struct SurfaceChartView: View {
             if data.xs.isEmpty, isWaiting {
                 Color.clear.frame(height: height)
             } else if data.xs.isEmpty {
-                Text("No data").font(.subheadline).foregroundStyle(.secondary)
+                Text("No data").font(.subheadline).foregroundStyle(Shade.softWords)
             } else {
                 chart
                 if hasLegend { legend }

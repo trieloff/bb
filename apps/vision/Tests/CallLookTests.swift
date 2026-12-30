@@ -14,14 +14,25 @@ struct CallLookTests {
 
     @Test(arguments: [
         #"{"kind":"threads","did":"told","threads":[{"id":"thr_a","title":null}],"text":"Hello"}"#,
-        #"{"kind":"decision","summary":"a","items":[{"kind":"loose","text":"b","options":[],"recommended":null,"images":[],"state":"handedBack","answer":null}],"isReplaced":false}"#,
-        #"{"kind":"snooze","until":1800000000000,"pull":"https://github.com/example/demo/pull/1"}"#,
+        #"{"kind":"decision","summary":"a","items":[{"kind":"loose","text":"b","options":[],"recommended":null,"images":[],"context":[],"state":"handedBack","answer":null}],"isReplaced":false}"#,
+        #"{"kind":"snooze","until":1800000000000,"pull":"https://github.com/example/demo/pull/1","isAgain":true,"woke":{"at":1800000000000,"by":"pull","what":"New review"}}"#,
         #"{"kind":"github","did":"sent","items":[{"sort":"issue","number":1,"repo":null,"title":null}],"folder":"demo"}"#,
         #"{"kind":"results","of":"checks","passed":1,"failed":0,"running":2,"skipped":0,"failures":[]}"#,
         #"{"kind":"commit","subject":"a","files":null,"added":0,"removed":0,"branch":null}"#,
         #"{"kind":"automation","did":"changed","id":"auto_a","name":null,"schedule":null,"next":null}"#,
         #"{"kind":"status","headline":"a"}"#,
         #"{"kind":"search","query":"a","pages":[{"title":"b","url":"https://example.com"}]}"#,
+        #"{"kind":"page","did":"read","pages":[{"url":"https://example.com","title":null}],"asked":"a"}"#,
+        #"{"kind":"commits","items":[{"subject":"a","at":null}],"count":2}"#,
+        #"{"kind":"copy","branch":null,"ahead":1,"behind":0,"changed":2,"added":0,"deleted":0,"conflicts":0,"folder":"a"}"#,
+        #"{"kind":"changes","files":[{"path":"a/b.ts","added":1,"removed":2}],"count":1,"added":1,"removed":2}"#,
+        #"{"kind":"build","of":"types","isFailed":true,"errors":1,"warnings":0,"problems":[{"place":"a.ts:1","text":"b"}]}"#,
+        #"{"kind":"file","path":"a/b.ts","skill":null,"about":null,"from":4,"others":[],"lines":["a"]}"#,
+        #"{"kind":"tickets","items":[{"title":"a","customer":null,"channel":null,"platform":"slack","isResolved":null,"isUrgent":false,"url":null}],"count":1}"#,
+        #"{"kind":"secret","did":"read","name":"a","vault":null}"#,
+        #"{"kind":"answer","host":"a.com","path":"/","status":200,"method":"GET","fields":[{"name":"a","value":"b"}]}"#,
+        #"{"kind":"download","name":"a.zip","host":"a.com"}"#,
+        #"{"kind":"several","parts":[{"sign":"python","name":"python3","look":null},{"sign":null,"name":"","look":{"kind":"status","headline":"a"}}]}"#,
     ])
     func reads(_ look: String) throws {
         #expect(try content(look).look != nil)
@@ -71,7 +82,7 @@ struct CallLookTests {
             summary: "Two things",
             items: states.enumerated().map { index, item in
                 .init(
-                    kind: item.0, text: "Item \(index)", options: ["A", "B"], recommended: nil, images: [],
+                    kind: item.0, text: "Item \(index)", options: ["A", "B"], recommended: nil, images: [], context: [],
                     state: item.1, answer: nil)
             }, isReplaced: isReplaced)
     }

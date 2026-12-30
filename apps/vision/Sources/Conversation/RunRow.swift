@@ -74,7 +74,7 @@ struct CallCard: View {
             }
         }
         .frame(width: Self.width(call, scale, in: column), height: Self.height(scale), alignment: .top)
-        .task(id: Need(version: call.version, card: cardOnShow)) {
+        .task(id: Need(version: call.version, card: cardOnShow, latest: latestRow)) {
             guard call.hasContent else { return }
             if let content = await conversation.content(of: call), !Task.isCancelled {
                 latest = content
@@ -102,6 +102,13 @@ struct CallCard: View {
     private struct Need: Equatable {
         let version: String
         let card: Date?
+        let latest: String?
+    }
+
+    /// What comes next wakes the thread up, which only the rows after it tell.
+    private var latestRow: String? {
+        guard case .snooze(let snooze) = content?.look, snooze.woke == nil else { return nil }
+        return conversation.entries.last?.id
     }
 
     /// Once its card is gone, only the thread has what the person said to it.
@@ -149,7 +156,7 @@ struct CallCard: View {
                 : text.attributed(strong: .code(.caption, isStrong: true))
         )
         .font(.code(.caption))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .modifier(Screenful(isEnd: isEnd))
@@ -185,15 +192,15 @@ struct CallTitle: View {
                 .foregroundStyle(.primary)
             Spacer(minLength: 4)
             HStack(spacing: 5) {
-                if let note = call.note { Text(note).foregroundStyle(noteColor) }
+                if let note = call.note { Text(note).foregroundStyle(noteShade) }
                 if call.added > 0 { Text(verbatim: "+\(call.added)").foregroundStyle(ink(.green)) }
                 if call.removed > 0 { Text(verbatim: "−\(call.removed)").foregroundStyle(ink(.red)) }
                 if call.state == .running {
-                    Text(Date(milliseconds: call.startedAt), style: .timer).foregroundStyle(.secondary)
+                    Text(Date(milliseconds: call.startedAt), style: .timer).foregroundStyle(Shade.softWords)
                         .accessibilityHidden(true)
                 } else if let length = call.length {
                     Text(length, format: .units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Shade.softWords)
                 }
             }
             .font(.caption)
@@ -216,11 +223,11 @@ struct CallTitle: View {
         }
     }
 
-    private var noteColor: Color {
+    private var noteShade: Shade {
         switch call.state {
-        case .failed: ink(.red)
-        case .waiting: ink(.yellow)
-        default: .secondary
+        case .failed: Shade(ink(.red))
+        case .waiting: Shade(ink(.yellow))
+        default: .softWords
         }
     }
 

@@ -59,7 +59,7 @@ struct SurfaceNote: View {
             Text(words)
         }
         .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Shade.softWords)
         .fixedSize(horizontal: false, vertical: true)
     }
 }

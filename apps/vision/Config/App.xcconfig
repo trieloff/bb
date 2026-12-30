@@ -8,8 +8,8 @@ BB_VISION_SHORT_NAME = DoubbleV
 BB_VISION_ICON_NAME = $(BB_VISION_DISPLAY_NAME)
 BB_VISION_ICON_NAME[sdk=iphone*] = $(BB_VISION_SHORT_NAME)
 BB_VISION_ICON_NAME[sdk=watch*] = $(BB_VISION_SHORT_NAME)
-// "Car" once Apple has allowed the app in CarPlay; see README.md.
-BB_VISION_IPHONE_ENTITLEMENTS = App
+// "App" in Local.xcconfig for an app that Apple hasn't allowed in CarPlay; see README.md.
+BB_VISION_IPHONE_ENTITLEMENTS = Car
 DEVELOPMENT_TEAM =
 // Where the app and its share sheet have the pairing in common. On a Mac an app group is no
 // group of the keychain's.

@@ -73,7 +73,7 @@ struct NewProjectSheet: View {
                             Text(repository.name).lineLimit(1)
                             Text(repository.path)
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Shade.softWords)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                         }

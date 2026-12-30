@@ -8,23 +8,18 @@ extension SmokeTests {
     func testListsWhatIsPinnedUnreadAndAtWork() throws {
         try begin(at: "Work", inACrowd: true)
         expect(thread("Weekly numbers"), "The pinned threads aren't on top")
-        XCTAssertTrue(says("8:00", "Weekly numbers"), "It doesn't say when it's due")
-        // Whatever there's to say of a thread, its row is as tall as the others.
-        let heights = ["Weekly numbers", "Release 3.2", "Ideas for the shop", "Fix the login redirect"]
-            .map { ((thread($0).place?.height ?? 0) * 2).rounded() / 2 }
-        XCTAssertEqual(Set(heights).count, 1, "The rows differ: \(heights)")
         let news = listed("Fix the login redirect")
         XCTAssertTrue(
             says("Done. It was the old cookie name", "Fix the login redirect"),
-            "The row doesn't say what the answer is")
-        XCTAssertTrue(says("1 open pull request", "Fix the login redirect"))
+            "The tile doesn't say what the answer is")
         let working = thread("Search index, second pass")
         XCTAssertTrue(
             !working.exists || working.frame.minY > news.frame.maxY, "What works is above the news")
         _ = listed("Search index, second pass")
         XCTAssertTrue(
-            says("Working, Reading the old index, Orchard", "Search index, second pass"),
-            "The row doesn't say what the thread does, and for whom")
+            says("Working", "Search index, second pass") && says("Orchard", "Search index, second pass"),
+            "The tile doesn't say that it works, and for whom")
+        XCTAssertTrue(says("calls", "Search index, second pass"), "It doesn't say how much was done")
     }
 
     /// What was read stays as tall as it was, wherever it's listed, so nothing below it

@@ -161,7 +161,7 @@ struct ThreadRow: View {
             Text(timeText)
                 .font(.subheadline)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Shade.softWords.inRow)
                 .fixedSize()
         }
     }
@@ -188,7 +188,7 @@ struct ThreadRow: View {
                 }
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords.inRow)
             .lineLimit(1)
             .learnsNames(in: model.board.news.steps[subject.id])
         }
@@ -233,7 +233,7 @@ struct ThreadRow: View {
                 Text(placeText).lineLimit(1)
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords.inRow)
         }
         ForEach(pulls) { PullRequestBadge(pull: $0, showsStatus: showsStatus) }
     }

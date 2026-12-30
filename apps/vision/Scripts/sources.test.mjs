@@ -25,6 +25,31 @@ test("opens sheets, popovers and covers only through Presenting.swift", () => {
   );
 });
 
+const PALE =
+  /foregroundStyle\([^\n]*\.(?:secondary|tertiary)\b|AnyShapeStyle\((?:Color)?\.(?:secondary|tertiary)\)/u;
+
+function subjectOf(lines, index) {
+  let line = index;
+  while (line > 0 && /^\s*[.)?:]/u.test(lines[line])) line -= 1;
+  return lines[line];
+}
+
+test("has no words in the system's pale greys", () => {
+  const pale = globSync("**/*.swift", { cwd: SOURCES }).flatMap((file) => {
+    const lines = readFileSync(join(SOURCES, file), "utf8").split("\n");
+    return lines.flatMap((line, index) =>
+      PALE.test(line) && /\bText\(/u.test(subjectOf(lines, index))
+        ? [`${file}:${index + 1}`]
+        : [],
+    );
+  });
+  deepEqual(
+    pale,
+    [],
+    "Use Shade.softWords, or its inRow in a list: .secondary has 3.4:1 on white, .tertiary 1.7:1. Both are only for signs.",
+  );
+});
+
 const RELEASE =
   "quickjs-amalgam.zip of https://github.com/quickjs-ng/quickjs/releases/tag/v0.18.0, SHA-256 6c05066a6b62b483e2ba0f83d7a16688c6958182b214bfd693529434cef84a9e";
 const ENGINE = {

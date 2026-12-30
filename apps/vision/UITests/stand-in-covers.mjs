@@ -98,6 +98,34 @@ const known = [
     pictures: ["a3", "c2"].map(picture),
     total: 2,
   },
+  {
+    threadId: "thr_fix_the_login_redirect",
+    hue: 62,
+    hueFrom: "picture",
+    pictures: ["c1"].map(picture),
+    total: 1,
+  },
+  {
+    threadId: "thr_retry_a_payment_that_failed",
+    hue: 243,
+    hueFrom: "picture",
+    pictures: ["b1"].map(picture),
+    total: 1,
+  },
+  {
+    threadId: "thr_search_index_second_pass",
+    hue: 150,
+    hueFrom: "picture",
+    pictures: ["a5"].map(picture),
+    total: 1,
+  },
+  {
+    threadId: "thr_release_3_2",
+    hue: 300,
+    hueFrom: "picture",
+    pictures: ["a4"].map(picture),
+    total: 1,
+  },
 ].map((cover) => ({ ...cover, turns }));
 
 const chosen = new Map();
@@ -117,7 +145,34 @@ function coverOf(cover) {
     : { ...cover, pictures, hue, hueFrom: "hand" };
 }
 
+const sinceRead = (threadId) => {
+  const seed = [...threadId].reduce(
+    (sum, letter) => (sum * 31 + letter.charCodeAt()) % 997,
+    7,
+  );
+  const bars = Array.from({ length: 60 }, (_, place) =>
+    place % (2 + (seed % 9)) === 0 ? 1 + ((place * seed) % 5) : 0,
+  );
+  return {
+    threadId,
+    since: Date.now() - 3_600_000,
+    calls: bars.reduce((sum, count) => sum + count, 0),
+    bars,
+    work: seed % 4 && {
+      commits: seed % 3,
+      added: seed * 3,
+      removed: seed % 50,
+    },
+  };
+};
+
 export const coverAnswers = {
+  listSinceRead: ({ threadIds }) => ({
+    now: Date.now(),
+    threads: threadIds
+      .map(sinceRead)
+      .map((one) => ({ ...one, work: one.work || null })),
+  }),
   listCovers: ({ threadIds }) => ({
     picturePath: "plugins/decisions/http/cover-picture",
     covers: known
