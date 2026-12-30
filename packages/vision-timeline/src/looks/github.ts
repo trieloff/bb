@@ -7,7 +7,7 @@ import {
   subcommand,
 } from "../shell.js";
 import { tidy } from "./bb.js";
-import { records } from "./records.js";
+import { type Known, records } from "./records.js";
 
 type GitHubLook = Extract<DisplayLook, { kind: "github" }>;
 type Did = GitHubLook["did"];
@@ -215,6 +215,7 @@ interface Listing {
   sort: DisplayGitHubItem["sort"];
   repo: string | null;
   isByNumber: boolean;
+  isSearch: boolean;
 }
 
 function listings(shell: Shell): Listing[] {
@@ -229,6 +230,7 @@ function listings(shell: Shell): Listing[] {
         sort: what.startsWith("pr") ? "pull" : "issue",
         repo: repo !== null && REPO.test(repo) ? repo : null,
         isByNumber: words.some((word) => word.includes(".number")),
+        isSearch: group === "search",
       },
     ];
   });
@@ -245,6 +247,18 @@ function listedIn(line: string): Pick<DisplayGitHubItem, "number" | "title"> {
   };
 }
 
+const FOUND = /^(?<repo>[\w.-]+\/[\w.-]+)\t(?<rest>#?\d{1,6}\t.*)$/u;
+
+function repoOf({ url, repository }: Known): string | null {
+  const [address] = typeof url === "string" ? addressesIn(url) : [];
+  if (address !== undefined) return address.repo;
+  const name =
+    typeof repository === "object" && repository !== null
+      ? (repository as Known).nameWithOwner
+      : null;
+  return typeof name === "string" && REPO.test(name) ? name : null;
+}
+
 export function listed(
   shell: Shell,
   output: string,
@@ -258,19 +272,23 @@ export function listed(
   const { sort } = list;
   const repo = lists.every((one) => one.repo === list.repo) ? list.repo : null;
   const known = records(output).flatMap((record): DisplayGitHubItem[] => {
-    const { number, title, url } = record;
+    const { number, title } = record;
     if (typeof number !== "number") return [];
-    const [address] = typeof url === "string" ? addressesIn(url) : [];
     return [
       {
         sort,
         number,
-        repo: address?.repo ?? repo,
+        repo: repoOf(record) ?? repo,
         title: typeof title === "string" ? tidy(title) : null,
       },
     ];
   });
   const lines = output.split("\n").flatMap((line): DisplayGitHubItem[] => {
+    const found = FOUND.exec(line)?.groups;
+    if (list.isSearch && found !== undefined) {
+      const { repo: own = null, rest = "" } = found;
+      return [{ sort, repo: own, ...listedIn(rest) }];
+    }
     const isItem =
       /^#?\d{1,6}\t/u.test(line) ||
       ((isAlone || list.isByNumber) && /^#?\d{1,6}(?=[ |])/u.test(line));
@@ -282,7 +300,10 @@ export function listed(
       item,
     ]),
   );
-  return items.size === 0
+  const isAcross = lists.some((one) => one.isSearch || one.repo !== list.repo);
+  const isUnsure =
+    isAcross && [...items.values()].some((item) => item.repo === null);
+  return items.size === 0 || isUnsure
     ? null
     : {
         kind: "github",

@@ -84,7 +84,7 @@ function nameOf(pipeline: readonly string[][]): string {
     : name;
 }
 
-function readers(row: CommandRow, isWhole: boolean): Reader[] {
+function readers(row: CommandRow, all: Shell, isWhole: boolean): Reader[] {
   const { output } = row;
   const small: Reader[] = [
     (shell) => visited(shell),
@@ -95,7 +95,8 @@ function readers(row: CommandRow, isWhole: boolean): Reader[] {
   ];
   const whole: Reader[] = [
     (shell, isAlone) => checks(shell, output) ?? ciRuns(shell, output, isAlone),
-    (shell, isAlone) => listed(shell, output, isAlone),
+    (shell, isAlone) =>
+      listed(all, output, isAlone) && listed(shell, output, isAlone),
     (shell, isAlone) => workingCopy(shell, output, isAlone, folderOf(shell)),
     (shell) => commits(shell, output, row.startedAt),
     (shell) => changes(shell, output),
@@ -138,7 +139,7 @@ function observed(
   const { pipelines } = shell;
   const isAlone =
     pipelines.filter(([words]) => words?.[0] !== "cd").length === 1;
-  const found = findings(shell, readers(row, isWhole), isAlone);
+  const found = findings(shell, readers(row, shell, isWhole), isAlone);
   const covered = new Set(found.flatMap(({ places }) => places));
   const names = new Set([...covered].map((at) => nameOf(pipelines[at] ?? [])));
   const others: Beside[] = [];
