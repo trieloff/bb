@@ -31,6 +31,44 @@ struct ScrollKeeperTests {
         }
     }
 
+    /// It's drawn on its way there, but is there: a finger finds everything in its new place.
+    @Test(.enabled(if: !UIAccessibility.isReduceMotionEnabled))
+    func glidesOnlyForWhatThePersonDid() async throws {
+        let staged = try StagedWindow(size: CGSize(width: 400, height: 600))
+        let keeper = ScrollKeeper()
+        var moment = Conversation.Moment()
+        keeper.moment = { moment }
+        staged.window.rootViewController = UIHostingController(
+            rootView: ScrollView {
+                Color.clear.frame(height: 3000).background { ScrollKeeperPlace(keeper: keeper) }
+            })
+        staged.window.isHidden = false
+        #expect(await soon { (Self.scroll(in: staged.window)?.contentSize.height ?? 0) >= 3000 })
+        let scroll = try #require(Self.scroll(in: staged.window))
+
+        /// Makes room below, and says whether it glides.
+        func glides(for room: Double) -> Bool {
+            scroll.layer.removeAllAnimations()
+            scroll.contentInset.bottom = room
+            let end = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
+            #expect(abs(scroll.bounds.minY - end) < 2, "It isn't there at once")
+            return scroll.layer.animationKeys()?.contains { $0.hasPrefix(ScrollKeeper.glideKey) } == true
+        }
+        // The first one learns how things stand.
+        _ = glides(for: 40)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!glides(for: 80), "The keyboard has its own way")
+        moment.ask = "question"
+        #expect(glides(for: 280))
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!glides(for: 80), "What comes later has nothing to do with it")
+    }
+
+    @Test(arguments: [(0.5, false), (60.0, true), (-300.0, true), (400.0, false)])
+    func glidesNoFurtherThanWhatIsMade(way: Double, glides: Bool) {
+        #expect(ScrollKeeper.glides(by: way, in: 600) == glides)
+    }
+
     private static func scroll(in view: UIView) -> UIScrollView? {
         view as? UIScrollView ?? view.subviews.lazy.compactMap(scroll).first
     }
