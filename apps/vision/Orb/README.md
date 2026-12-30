@@ -72,3 +72,14 @@ swiftc -O -parse-as-library OrbRenderer.swift tools/*.swift -o "$tool"
 
 In a tinted widget keep the picture in full colour (`widgetAccentedRenderingMode(.fullColor)`), or its light and
 dark go.
+
+## What the talk is about
+
+The metal mirrors it: `OrbSubject` has two colours and mostly a picture. Without a subject the orb has the
+icon's light, to the pixel. `OrbSubject.surroundings` makes the picture from up to three, 40 px square: evenly bright,
+soft, and what's grey in it takes the thread's colour. `OrbSubject.pair` puts the last and the present one side by
+side, as the shader takes one picture; `melt` goes from one to the other in 1.1 s. Muted and ended mirror nothing.
+
+Where there's no shader, `orb maps . <dir>` writes for each of CarPlay's 120 moving frames how much of each colour
+and which place of the picture every pixel has. `OrbPaint.frame` puts a subject in, on any thread and without
+the GPU.

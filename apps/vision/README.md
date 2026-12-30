@@ -922,6 +922,9 @@ the talk goes on whatever the app shows.
   card and what's said get their room first (`TalkRoom`): the orb takes what they leave, and
   without enough for it, it's small beside the time. [Orb](Orb/README.md) has its shapes, times
   and colours for every surface.
+- `OrbAbout` reads what the talk is about, once for a window, and leaves it in `PageTalk.mirrored`
+  for every orb: the metal mirrors the thread's pictures, or its drawing, in its colours. About no
+  thread, or one of another server than the one in view, it has the icon's light.
 - `TalkStage` puts the full view, `TalkView`, where the device has room for it. On Apple
   Vision Pro that's a window of its own (`TalkWindow.swift`), to put anywhere in the room.
   visionOS forgets that place once the talk is over and the window is gone. What's on its card

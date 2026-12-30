@@ -1,7 +1,8 @@
-// swiftc -O -parse-as-library OrbRenderer.swift tools/*.swift -o /tmp/…/orb
+// swiftc -O -parse-as-library OrbRenderer.swift OrbSubject.swift OrbPaint.swift tools/*.swift -o /tmp/…/orb
 //   orb tokens .         writes OrbTokens.h and OrbState.swift from orb.json
 //   orb frames . <dir>   writes CarPlay's frames as HEIC with alpha, 300 px
 //   orb watch . <dir>    writes the watch's pictures (watch.swift)
+//   orb maps . <dir>     writes what OrbPaint needs to put a subject into those frames without the GPU
 //   orb check .          seams, steps, edges, sizes and times
 import CoreGraphics
 import Foundation
@@ -39,6 +40,18 @@ struct Tool {
             }
             return
         }
+        if words[1] == "maps" {
+            let folder = URL(fileURLWithPath: words[3])
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for (name, state) in states where state.loop > 0 {
+                for index in 0..<state.frames {
+                    try write(
+                        map(renderer, name, index, ground),
+                        to: folder.appending(path: String(format: "%@-%02d.heic", name, index)))
+                }
+            }
+            return
+        }
         var all = 0
         for (name, state) in states {
             let frames = (0..<state.frames).map {
@@ -59,6 +72,54 @@ struct Tool {
                 "; GPU at 900 px", String(format: "%.2f ms", renderer.seconds * 1000))
         }
         print(all, "frames,", all * 300 * 300 * 4 / 1_000_000, "MB at 2x,", all * 450 * 450 * 4 / 1_000_000, "MB at 3x")
+    }
+
+    static func write(_ picture: CGImage, to file: URL) throws {
+        guard let out = CGImageDestinationCreateWithURL(file as CFURL, "public.heic" as CFString, 1, nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        CGImageDestinationAddImage(out, picture, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        guard CGImageDestinationFinalize(out) else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    /// The metal's colour is a sum: so much of the colour above, so much of the one below, so
+    /// much white, and so much of one place of the picture. Drawn with a pure red above, a pure
+    /// green below and a picture that says where it is, the shader tells all of these itself.
+    static func map(_ renderer: OrbRenderer, _ name: String, _ index: Int, _ day: Double) -> CGImage {
+        let side = 300
+        func plain(_ colour: (Int, Int) -> (UInt8, UInt8, UInt8)) -> CGImage {
+            let n = OrbSubject.side
+            var pixels = [UInt8]()
+            for y in 0..<n { for x in 0..<n { let c = colour(x, y); pixels += [c.0, c.1, c.2, 255] } }
+            return OrbPaint.image(pixels, side: n)!
+        }
+        let black = OrbSubject(above: [1, 0, 0], below: [0, 1, 0], picture: plain { _, _ in (0, 0, 0) })
+        let scale = 255 / Double(OrbSubject.side)
+        let ramp = OrbSubject(
+            above: .zero, below: .zero,
+            picture: plain { x, y in (UInt8((Double(x) + 0.5) * scale), UInt8((Double(y) + 0.5) * scale), 255) })
+        let light = bytes(renderer.frame(index, of: name, side: side, day: day, about: black)!)
+        let seen = bytes(renderer.frame(index, of: name, side: side, day: day, about: ramp)!)
+        var parts = [[UInt8]](repeating: .init(repeating: 0, count: side * side), count: OrbPaint.parts)
+        for i in 0..<side * side {
+            let k = i * 4
+            let white = Int(light[k + 2])
+            let share = Int(seen[k + 2]) - white
+            parts[0][i] = UInt8(max(0, Int(light[k]) - white))
+            parts[1][i] = UInt8(max(0, Int(light[k + 1]) - white))
+            parts[2][i] = UInt8(white)
+            parts[3][i] = light[k + 3]
+            parts[4][i] = UInt8(max(0, share))
+            for part in 0..<2 {
+                parts[5 + part][i] = share < 2 ? 128 : UInt8(min(255, max(0, (Int(seen[k + part]) - white) * 255 / share)))
+            }
+        }
+        // One below the other and grey, as a picture's colours are kept more coarsely than its light.
+        return CGImage(
+            width: side, height: side * parts.count, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side,
+            space: CGColorSpace(name: CGColorSpace.genericGrayGamma2_2)!, bitmapInfo: [],
+            provider: CGDataProvider(data: Data(parts.joined()) as CFData)!, decode: nil, shouldInterpolate: false,
+            intent: .defaultIntent)!
     }
 
     static func bytes(_ picture: CGImage) -> [UInt8] { Array(picture.dataProvider!.data! as Data) }

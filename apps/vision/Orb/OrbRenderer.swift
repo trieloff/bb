@@ -2,6 +2,11 @@ import CoreGraphics
 import Foundation
 import Metal
 
+#if canImport(BBVision)
+    // In the app's tests, which draw what the app has.
+    @testable import BBVision
+#endif
+
 /// orb.json, as far as drawing needs it.
 struct OrbSpec: Decodable {
     struct State: Decodable {
@@ -32,7 +37,9 @@ struct OrbSpec: Decodable {
     var prelude: String {
         var lines = [
             "#include <metal_stdlib>", "using namespace metal;", "#define vec2 float2", "#define vec3 float3",
-            "#define vec4 float4",
+            "#define vec4 float4", "#define Picture texture2d<half>",
+            "inline float3 pictureAt(Picture picture, float2 at) {",
+            "    return float3(picture.sample(sampler(filter::linear, address::clamp_to_edge), at).rgb);", "}",
         ]
         for (name, state) in states.sorted(by: { $0.key < $1.key }) {
             lines.append("#define LOOP_\(name.uppercased()) \(max(state.loop, 1))")
@@ -95,6 +102,18 @@ struct OrbLook {
     var small: Float = 0
     var early = SIMD4<Float>()
     var late = SIMD4<Float>()
+    var above = SIMD4<Float>()
+    var below = SIMD4<Float>()
+    var aboveBefore = SIMD4<Float>()
+    var belowBefore = SIMD4<Float>()
+    var melt: Float = 1
+
+    /// What the metal mirrors, and what it did before; nil for the icon's light.
+    mutating func mirror(_ subject: OrbSubject?, after before: OrbSubject? = nil, melt: Double = 1) {
+        (above, below) = (subject?.top ?? .zero, subject?.bottom ?? .zero)
+        (aboveBefore, belowBefore) = (before?.top ?? .zero, before?.bottom ?? .zero)
+        self.melt = Float(melt)
+    }
 
     /// The level now and at the seven moments before.
     mutating func hear(_ level: (Double) -> Double, at time: Double, spacing: Double = 0.045) {
@@ -134,9 +153,10 @@ final class OrbRenderer {
 
             kernel void draw(constant Orb &o [[buffer(0)]], constant float &zoom [[buffer(1)]],
                              device uchar4 *out [[buffer(2)]], constant uint &side [[buffer(3)]],
+                             Picture about [[texture(0)]],
                              uint2 at [[thread_position_in_grid]]) {
                 float2 p = (float2(at) + 0.5) / float(side) * 2.0 - 1.0;
-                float4 c = saturate(orb(o, float2(p.x, -p.y) / zoom));
+                float4 c = saturate(orb(o, float2(p.x, -p.y) / zoom, about));
                 out[at.y * side + at.x] = uchar4(round(c * 255.0));
             }
             """
@@ -145,7 +165,28 @@ final class OrbRenderer {
         pipeline = try device.makeComputePipelineState(function: function)
     }
 
+    private var about: (any MTLTexture)?
+
+    /// The two pictures side by side, as from `OrbSubject.pair`.
+    func hang(_ pictures: CGImage?) {
+        about = nil
+        let (width, height) = (pictures?.width ?? 2, pictures?.height ?? 1)
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        if let pictures, let space = CGColorSpace(name: CGColorSpace.sRGB) {
+            CGContext(
+                data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )?.draw(pictures, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        let look = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
+        about = device.makeTexture(descriptor: look)
+        about?.replace(
+            region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: bytes, bytesPerRow: width * 4)
+    }
+
     func picture(_ look: OrbLook, side: Int, zoom: Double = 1) -> CGImage? {
+        if about == nil { hang(nil) }
         var look = look
         var zoom = Float(zoom)
         var pixels = UInt32(side)
@@ -158,6 +199,7 @@ final class OrbRenderer {
         encoder.setBytes(&zoom, length: 4, index: 1)
         encoder.setBuffer(out, offset: 0, index: 2)
         encoder.setBytes(&pixels, length: 4, index: 3)
+        encoder.setTexture(about, index: 0)
         encoder.dispatchThreads(
             MTLSize(width: side, height: side, depth: 1),
             threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
@@ -176,19 +218,26 @@ final class OrbRenderer {
     }
 
     /// One frame of a state's loop, as CarPlay plays it.
-    func frame(_ index: Int, of name: String, side: Int, day: Double, zoom: Double = 1, small: Double = 0)
-        -> CGImage?
-    {
+    func frame(
+        _ index: Int, of name: String, side: Int, day: Double, zoom: Double = 1, small: Double = 0,
+        about subject: OrbSubject? = nil
+    ) -> CGImage? {
         guard let state = spec.states[name] else { return nil }
-        return picture(
-            loopLook(state, at: state.loop * Double(index) / Double(state.frames), day, small), side: side,
-            zoom: zoom)
+        hang(OrbSubject.pair(nil, subject))
+        var look = loopLook(state, at: state.loop * Double(index) / Double(state.frames), day, small)
+        look.mirror(subject)
+        return picture(look, side: side, zoom: zoom)
     }
 
     /// The one picture that says the state without moving.
-    func still(_ name: String, side: Int, day: Double, zoom: Double = 1, small: Double = 0) -> CGImage? {
+    func still(
+        _ name: String, side: Int, day: Double, zoom: Double = 1, small: Double = 0, about subject: OrbSubject? = nil
+    ) -> CGImage? {
         guard let state = spec.states[name] else { return nil }
-        return picture(loopLook(state, at: state.loop * state.still, day, small), side: side, zoom: zoom)
+        hang(OrbSubject.pair(nil, subject))
+        var look = loopLook(state, at: state.loop * state.still, day, small)
+        look.mirror(subject)
+        return picture(look, side: side, zoom: zoom)
     }
 
     private func loopLook(_ state: OrbSpec.State, at time: Double, _ day: Double, _ small: Double)
