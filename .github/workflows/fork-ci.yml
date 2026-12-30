@@ -65,6 +65,9 @@ jobs:
             # Without the list, everything runs.
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files?per_page=100" \
               --jq '.[] | .filename, .previous_filename // empty' > "$files" || : > "$files"
+            # It may be ready by now, if that came right after a push.
+            DRAFT="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .draft || echo "$DRAFT")"
+            export DRAFT
           fi
           # A pull request that was up to date has tested just what's there after its merge.
           tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
