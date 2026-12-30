@@ -731,7 +731,8 @@ back. `push/samples` is what both sides read in their tests.
 
 The app also says whether it's an iPhone, an iPad or an Apple Vision Pro (`kind`), so that the
 plugin counts only what's for that one. An older plugin refuses that, and gets the same without
-it. For a device that didn't say, everything counts.
+it. For a device that didn't say, everything counts. The plugin knows the Mac, too, but a Mac
+has neither widgets nor a Live Activity, so it has no token to hand over.
 
 While a device is registered, the plugin looks at the Decisions plugin every 30 seconds,
 and sends only what would look different:
