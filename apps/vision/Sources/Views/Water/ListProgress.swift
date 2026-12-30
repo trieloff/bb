@@ -37,6 +37,8 @@ final class ListRuler {
         var ends = Ends(band: end, rows: [])
         for (index, rows) in sections.enumerated() {
             let section = band.section + 1 + index
+            // While one selects several, those that share a row have one each.
+            let rows = list.isEditing ? rows.flatMap { Array(repeating: 1, count: $0) } : rows
             // Some lists have the heading as a row.
             let first = list.numberOfItems(inSection: section) - rows.count
             guard first == 0 || first == 1 else { return nil }
