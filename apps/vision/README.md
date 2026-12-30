@@ -1608,6 +1608,11 @@ but VoiceOver still says it in full.
 
 [The concepts](docs/concepts/README.md) show which words and signs each thing has now.
 
+Second lines, times and all other words that stand back are in `Shade.softWords`, or its
+`inRow` in a list one can choose from. It has 6.4:1 or more on every ground and is stronger with
+Increase Contrast. The system's `.secondary` and `.tertiary` are for signs alone: in light they
+have 3.4:1 and 1.7:1 on white. `Scripts/sources.test.mjs` finds them on a `Text`.
+
 ## Signs
 
 They're Apple's SF Symbols, and one means one thing: a gear is work, sliders are

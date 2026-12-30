@@ -113,7 +113,7 @@ struct LinkFace: View {
                 Text(previews.site(of: url))
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .lineLimit(1)
             Text(previews.title(of: url, or: call?.title))
                 .font(.subheadline.bold())
@@ -123,7 +123,7 @@ struct LinkFace: View {
             } else if let description = preview?.description, call == nil || !hasPicture {
                 Text(description)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Shade.softWords)
                     .lineLimit(preview?.code == nil ? nil : 3)
             }
             if let code = preview?.code { CodeFace(code: code) }
@@ -210,7 +210,7 @@ struct GitHubFace: View {
                 }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .lineLimit(1)
             Text(preview.title)
                 .font((isComment ? Font.footnote : .subheadline).bold())
@@ -222,7 +222,7 @@ struct GitHubFace: View {
             } else {
                 Text(preview.description ?? "")
                     .font(isComment ? .subheadline : .footnote)
-                    .foregroundStyle(isComment ? .primary : .secondary)
+                    .foregroundStyle(isComment ? Shade.words : .softWords)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             if let labels = github.labels, !labels.isEmpty { names(of: labels) }
@@ -244,7 +244,7 @@ struct GitHubFace: View {
             }
         }
         .font(.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Shade.softWords)
         .lineLimit(1)
     }
 
@@ -280,7 +280,7 @@ struct GitHubFace: View {
                 if github.type == "repository", let language = preview.detail { Text(language) }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .lineLimit(1)
         }
     }
@@ -350,7 +350,7 @@ struct CodeFace: View {
                     VStack(alignment: .trailing, spacing: 2) {
                         ForEach(lines.indices, id: \.self) { Text(String(from + $0)) }
                     }
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Shade.softWords)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(lines.indices, id: \.self) { Text(lines[$0]) }
@@ -387,7 +387,7 @@ struct PostFace: View {
                 portrait
                 VStack(alignment: .leading, spacing: 0) {
                     Text(post.name).font(.subheadline.bold())
-                    if let handle = post.handle { Text(handle).font(.caption).foregroundStyle(.secondary) }
+                    if let handle = post.handle { Text(handle).font(.caption).foregroundStyle(Shade.softWords) }
                 }
                 Spacer(minLength: 0)
                 if let sign {
@@ -406,7 +406,7 @@ struct PostFace: View {
             if let quote = post.quote, !hasPhoto {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(quote.name).fontWeight(.semibold).lineLimit(1)
-                    Text(quote.text).foregroundStyle(.secondary).lineLimit(2)
+                    Text(quote.text).foregroundStyle(Shade.softWords).lineLimit(2)
                 }
                 .font(.caption)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -435,7 +435,7 @@ struct PostFace: View {
                     .clipShape(.rect(cornerRadius: 9))
                     .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.separator, lineWidth: 0.5) }
             } else if !footnote.isEmpty {
-                Text(footnote).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(footnote).font(.caption).foregroundStyle(Shade.softWords).lineLimit(1)
             }
         }
         .multilineTextAlignment(.leading)
@@ -456,7 +456,7 @@ struct PostFace: View {
                 if let face {
                     Image(uiImage: face).resizable().scaledToFill()
                 } else {
-                    Text(post.name.prefix(1).uppercased()).font(.subheadline.bold()).foregroundStyle(.secondary)
+                    Text(post.name.prefix(1).uppercased()).font(.subheadline.bold()).foregroundStyle(Shade.softWords)
                 }
             }
             .clipShape(.circle)

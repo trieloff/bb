@@ -106,7 +106,7 @@ struct ConversationFile: View {
                 }
                 Text(file.name).lineLimit(1).truncationMode(.middle)
                 if let size = file.sizeBytes {
-                    Text(Int64(size), format: .byteCount(style: .file)).foregroundStyle(.secondary)
+                    Text(Int64(size), format: .byteCount(style: .file)).foregroundStyle(Shade.softWords)
                 }
             }
             .font(.footnote)

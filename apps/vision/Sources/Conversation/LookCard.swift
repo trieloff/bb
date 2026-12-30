@@ -136,7 +136,7 @@ struct LookFrame<Content: View>: View {
                         .background(ink == nil ? AnyShapeStyle(.clear) : AnyShapeStyle(note.shade), in: .capsule)
                 }
                 if call.state == .running {
-                    Text(Date(milliseconds: call.startedAt), style: .timer).foregroundStyle(.secondary)
+                    Text(Date(milliseconds: call.startedAt), style: .timer).foregroundStyle(Shade.softWords)
                 }
                 Image(systemName: "apple.terminal").foregroundStyle(.tertiary)
             }

@@ -156,7 +156,7 @@ struct CallCard: View {
                 : text.attributed(strong: .code(.caption, isStrong: true))
         )
         .font(.code(.caption))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .modifier(Screenful(isEnd: isEnd))
@@ -192,15 +192,15 @@ struct CallTitle: View {
                 .foregroundStyle(.primary)
             Spacer(minLength: 4)
             HStack(spacing: 5) {
-                if let note = call.note { Text(note).foregroundStyle(noteColor) }
+                if let note = call.note { Text(note).foregroundStyle(noteShade) }
                 if call.added > 0 { Text(verbatim: "+\(call.added)").foregroundStyle(ink(.green)) }
                 if call.removed > 0 { Text(verbatim: "−\(call.removed)").foregroundStyle(ink(.red)) }
                 if call.state == .running {
-                    Text(Date(milliseconds: call.startedAt), style: .timer).foregroundStyle(.secondary)
+                    Text(Date(milliseconds: call.startedAt), style: .timer).foregroundStyle(Shade.softWords)
                         .accessibilityHidden(true)
                 } else if let length = call.length {
                     Text(length, format: .units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Shade.softWords)
                 }
             }
             .font(.caption)
@@ -223,11 +223,11 @@ struct CallTitle: View {
         }
     }
 
-    private var noteColor: Color {
+    private var noteShade: Shade {
         switch call.state {
-        case .failed: ink(.red)
-        case .waiting: ink(.yellow)
-        default: .secondary
+        case .failed: Shade(ink(.red))
+        case .waiting: Shade(ink(.yellow))
+        default: .softWords
         }
     }
 

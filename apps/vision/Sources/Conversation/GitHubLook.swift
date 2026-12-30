@@ -184,7 +184,7 @@ struct GitHubLook: View {
             LookSign(symbol: subject.symbol, shade: subject.shade)
         } words: {
             Text(subject.title ?? subject.name).font(.subheadline.bold()).lineLimit(4)
-            Text(subject.title == nil ? " " : subject.name).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            Text(subject.title == nil ? " " : subject.name).font(.footnote).foregroundStyle(Shade.softWords).lineLimit(1)
             if let sign = subject.sign {
                 HStack(spacing: 8) {
                     Text(sign.word).foregroundStyle(sign.shade)
@@ -201,7 +201,7 @@ struct GitHubLook: View {
             Button { subject.url.map { openURL($0) } ?? open() } label: {
                 HStack(spacing: 8) {
                     Image(sign: subject.symbol).foregroundStyle(subject.shade).frame(width: 20)
-                    Text(verbatim: "#\(subject.item.number)").monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                    Text(verbatim: "#\(subject.item.number)").monospacedDigit().foregroundStyle(Shade.softWords).fixedSize()
                     Text(subject.title ?? " ").fontWeight(.semibold)
                     Spacer(minLength: 0)
                     if let checks = subject.checks { ChecksBadge(sign: checks, progress: subject.progress) }
@@ -222,7 +222,7 @@ struct GitHubLook: View {
                         Image(sign: subject.symbol).foregroundStyle(subject.shade).frame(width: 22)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(subject.title ?? subject.name).font(.footnote.bold())
-                            Text(subject.title == nil ? " " : subject.name).font(.caption).foregroundStyle(.secondary)
+                            Text(subject.title == nil ? " " : subject.name).font(.caption).foregroundStyle(Shade.softWords)
                         }
                         .lineLimit(1)
                         Spacer(minLength: 0)
@@ -237,7 +237,7 @@ struct GitHubLook: View {
                 Button(action: open) {
                     Text("\(subjects.count - shown.count) more")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Shade.softWords)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .padding(.horizontal, GalleryCard.margin)
                         .contentShape(.rect)

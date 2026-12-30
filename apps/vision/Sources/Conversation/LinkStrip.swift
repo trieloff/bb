@@ -223,7 +223,7 @@ private struct PullActions: View {
             case .sent(let action, let waits):
                 Text(waits ? "Asked, after this turn" : "Asked")
                     .accessibilityLabel("Asked to \(action.rawValue)\(waits ? " after this turn" : "")")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Shade.softWords)
             case .failed(let reason): Text(reason).foregroundStyle(Shade.alarming)
             case nil:
                 if previews.wishes?.prActions == true {

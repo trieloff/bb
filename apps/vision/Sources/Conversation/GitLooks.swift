@@ -20,7 +20,7 @@ struct LookRows<Item, Row: View>: View {
             }
             if shown.count < total {
                 Text("\(total - shown.count) more")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Shade.softWords)
                     .frame(maxHeight: .infinity)
             }
         }
@@ -72,7 +72,7 @@ struct CommitsLook: View {
                     Spacer(minLength: 0)
                     if let at = item.at {
                         Text(Date(milliseconds: at).when(from: Date(milliseconds: call.startedAt), hasClock: false))
-                            .font(.caption).foregroundStyle(.secondary).fixedSize()
+                            .font(.caption).foregroundStyle(Shade.softWords).fixedSize()
                     }
                 }
             }
@@ -98,7 +98,7 @@ struct CopyLook: View {
                     Rectangle().fill(.fill.quaternary).overlay {
                         VStack(spacing: 6) {
                             if look.ahead > 0 { Text(verbatim: "↑\(look.ahead)").foregroundStyle(Shade.pullOpen) }
-                            if look.behind > 0 { Text(verbatim: "↓\(look.behind)").foregroundStyle(.secondary) }
+                            if look.behind > 0 { Text(verbatim: "↓\(look.behind)").foregroundStyle(Shade.softWords) }
                         }
                         .font(.title2.bold())
                         .monospacedDigit()
@@ -124,7 +124,7 @@ struct CopyLook: View {
                     .font(.subheadline)
                 }
                 if look.branch != nil, let folder = look.folder {
-                    Text(folder).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    Text(folder).font(.footnote).foregroundStyle(Shade.softWords).lineLimit(1)
                 }
             }
         }

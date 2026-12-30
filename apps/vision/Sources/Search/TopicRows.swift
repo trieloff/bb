@@ -87,7 +87,7 @@ struct TopicRow: View {
     private func words(_ size: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(topic.name).lineLimit(2)
-            Text(size).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            Text(size).font(.subheadline).foregroundStyle(Shade.softWords.inRow).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -140,7 +140,7 @@ struct SuggestionSections: View {
                     Text(suggestion.text).lineLimit(1)
                     Spacer(minLength: 0)
                     Text(Topic.count(suggestion.threads, "thread"))
-                        .font(.subheadline).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                        .font(.subheadline).monospacedDigit().foregroundStyle(Shade.softWords.inRow).fixedSize()
                 }
             } icon: {
                 Image(systemName: suggestion.topic.map { SearchToken($0).symbol } ?? "magnifyingglass")

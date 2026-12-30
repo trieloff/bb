@@ -38,7 +38,7 @@ struct SnoozeLook: View {
                 Text(time).font(.title2.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                 if woke != nil, look.woke?.by != .time {
                     Text("Until \(planned.when(from: start, in: .sentence))")
-                        .font(.footnote).strikethrough().foregroundStyle(.secondary).lineLimit(1)
+                        .font(.footnote).strikethrough().foregroundStyle(Shade.softWords).lineLimit(1)
                 }
                 if let pull {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -165,7 +165,7 @@ struct ResultsLook: View {
                     .font(.subheadline)
                 }
                 ForEach(look.failures, id: \.self) { name in
-                    Text(name).font(.code(.caption)).foregroundStyle(.secondary).lineLimit(2)
+                    Text(name).font(.code(.caption)).foregroundStyle(Shade.softWords).lineLimit(2)
                 }
             }
         }
@@ -213,10 +213,10 @@ struct CommitLook: View {
             } words: {
                 Text(look.subject).font(.subheadline.bold()).lineLimit(4)
                 if let files = look.files {
-                    Text(files == 1 ? "1 file" : "\(files) files").font(.footnote).foregroundStyle(.secondary)
+                    Text(files == 1 ? "1 file" : "\(files) files").font(.footnote).foregroundStyle(Shade.softWords)
                 }
                 if let branch = look.branch {
-                    Text(branch).font(.code(.caption)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    Text(branch).font(.code(.caption)).foregroundStyle(Shade.softWords).lineLimit(1).truncationMode(.middle)
                 }
             }
         }
@@ -269,7 +269,7 @@ struct AutomationLook: View {
                 if let schedule = look.schedule { Text(schedule).font(.footnote).lineLimit(2) }
                 if let next {
                     Text("\(look.did == .created ? "First" : "Next") \(next)")
-                        .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                        .font(.footnote).foregroundStyle(Shade.softWords).lineLimit(2)
                 }
             }
         }
@@ -321,7 +321,7 @@ struct SearchLook: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(page.title).font(.footnote.bold())
                             Text(page.url.host()?.replacing(/^www\./, with: "") ?? "")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(Shade.softWords)
                         }
                         .lineLimit(1)
                         .padding(.horizontal, GalleryCard.margin)

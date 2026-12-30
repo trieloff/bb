@@ -7,6 +7,8 @@ struct Shade: ShapeStyle, Equatable {
     let glass: Color
     /// What it's for, if a thread has a colour of its own for that.
     private var accent: Accent?
+    /// Instead of it with Increase Contrast, light, dark and on glass.
+    private var strong: [Color]?
 
     private struct Accent: Equatable {
         let role: KeyPath<Accents, Shade> & Sendable
@@ -28,8 +30,24 @@ struct Shade: ShapeStyle, Equatable {
         return shade
     }
 
+    /// With Increase Contrast it's as here, as the system's own greys are stronger then.
+    fileprivate func stronger(_ light: Color, dark: Color, glass: Color) -> Self {
+        var shade = self
+        shade.strong = [light, dark, glass]
+        return shade
+    }
+
     func resolve(in environment: EnvironmentValues) -> Color {
-        color(in: environment.colorScheme, environment.accents)
+        let shade = environment.colorSchemeContrast == .increased ? increased : self
+        return shade.color(in: environment.colorScheme, environment.accents)
+    }
+
+    /// As it is with Increase Contrast.
+    var increased: Self {
+        guard let strong else { return self }
+        var shade = Self(strong[0], dark: strong[1], glass: strong[2])
+        shade.accent = accent
+        return shade
     }
 
     func color(in scheme: ColorScheme, _ accents: Accents?) -> Color {
@@ -51,6 +69,7 @@ struct Shade: ShapeStyle, Equatable {
         var shade = Self(
             light.opacity(opacity), dark: dark.opacity(opacity), glass: glass.opacity(opacity))
         shade.accent = accent.map { .init(role: $0.role, opacity: $0.opacity * opacity) }
+        shade.strong = strong?.map { $0.opacity(opacity) }
         return shade
     }
 }
@@ -89,8 +108,11 @@ extension Color {
 /// The colours of what waits and of who works, each legible on its ground.
 extension Shade {
     static let words = Shade(.black, dark: .white)
+    /// Second lines, times and all other words that stand back. The system's `.secondary` is
+    /// too pale for words in light, and only for signs.
     static let softWords = Shade(
-        .black.opacity(0.66), dark: .white.opacity(0.72), glass: .white.opacity(0.86))
+        .black.opacity(0.66), dark: .white.opacity(0.72), glass: .white.opacity(0.86)
+    ).stronger(.black.opacity(0.8), dark: .white.opacity(0.88), glass: .white.opacity(0.95))
     static let hairline = Shade(
         .black.opacity(0.12), dark: .white.opacity(0.16), glass: .white.opacity(0.2))
     static let hollow = Shade(

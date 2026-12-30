@@ -24,7 +24,7 @@ struct ProjectRow: View {
             }
             Text(place)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Shade.softWords.inRow)
                 .lineLimit(1, reservesSpace: true)
                 .truncationMode(.middle)
         }

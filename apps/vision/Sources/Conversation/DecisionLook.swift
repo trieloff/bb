@@ -31,7 +31,7 @@ struct DecisionLook: View {
                         await context(of: question, on: shown)
                     }
                 } else if decision.items.isEmpty {
-                    Text(decision.summary).font(.subheadline).foregroundStyle(.secondary)
+                    Text(decision.summary).font(.subheadline).foregroundStyle(Shade.softWords)
                 } else {
                     ForEach(decision.items.prefix(4).indices, id: \.self) { StepInSmall(item: decision.items[$0]) }
                 }
@@ -147,7 +147,7 @@ private struct QuestionInSmall: View {
                         Image(systemName: isChosen(option) ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(isChosen(option) ? AnyShapeStyle(Shade.going) : AnyShapeStyle(.tertiary))
                         Text(option)
-                            .foregroundStyle(isChosen(option) || item.answer == nil ? .primary : .secondary)
+                            .foregroundStyle(isChosen(option) || item.answer == nil ? Shade.words : .softWords)
                         if option == item.recommended {
                             Image(systemName: "star.fill").imageScale(.small).foregroundStyle(.tertiary)
                         }
@@ -155,7 +155,7 @@ private struct QuestionInSmall: View {
                     .lineLimit(1)
                 }
                 if item.options.count > shown.count {
-                    Text("\(item.options.count - shown.count) more").foregroundStyle(.secondary)
+                    Text("\(item.options.count - shown.count) more").foregroundStyle(Shade.softWords)
                 }
             }
             .font(.footnote)
@@ -190,7 +190,7 @@ private struct OptionPicture: View {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    Text(option).font(.caption).foregroundStyle(.secondary).padding(4)
+                    Text(option).font(.caption).foregroundStyle(Shade.softWords).padding(4)
                 }
             }
             .clipShape(Self.shape)
@@ -214,7 +214,7 @@ private struct StepInSmall: View {
             Image(systemName: symbol)
                 .foregroundStyle(item.state == .open ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Shade.going))
             Text(item.text)
-                .foregroundStyle(item.state == .open ? .primary : .secondary)
+                .foregroundStyle(item.state == .open ? Shade.words : .softWords)
                 .lineLimit(2)
         }
         .font(.footnote)
