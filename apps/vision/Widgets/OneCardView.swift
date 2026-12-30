@@ -741,12 +741,12 @@ private struct SmallNext: View {
     let tone: Tone
 
     var body: some View {
-        // Large letters take the room of the bars.
+        // As many bars as there's room for; large letters take all of it.
         ViewThatFits(in: .vertical) {
-            ForEach([true, false], id: \.self) { hasBars in
-                VStack(alignment: .leading, spacing: hasBars ? 8 : 2) {
+            ForEach((0...min(4, next.runs.count)).reversed(), id: \.self) { bars in
+                VStack(alignment: .leading, spacing: bars > 0 ? 6 : 2) {
                     NextTime(next: next, now: now, tone: tone)
-                    if hasBars { TimeLine(next: next, now: now, size: .small, tone: tone) }
+                    if bars > 0 { TimeLine(next: next, now: now, size: .small, tone: tone, most: bars) }
                     Spacer(minLength: 0)
                     NumberRow(kinds: OneCardNumber.ofThreads, numbers: desk.numbers, tone: tone)
                 }
@@ -770,6 +770,8 @@ private struct NextTime: View {
                     Text(time(mark.date)).font(.largeTitle.weight(.semibold)).monospacedDigit()
                         .minimumScaleFactor(0.6)
                         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        // Digits have nothing below the line.
+                        .padding(.vertical, -4)
                         .accessibilityHidden(true)
                     Text(mark.names.joined(separator: ", ")).font(.footnote)
                         .foregroundStyle(tone.softWords)
