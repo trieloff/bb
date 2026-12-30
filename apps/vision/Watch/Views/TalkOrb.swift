@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// What the talk does, as a drop of liquid metal whose skin is the voice.
+/// What the talk does, as a drop of liquid metal whose skin is the voice. It has the colour of the
+/// thread the talk is about.
 struct TalkOrb: View {
     @Environment(OpenLine.self) private var line
+    @Environment(WristDesk.self) private var desk
     @Environment(\.accessibilityReduceMotion) private var isStill
     @WristDown private var isDim
     @State private var reel = OrbReel()
@@ -12,6 +14,7 @@ struct TalkOrb: View {
 
     var body: some View {
         let state = OrbState(line)
+        let tint = desk.hue(about: line.subject).map { OrbTint(hue: $0) } ?? .icon
         let isHeld = isStill || isDim
         // What doesn't move still has to become so.
         let isResting = isHeld || (!state.moves && settled == state)
@@ -19,11 +22,12 @@ struct TalkOrb: View {
             let layers = reel.layers(
                 of: state, at: isResting ? nil : time.date.timeIntervalSinceReferenceDate,
                 // Speech lies low between silence and as loud as can be.
-                level: min(1, line.level.squareRoot() * 1.3))
+                level: min(1, line.level.squareRoot() * 1.3), tint: tint)
             ZStack {
                 // Added up, a fade lets nothing through.
                 ForEach(layers.indices, id: \.self) { place in
                     Image(decorative: layers[place].picture, scale: 2).resizable()
+                        .tinted(layers[place].tint)
                         .opacity(layers[place].share * light)
                         .blendMode(.plusLighter)
                 }
@@ -37,6 +41,7 @@ struct TalkOrb: View {
             try? await Task.sleep(for: .seconds(OrbReel.change))
             if !Task.isCancelled { settled = state }
         }
+        .task(id: line.subject?.threadID) { await desk.learnHue(about: line.subject) }
         .accessibilityElement()
         .accessibilityLabel(state.title)
         .accessibilityIdentifier("talk-orb")

@@ -71,6 +71,11 @@ private actor FakeServer: WristServer {
             """.utf8)
     }
 
+    func cover(of threadID: String) throws -> Data {
+        log.append("cover \(threadID)")
+        return Data(#"{"result": {"covers": [{"threadId": "\#(threadID)", "hue": 300, "pictures": []}]}}"#.utf8)
+    }
+
     /// One issue of Harbor's and one of Lantern's.
     func workList() throws -> Data {
         guard hasWork else { throw ServerLink.Failure.status(404) }
@@ -173,6 +178,28 @@ struct WristDeskTests {
         #expect(ContinuousClock.now - began < .seconds(10))
         #expect(await server.log == ["picture \(hash)"], "It wasn't asked for")
         #expect(try entry(desk, "a").shown.picture == hash && !Thumbnails.has(hash))
+    }
+
+    @Test func knowsTheColourOfWhatTheTalkIsAbout() async {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        await server.hang(on: "none")
+        let desk = WristDesk(kept: Kept(folder: folder))
+        desk.pictureTime = .milliseconds(10)
+        desk.attach(server)
+        await desk.refresh()
+        let harbor = OpenLine.Subject(threadID: "thr_harbor")
+        #expect(desk.hue(about: nil) == nil && desk.hue(about: harbor) == 40)
+        // It needn't be asked for, and it stays when the card goes.
+        await desk.learnHue(about: harbor)
+        await server.set([])
+        await desk.refresh()
+        #expect(desk.hue(about: harbor) == 40)
+        let worker = OpenLine.Subject(threadID: "thr_worker")
+        #expect(desk.hue(about: worker) == nil)
+        await desk.learnHue(about: worker)
+        await desk.learnHue(about: worker)
+        #expect(desk.hue(about: worker) == 300)
+        #expect(await server.log.filter { $0.hasPrefix("cover") } == ["cover thr_worker"])
     }
 
     /// As a tap on the face or on the iPhone's Live Activity does.
