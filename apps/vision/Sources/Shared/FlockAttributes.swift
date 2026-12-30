@@ -65,18 +65,22 @@ struct FlockState: Codable, Hashable, Sendable {
         struct Cover: Codable, Hashable, Sendable {
             let hue: Int
             var picture: String?
-            /// In seconds since 1970. The thread's texture goes by it.
+            /// In seconds since 1970. An older server has nothing else for the drawing to go by.
             var createdAt: Int?
+            /// Those it's written in, in tenths.
+            var languages: [String: Int]?
 
             init?(_ look: ThreadLook?) {
                 guard let look else { return nil }
                 (hue, picture) = (look.hue, look.picture)
                 createdAt = look.createdAt.map { Int($0 / 1000) }
+                languages = look.languages?.tenths
             }
 
             func look(of threadID: String) -> ThreadLook {
                 ThreadLook(
-                    threadID: threadID, hue: hue, picture: picture, createdAt: createdAt.map { Double($0) * 1000 })
+                    threadID: threadID, hue: hue, picture: picture, createdAt: createdAt.map { Double($0) * 1000 },
+                    languages: languages.map(Languages.init(tenths:)))
             }
         }
 

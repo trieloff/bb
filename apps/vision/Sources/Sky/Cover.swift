@@ -24,6 +24,8 @@ struct Cover: Codable, Equatable, Sendable {
     /// When the thread was created, in milliseconds since 1970; nil if the plugin is too old to
     /// say.
     var createdAt: Double?
+    /// What it's written in; nil if the plugin is too old to say.
+    var languages: Languages?
 
     /// The thread's own, with its thumbnail and what's behind its bar first. A project's would be
     /// the same in all its threads, so a thread has a drawing of its own instead.

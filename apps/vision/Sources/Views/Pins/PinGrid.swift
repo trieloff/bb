@@ -364,7 +364,7 @@ private struct PinButtonCard: View {
             PinCard(
                 face: PinFace(
                     name: thread.title.withoutCoordinator, hue: cover.hue,
-                    texture: board.texture(of: thread.id), outline: Outline(threadID: thread.id),
+                    drawing: board.drawing(of: thread.id),
                     picture: cover.own.first?.hash, water: water, sign: sign, isWorking: family.isWorking),
                 isSelected: isSelected)
         }

@@ -34,11 +34,15 @@ struct AttentionTests {
         // The card has the coordinator's name, so it has its picture, too.
         #expect(known.shown == ThreadLook(threadID: "thr_c", hue: 40, picture: "ab12"))
         // Without a date it's one of the first three textures, as in the app.
-        #expect(known.shown.texture == .print)
+        #expect(known.shown.drawing.texture == .print)
         let new = try queue(#""covers":[{"threadId":"thr_c","hue":40,"picture":null,"createdAt":1798675200000}],"#)
-        #expect(new.shown.texture == .wash)
+        #expect(new.shown.drawing.texture == .wash)
         let onLockScreen = FlockState.Thing.Cover(new.shown)?.look(of: "thr_c")
         #expect(onLockScreen == new.shown)
+        let written = try queue(
+            #""covers":[{"threadId":"thr_c","hue":40,"picture":null,"createdAt":1000,"languages":[{"name":"go","share":0.5},{"name":"sql","share":0.5},{"name":"cobol","share":0.1}]}],"#)
+        #expect(written.shown.drawing.parts.map(\.tenths) == [5, 5])
+        #expect(FlockState.Thing.Cover(written.shown)?.look(of: "thr_c") == written.shown)
         // An older server doesn't say it, and then it's the colour of the project's name.
         let older = try queue("")
         #expect(older.shown == ThreadLook(threadID: "thr_c", name: "Garden", isAlone: true))

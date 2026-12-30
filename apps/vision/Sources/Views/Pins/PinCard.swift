@@ -13,8 +13,7 @@ struct PinFace: Hashable {
     let name: String
     let hue: Int
     /// What it has behind the water; without it that's only its colour.
-    var texture: Texture?
-    var outline = Outline.peak
+    var drawing: ThreadDrawing?
     /// Its first own picture, by its hash.
     var picture: String?
     /// Nil if nothing was open, or a server doesn't say what was.
@@ -71,15 +70,15 @@ struct PinCard: View {
 
     var body: some View {
         let isPlain = contrast == .increased
-        let texture = isPlain || reducesTransparency ? nil : face.texture
+        let drawing = isPlain || reducesTransparency ? nil : face.drawing
         let ground = CardGround(
-            hue: face.hue, isDarker: isPlain || reducesTransparency, hasArt: texture != nil)
+            hue: face.hue, isDarker: isPlain || reducesTransparency, hasArt: drawing != nil)
         GeometryReader { place in
             let size = place.size
             let name = RidingName.on(face.water, name: face.name, in: size, isLevel: isPlain)
             ZStack(alignment: .bottom) {
-                if let texture {
-                    CardArt(texture: texture, face: face, plain: ground.shade, size: size)
+                if let drawing {
+                    CardArt(drawing: drawing, face: face, plain: ground.shade, size: size)
                 } else {
                     Rectangle().fill(ground.shade)
                     Rectangle().fill(
@@ -108,14 +107,14 @@ struct PinCard: View {
 /// The thread's picture in its texture, or its drawing, as behind the bar over the thread. It's
 /// the dark one always, for white to be legible on it.
 private struct CardArt: View {
-    let texture: Texture
+    let drawing: ThreadDrawing
     let face: PinFace
     let plain: Shade
     let size: CGSize
 
     var body: some View {
         Textured(
-            texture: texture, outline: face.outline,
+            drawing: drawing,
             // All of it has something lying on it.
             place: .sky(bar: size.height + 12), colours: SkyColours(hue: face.hue), size: size,
             tiles: face.picture.map { [.band($0, size)] } ?? []
