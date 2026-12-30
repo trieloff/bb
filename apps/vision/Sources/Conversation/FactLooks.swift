@@ -73,24 +73,29 @@ struct ResultsLook: View {
         var id: String { word }
     }
 
+    private var progress: ProgressSign {
+        .results(passed: look.passed, failed: look.failed, running: look.running, skipped: look.skipped)
+    }
+
     private var parts: [Part] {
         [
-            Part(count: look.failed, word: "failed", shade: .alarming),
-            Part(count: look.running, word: "running", shade: .asking),
-            Part(count: look.passed, word: "passed", shade: .going),
+            Part(count: look.failed, word: "failed", shade: ChecksSign.failed.shade),
+            Part(count: look.running, word: "running", shade: ChecksSign.running.shade),
+            Part(count: look.passed, word: "passed", shade: ChecksSign.passed.shade),
             Part(count: look.skipped, word: "skipped", shade: .pullDraft),
         ].filter { $0.count > 0 }
     }
 
     var body: some View {
-        let words = parts.map { "\($0.count) \($0.word)" }.joined(separator: ", ")
+        let words = ((look.running > 0 ? [progress.spoken] : []).compactMap(\.self)
+            + parts.map { "\($0.count) \($0.word)" }).joined(separator: ", ")
         LookFrame(
-            call: call, symbol: look.of == .tests ? "testtube.2" : "checklist",
+            call: call, symbol: CallSign.symbols[look.of == .tests ? "test" : "checks"] ?? "testtube.2",
             title: look.of == .tests ? "Tests" : "Checks",
             note: note, spoken: ([words] + look.failures).joined(separator: ", "), open: open
         ) {
             LookColumns(scale: scale) {
-                Ring(parts: parts.map { (Double($0.count), $0.shade) })
+                RingParts(parts: progress.parts(), width: 8)
                     .overlay {
                         Text(verbatim: "\(look.failed > 0 ? look.failed : look.passed)")
                             .font(.title3.bold())
@@ -120,24 +125,6 @@ struct ResultsLook: View {
     private var note: LookNote? {
         call.length.map {
             .init(text: $0.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2)))
-        }
-    }
-
-    private struct Ring: View {
-        let parts: [(count: Double, shade: Shade)]
-
-        var body: some View {
-            let total = max(1, parts.reduce(0) { $0 + $1.count })
-            ZStack {
-                ForEach(parts.indices, id: \.self) { index in
-                    let before = parts[..<index].reduce(0) { $0 + $1.count } / total
-                    Circle()
-                        .trim(from: before, to: before + parts[index].count / total)
-                        .stroke(parts[index].shade, lineWidth: 8)
-                        .rotationEffect(.degrees(-90))
-                }
-            }
-            .padding(4)
         }
     }
 }
@@ -221,12 +208,12 @@ struct AutomationLook: View {
         let name = look.id.flatMap { model.board.news.automations[$0] } ?? look.name ?? "Automation"
         let next = look.next.map { Date(milliseconds: $0).wakeTime(from: Date(milliseconds: call.startedAt)) }
         LookFrame(
-            call: call, symbol: "clock", title: look.did == .created ? "New automation" : "Changed automation",
+            call: call, symbol: Agenda.symbol, title: look.did == .created ? "New automation" : "Changed automation",
             spoken: [name, look.schedule, next.map { "first \($0)" }].compactMap(\.self).joined(separator: ", "),
             open: open
         ) {
             LookColumns(scale: scale) {
-                LookSign(symbol: "clock.arrow.trianglehead.2.counterclockwise.rotate.90", shade: .link)
+                LookSign(symbol: Agenda.symbol, shade: .link)
             } words: {
                 Text(name).font(.subheadline.bold()).lineLimit(3)
                 if let schedule = look.schedule { Text(schedule).font(.footnote).lineLimit(2) }

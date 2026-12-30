@@ -380,6 +380,13 @@ extension BoxNews {
         withAnimation(.unlessStill(.snappy)) { shell.talk.isFull = true }
     }
 
+    /// How far a snooze is, for a ring in place of its sign.
+    func progress(of subject: Subject) -> ProgressSign? {
+        guard case .asleep(let thread, let until) = subject, let snooze = board.decisions?.snoozes[thread.id]
+        else { return nil }
+        return .snooze(since: snooze.since, until: until)
+    }
+
     func undo() { Task { await board.desk.undo() } }
     func wake(_ thread: ThreadSummary) { Task { await board.perform(.wake, on: thread) } }
     func reconnect() { shell.conversation.current?.reconnect() }
@@ -514,7 +521,7 @@ struct BoxHead: View {
     // MARK: - What stands in the way
 
     private func asleep(_ thread: ThreadSummary, until: Date) -> some View {
-        StripLine(symbol: "moon.zzz.fill", spoken: "Snoozed") {
+        StripLine(symbol: "moon.zzz.fill", progress: news.progress(of: .asleep(thread, until: until)), spoken: "Snoozed") {
             Text("Until \(until.wakeTime(from: .now))").bold()
         } button: {
             Button("Wake") { news.wake(thread) }
@@ -578,6 +585,8 @@ extension WebShell {
 struct StripLine<Words: View, Trailing: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let symbol: String
+    /// In its place, how far something is.
+    let progress: ProgressSign?
     /// The sign's own colour. The line itself has none, or it would outdo the
     /// conversation.
     let shade: Shade
@@ -589,10 +598,12 @@ struct StripLine<Words: View, Trailing: View>: View {
     @ViewBuilder let button: Trailing
 
     init(
-        symbol: String, shade: Shade = .words, spoken: String, action: (() -> Void)? = nil,
+        symbol: String, progress: ProgressSign? = nil, shade: Shade = .words, spoken: String,
+        action: (() -> Void)? = nil,
         @ViewBuilder words: () -> Words, @ViewBuilder button: () -> Trailing
     ) {
         self.symbol = symbol
+        self.progress = progress
         self.shade = shade
         self.spoken = spoken
         self.action = action
@@ -622,7 +633,10 @@ struct StripLine<Words: View, Trailing: View>: View {
 
     private var label: some View {
         HStack(spacing: 11) {
-            Image(sign: symbol).font(.title3).foregroundStyle(shade)
+            Group {
+                if let progress { ProgressRing(sign: progress) } else { Image(sign: symbol).signed(in: shade) }
+            }
+                .font(.title3)
                 .accessibilityLabel(spoken)
                 .accessibilityHidden(spoken.isEmpty)
             VStack(alignment: .leading, spacing: 1) { words }

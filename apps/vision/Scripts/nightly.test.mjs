@@ -2,22 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { devicesFor, planFor } from "./nightly.mjs";
 
-const DAY = 24 * 60 * 60 * 1000;
-
-test("takes the large devices in turn, and the watches every night", () => {
-  const nights = [0, 1, 2, 3, 4].map((day) => devicesFor("next", day * DAY));
-  assert.deepEqual(
-    nights.map(([large]) => large),
-    ["phone", "duo", "pad", "vision", "phone"],
-  );
-  assert.ok(nights.every((devices) => devices.includes("ultra")));
-  assert.deepEqual(devicesFor("", 0), nights[0]);
-});
-
-test("takes all of them or one if asked", () => {
-  assert.equal(devicesFor("all", 0).length, 6);
-  assert.deepEqual(devicesFor("pad", 0), ["pad"]);
-  assert.throws(() => devicesFor("car", 0), /no device car/u);
+test("takes the iPhone by itself, and others only if asked", () => {
+  assert.deepEqual(devicesFor(), ["phone"]);
+  assert.deepEqual(devicesFor("pad"), ["pad"]);
+  assert.equal(devicesFor("all").length, 5);
+  assert.throws(() => devicesFor("vision"), /no device vision/u);
 });
 
 test("builds only what the tests need", () => {

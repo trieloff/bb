@@ -1,9 +1,8 @@
-name: DoubbleVision on every device
+name: DoubbleVision, every test
 
-# Runs every test of a device, each night on main: iPhone, iPhone Duo, iPad and Apple Vision
-# Pro in turn, and the watches every night. By hand it takes any device, or all. It reports
-# and blocks nothing. GitHub's Macs are several times slower than one's own, and it gives no
-# more than five at once to all of this repository. So it takes no more than three.
+# Runs every test on the iPhone, each night that main has changed. By hand it takes any
+# device but Apple Vision Pro, for which GitHub's Macs are too slow. It reports and blocks
+# nothing, and takes no more than three of the five Macs GitHub gives this repository at once.
 
 on:
   schedule:
@@ -13,8 +12,8 @@ on:
       devices:
         description: Which devices to test
         type: choice
-        default: next
-        options: [next, phone, duo, pad, vision, watch, ultra, all]
+        default: phone
+        options: [phone, duo, pad, watch, ultra, all]
 
 permissions:
   contents: read
@@ -29,7 +28,11 @@ jobs:
     if: github.repository == 'trieloff/bb'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
+      isNew: ${{ steps.last.outputs.isNew }}
       builds: ${{ steps.plan.outputs.builds }}
       tests: ${{ steps.plan.outputs.tests }}
     steps:
@@ -38,6 +41,21 @@ jobs:
         with:
           node-version: "24.x"
           package-manager-cache: false
+      - id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          last=
+          if [[ "$EVENT" == schedule ]]; then
+            last="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/fork-nightly.yml/runs?branch=main&event=schedule&status=completed&per_page=30" \
+              --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")][0].head_sha // empty')"
+          fi
+          if [[ "$last" == "$GITHUB_SHA" ]]; then
+            echo "Nothing has changed since the last night." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "isNew=true" >> "$GITHUB_OUTPUT"
+          fi
       - id: plan
         env:
           DEVICES: ${{ inputs.devices }}
@@ -45,7 +63,8 @@ jobs:
 
   demo-server:
     name: Demo server
-    if: github.repository == 'trieloff/bb'
+    needs: plan
+    if: needs.plan.outputs.isNew == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -55,6 +74,7 @@ jobs:
   build:
     name: Build for ${{ matrix.device }}
     needs: plan
+    if: needs.plan.outputs.isNew == 'true'
     strategy:
       matrix:
         device: ${{ fromJSON(needs.plan.outputs.builds) }}

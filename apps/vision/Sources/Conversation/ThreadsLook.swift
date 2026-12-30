@@ -53,7 +53,7 @@ struct ThreadsLook: View {
 
     private func spoken(_ subjects: [Subject]) -> String {
         let names = subjects.map { subject in
-            [subject.title ?? "a thread", subject.thread?.standing(board.ending).label].compactMap(\.self).joined(separator: ", ")
+            [subject.title ?? "a thread", subject.thread?.standingLabel(board.ending)].compactMap(\.self).joined(separator: ", ")
         }
         return ([names.joined(separator: "; ")] + [look.text].compactMap(\.self)).joined(separator: ": ")
     }
@@ -148,15 +148,26 @@ extension CallLook.Threads.Did {
 
 extension ThreadSummary {
     struct Standing {
-        let label, symbol: String
-        let color: Color
+        let label: String
+        /// Nil if there's nothing to say.
+        let symbol: String?
+        let shade: Shade
     }
 
-    /// How it stands, in a word.
-    func standing(_ ending: Ending) -> Standing {
+    /// How it stands, in a word. The sign has the thread's colour, unless the person has to act.
+    func standing(_ ending: Ending, in colours: SkyColours) -> Standing {
         archivedAt == nil || state == .running
-            ? .init(label: state.label, symbol: state.symbol, color: state.color)
-            : .init(label: ending.word, symbol: ending.symbol, color: .gray)
+            ? .init(
+                label: standingLabel(ending), symbol: state == .idle ? nil : state.symbol,
+                shade: state.shade ?? colours.ink)
+            : .init(label: standingLabel(ending), symbol: ending.symbol, shade: colours.ink)
+    }
+}
+
+extension ThreadSummary {
+    /// The same for who can't see it.
+    func standingLabel(_ ending: Ending) -> String {
+        archivedAt == nil || state == .running ? state.label : ending.word
     }
 }
 
@@ -168,11 +179,15 @@ struct ThreadStanding: View {
     var body: some View {
         HStack(spacing: 4) {
             if let thread {
-                let standing = thread.standing(model.board.ending)
+                let standing = thread.standing(model.board.ending, in: model.board.colours(of: thread))
                 // The sign says the rest, unless there's nothing else to say.
                 let tells = thread.state.wantsWord || thread.projectName.isEmpty
-                Image(systemName: standing.symbol).foregroundStyle(standing.color).imageScale(.small)
-                    .accessibilityHidden(true)
+                if thread.state == .unread, thread.archivedAt == nil {
+                    NewsDot().accessibilityHidden(true)
+                } else if let symbol = standing.symbol {
+                    Image(systemName: symbol).signed(in: standing.shade).imageScale(.small)
+                        .accessibilityHidden(true)
+                }
                 Text([tells ? standing.label : "", thread.projectName].filter { !$0.isEmpty }.joined(separator: " · "))
                     .accessibilityLabel([standing.label, thread.projectName].filter { !$0.isEmpty }.joined(separator: ", "))
             } else {
@@ -186,7 +201,6 @@ struct ThreadStanding: View {
 
 /// A thread in a line, with its tile.
 struct ThreadLine: View {
-    @Environment(AppModel.self) private var model
     let thread: ThreadSummary?
     let title: String
 
@@ -203,13 +217,7 @@ struct ThreadLine: View {
 
     /// Of one that's still to be read, or gone, there's only the room for it.
     private var tile: some View {
-        let known = thread.map { $0.projectName.isEmpty ? $0.title : $0.projectName }
-        let colours = thread.map { model.board.colours(of: $0) }
-        return ThreadTile(
-            image: thread.flatMap { model.board.news.pictures.images[$0.id] }, place: known ?? "",
-            colours: colours ?? SkyColours(hue: 0)
-        )
-        .opacity(thread == nil ? 0 : 1)
+        ThreadTile(id: thread?.id ?? "", name: thread?.title ?? "").opacity(thread == nil ? 0 : 1)
     }
 }
 
@@ -226,15 +234,15 @@ struct ThreadPicture: View {
 
     var body: some View {
         let cover = model.board.cover(of: thread)
-        let hash = cover.pictures.first?.hash
+        let hash = cover.own.first?.hash
         Color.clear
             .overlay {
-                if let image = drawn ?? model.board.news.pictures.images[thread.id] {
+                if let image = drawn {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
                     let colours = SkyColours(hue: cover.hue)
                     if hash == nil {
-                        Hill(texture: Texture(threadID: thread.id), turns: cover.turns, colours: colours)
+                        Hill(threadID: thread.id, colours: colours)
                     } else {
                         PlainSky(colours: colours)
                     }

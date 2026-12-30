@@ -96,14 +96,7 @@ extension LinkPreviews.GitHub.State {
 }
 
 extension LinkPreviews.GitHub {
-    var checksWord: String? {
-        switch checks {
-        case "success": "Checks passed"
-        case "failure": "Checks failed"
-        case "pending": "Checks running"
-        default: nil
-        }
-    }
+    var checksSign: ChecksSign? { .init(checks, isDone: sign?.isDone == true) }
 
     var time: String? {
         seconds.map {
@@ -132,7 +125,7 @@ extension LinkPreviews.GitHub {
         let lines = additions.flatMap { added in deletions.map { "\(added) lines added, \($0) removed" } }
         let words = comments.flatMap { $0 == 0 ? nil : $0 == 1 ? "1 comment" : "\($0) comments" }
         let facts = [
-            sign?.spoken ?? standing?.word.lowercased(), checksWord?.lowercased(), lines, words, stars.map { "\($0) stars" },
+            sign?.spoken ?? standing?.word.lowercased(), checksSign?.spoken, lines, words, stars.map { "\($0) stars" },
             author.map { "by \($0)" },
         ]
         return "\(kind)\(place): " + ([title] + facts.compactMap(\.self)).joined(separator: ", ")

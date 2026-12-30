@@ -12,9 +12,10 @@ const PAUSE = 10_000;
 
 export function canStepAside(run, jobs) {
   const macs = jobs.filter(({ labels }) => labels.includes(MAC));
+  const needsNone = jobs.some(({ conclusion }) => conclusion === "skipped");
   return (
     run.event === "pull_request" &&
-    macs.length > 0 &&
+    (macs.length > 0 || !needsNone) &&
     !macs.some(({ status }) => BEGUN.includes(status))
   );
 }

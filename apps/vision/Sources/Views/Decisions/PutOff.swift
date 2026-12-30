@@ -11,11 +11,13 @@ struct SnoozedLine: View {
         let things = model.board.desk.attention?.later ?? []
         VStack(spacing: 0) {
             if let next = things.first {
-                line("clock", "\(things.count) later", next: next.until) { focus.sheet = .later }
+                line(Image(systemName: "clock"), "\(things.count) later", next: next.until) { focus.sheet = .later }
                     .accessibilityIdentifier("put-off")
             }
             if let (count, next) = snoozed {
-                line("moon.zzz", "\(count) snoozed", next: next) { places.search(.snoozed) }
+                line(
+                    ProgressRing(sign: .snooze(since: next.since, until: next.until)), "\(count) snoozed",
+                    next: next.until) { places.search(.snoozed) }
                     .accessibilityHint("Shows them in Search")
                     .accessibilityIdentifier("snoozed")
             }
@@ -23,11 +25,11 @@ struct SnoozedLine: View {
     }
 
     private func line(
-        _ symbol: String, _ words: String, next: Date, action: @escaping () -> Void
+        _ sign: some View, _ words: String, next: Date, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: symbol).frame(width: 24)
+                sign.frame(width: 24)
                 let time = next.wakeTime(from: .now)
                 ViewThatFits(in: .horizontal) {
                     Text("\(words), \(time)").lineLimit(1)
@@ -50,11 +52,11 @@ struct SnoozedLine: View {
         .accessibilityLabel("\(words), next \(next.comeback())")
     }
 
-    private var snoozed: (Int, Date)? {
+    private var snoozed: (Int, Decisions.Snooze)? {
         guard let decisions = model.board.decisions else { return nil }
         let times = model.board.threads.filter { decisions.isSnoozed($0, at: model.board.time) }
-            .compactMap { decisions.snoozes[$0.id]?.until }
-        return times.min().map { (times.count, $0) }
+            .compactMap { decisions.snoozes[$0.id] }
+        return times.min { $0.until < $1.until }.map { (times.count, $0) }
     }
 }
 
@@ -78,7 +80,7 @@ struct PutOffList: View {
             List(things) { thing in
                 HStack(spacing: 12) {
                     Image(systemName: thing.entry.kind.symbol)
-                        .foregroundStyle(thing.entry.kind.shade)
+                        .signed(in: thing.entry.kind.shade)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(thing.entry.text)

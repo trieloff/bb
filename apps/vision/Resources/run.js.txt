@@ -1,0 +1,22 @@
+// What a client evaluates in its sandbox for the function `js`, and calls with
+// two texts: the code an agent wrote, and what it gets, as JSON. The result is
+// JSON too. Every client runs this very text, so that all show the same.
+(code, input) => {
+  // The same numbers in every run (xorshift128): a simulation says the same twice.
+  let x = 123456789, y = 362436069, z = 521288629, w = 88675123;
+  Math.random = () => {
+    const t = x ^ (x << 11);
+    x = y;
+    y = z;
+    z = w;
+    w = w ^ (w >>> 19) ^ t ^ (t >>> 8);
+    return (w >>> 0) / 4294967296;
+  };
+  const made = (0, eval)("(" + code.replace(/[;\s]+$/, "") + "\n)");
+  if (typeof made !== "function") throw new TypeError("The code is not a function");
+  const result = made(JSON.parse(input));
+  if (result instanceof Promise) throw new TypeError("The function can't be async");
+  const text = JSON.stringify(result);
+  if (text === undefined) throw new TypeError("The function returned no data");
+  return text;
+}

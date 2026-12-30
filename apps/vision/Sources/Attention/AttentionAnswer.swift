@@ -227,7 +227,7 @@ extension Attention.Entry {
         if multiSelect {
             return [
                 .init(
-                    id: "questions", title: "Choose…", symbol: "checklist", isMain: true,
+                    id: "questions", title: "Choose…", symbol: "list.bullet", isMain: true,
                     effect: .answerQuestions)
             ]
         }

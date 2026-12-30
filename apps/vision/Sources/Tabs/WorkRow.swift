@@ -48,10 +48,7 @@ private struct WorkRow: View {
         HStack(alignment: .top, spacing: 12) {
             // Large words need all the room.
             if !typeSize.isAccessibilitySize {
-                ThreadTile(
-                    image: board.news.pictures.images[thread.id], place: place,
-                    colours: board.colours(of: thread)
-                )
+                ThreadTile(id: thread.id, name: thread.title)
                 .padding(.top, 2)
             }
             VStack(alignment: .leading, spacing: 1) {
@@ -66,7 +63,7 @@ private struct WorkRow: View {
             }
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .overlay(alignment: .topLeading) { NewsDot(isOn: family.isUnread) }
+        .marksNews(family.isUnread, y: 10.5)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(thread.title)
@@ -78,8 +75,9 @@ private struct WorkRow: View {
             await board.news.readChanges(of: [thread])
             await board.news.readAppointments(of: thread.id)
         }
-        .task(id: Need(id: thread.id, date: thread.attentionAt)) {
-            await board.news.readPicture(of: thread)
+        // Only once it's known that the server has none.
+        .task(id: Need(id: thread.id, date: thread.attentionAt, isOn: board.covers.isMissing)) {
+            await board.findPicture(of: thread)
         }
         .task(id: Need(id: subject.id, isOn: tellsStep)) {
             if tellsStep, subject.id == thread.id { await board.news.followStep(of: thread.id) }
@@ -150,23 +148,8 @@ private struct WorkRow: View {
     }
 }
 
-/// Says that a row has something new. In the middle of its first line, before all
-/// that's in line.
-struct NewsDot: View {
-    let isOn: Bool
-
-    var body: some View {
-        Circle()
-            .fill(Shade.inWords.inRow)
-            .frame(width: 9, height: 9)
-            .opacity(isOn ? 1 : 0)
-            .offset(x: -13.5, y: 6)
-    }
-}
-
 /// Whom a thread works for, and to the right as many of its numbers as there's room for.
 private struct FittingFigures: View {
-    @Environment(\.accessibilityDifferentiateWithoutColor) private var needsMoreThanColour
     let place: String
     let figures: [ThreadFigure]
 
@@ -187,11 +170,9 @@ private struct FittingFigures: View {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     if let symbol = figure.symbol {
                         Image(sign: symbol).imageScale(.small)
-                            .foregroundStyle(figure.shade.inRow)
+                            .signedInRow(figure.shade)
                     }
-                    if figure.isBroken, needsMoreThanColour {
-                        Image(systemName: "xmark").imageScale(.small).foregroundStyle(figure.shade.inRow)
-                    }
+                    if let checks = figure.checks { ChecksBadge(sign: checks, progress: figure.progress) }
                     ForEach(Array(figure.pieces.enumerated()), id: \.offset) { _, piece in
                         Text(piece.text).foregroundStyle((piece.shade ?? .softWords).inRow)
                     }

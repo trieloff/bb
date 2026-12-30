@@ -42,14 +42,4 @@ extension SmokeTests {
         look(at: screen, in: [])
         return strays
     }
-
-    /// While something changes, a container may be behind for a moment.
-    func expectAllInReach(_ message: String, file: StaticString = #filePath, line: UInt = #line) throws {
-        var left: Set<Stray> = []
-        let isSo = try until(within: 2) {
-            left = try strays()
-            return left.isEmpty
-        }
-        XCTAssertTrue(isSo, "\(message): \(left.map(\.description).sorted())", file: file, line: line)
-    }
 }

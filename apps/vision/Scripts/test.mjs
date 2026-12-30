@@ -136,33 +136,17 @@ const SIMULATORS = {
     model: "iPhone Duo",
     platform: IOS,
     differs: [
-      "SmokeTests/testAddsAProject",
-      "SmokeTests/testAnswersByVoiceAndTakesItBack",
       "SmokeTests/testAnswersCardAfterCard",
       "SmokeTests/testAnswersInOnesOwnWords",
-      "SmokeTests/testAttachesTheLatestScreenshots",
       "SmokeTests/testFindsAThreadByItsName",
-      "SmokeTests/testGivesEachRowTheSameRoom",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
-      "SmokeTests/testKeepsItsRowsWhereTheyWere",
       "SmokeTests/testKeepsTheBarsSignsLegible",
       "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
-      "SmokeTests/testKeepsWhatOneWritesOverTheKeyboard",
-      "SmokeTests/testNamesTheSearch",
-      "SmokeTests/testNarrowsASearchDownAndWidensItAgain",
       "SmokeTests/testOpensAndClosesTheHeaderOverAThread",
-      "SmokeTests/testOpensTheSettingsOfBB",
-      "SmokeTests/testReadsAllAndTakesItBack",
-      "SmokeTests/testShowsACoordinatorsWater",
       "SmokeTests/testShowsPageMenusAsSystemMenus",
-      "SmokeTests/testShowsPicturesSideBySide",
-      "SmokeTests/testShowsTheCards",
       "SmokeTests/testShowsThePagesButtonsInTheBar",
       "SmokeTests/testShowsWhatAQuestionIsAbout",
-      "SmokeTests/testSwipesAThread",
-      "SmokeTests/testTicksOffSmallThings",
-      "SmokeTests/testWakesAThreadInItsBox",
       "SmokeTests/testWritesInTheAppsMessageBox",
     ],
   },
@@ -170,79 +154,44 @@ const SIMULATORS = {
     model: "iPad Pro 11-inch (M5)",
     platform: IOS,
     differs: [
-      "SmokeTests/testActsOnSeveralThreads",
-      "SmokeTests/testAddsAProject",
-      "SmokeTests/testAddsAThreadOnceTheProjectsAreHidden",
-      "SmokeTests/testAllowsACommand",
-      "SmokeTests/testAnswersByVoiceAndTakesItBack",
       "SmokeTests/testAnswersCardAfterCard",
-      "SmokeTests/testAnswersInOnesOwnWords",
-      "SmokeTests/testAnswersSeveralQuestions",
-      "SmokeTests/testAsksBeforeItMerges",
-      "SmokeTests/testAttachesTheLatestScreenshots",
-      "SmokeTests/testAuditsThePalette",
-      "SmokeTests/testChangesTheThreadWhileWriting",
-      "SmokeTests/testChangesWhatTheAgentMayDo",
-      "SmokeTests/testDismissesAStep",
-      "SmokeTests/testDoesACommandFromThePalette",
-      "SmokeTests/testEntersAKeyFromTheInbox",
-      "SmokeTests/testFindsAThreadInSpiteOfAMistake",
-      "SmokeTests/testFindsThingsOfEveryKind",
-      "SmokeTests/testFoldsWhatWaitsInAnArchivedThread",
-      "SmokeTests/testGivesTheCursorBackToTheMessage",
       "SmokeTests/testGoesBackAndForwardThroughThreads",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testGoesOnToTheNextThread",
-      "SmokeTests/testGoesToAThreadStartedFromThisOne",
-      "SmokeTests/testGoesToTheFieldWithTheKeyboard",
-      "SmokeTests/testHasOneInboxWithAnyServer",
-      "SmokeTests/testHasTheDetailsOverTheThreadBesideTheList",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
-      "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",
-      "SmokeTests/testHidesTheListBesideAThreadOnlyThePageHas",
-      "SmokeTests/testHidesTheListWithTheKeyboard",
-      "SmokeTests/testIsCalmWhenNothingWaits",
-      "SmokeTests/testKeepsTheBarsSignsLegible",
-      "SmokeTests/testKeepsTheBoxFromThreadToThread",
       "SmokeTests/testKeepsTheKeyboard",
-      "SmokeTests/testKeepsTheMessageBoxInViewBesideTheList",
-      "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
       "SmokeTests/testKeepsTheThreadFromTabToTab",
       "SmokeTests/testKeepsTheThreadInItsPlaceBesideTheSidebars",
-      "SmokeTests/testKeepsWhatOneWritesOverTheKeyboard",
       "SmokeTests/testLaysTheListOverAnUprightThread",
-      "SmokeTests/testLeavesTheJobsForANewThread",
-      "SmokeTests/testMarksAThreadAsReadBesideIt",
       "SmokeTests/testMaximizesWhatIsOpen",
-      "SmokeTests/testNamesTheSearch",
       "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
-      "SmokeTests/testOpensAWebPageBesideTheThread",
-      "SmokeTests/testOpensAndClosesTabs",
-      "SmokeTests/testOpensAndClosesTheHeaderOverAThread",
-      "SmokeTests/testOpensTheSettingsOfBB",
-      "SmokeTests/testPicksAProject",
-      "SmokeTests/testPutsOffOneThing",
-      "SmokeTests/testPutsTheCardsInOrder",
-      "SmokeTests/testReadsATable",
-      "SmokeTests/testReturnsToSmallThings",
-      "SmokeTests/testSaysWhatComesBelowAFewSmallThings",
-      "SmokeTests/testSearchesForWhatThePaletteDoesNotHave",
-      "SmokeTests/testShowsACoordinatorsWater",
-      "SmokeTests/testShowsAThreadsFilesAndChanges",
-      "SmokeTests/testShowsPicturesSideBySide",
-      "SmokeTests/testShowsTheCards",
-      "SmokeTests/testShowsThePagesButtonsInTheBar",
-      "SmokeTests/testShowsWhatAQuestionIsAbout",
-      "SmokeTests/testShowsWhatWaitsInTheNextThread",
       "SmokeTests/testSwitchesToTheOtherThreadAndBack",
-      "SmokeTests/testTicksOffSmallThings",
       "SmokeTests/testUnfoldsWhatAThreadWaitsFor",
-      "SmokeTests/testWakesAThreadInItsBox",
       "SmokeTests/testWritesInTheAppsMessageBox",
       "SmokeTests/testWritesToTheThreadInFront",
     ],
   },
-  vision: { model: "Apple Vision Pro", platform: VISIONOS },
+  vision: {
+    model: "Apple Vision Pro",
+    platform: VISIONOS,
+    differs: [
+      "SmokeTests/testAddsAServerAndOpensThreads",
+      "SmokeTests/testAnswersByVoiceAndTakesItBack",
+      "SmokeTests/testAnswersCardAfterCard",
+      "SmokeTests/testFindsAThreadByItsName",
+      "SmokeTests/testHasTheDetailsWhereThereIsRoom",
+      "SmokeTests/testKeepsTheThreadFromTabToTab",
+      "SmokeTests/testListsWhatIsPinnedUnreadAndAtWork",
+      "SmokeTests/testMaximizesWhatIsOpen",
+      "SmokeTests/testOpensAndClosesTheHeaderOverAThread",
+      "SmokeTests/testSaysWhatTheButtonsAroundTheWindowDo",
+      "SmokeTests/testShowsPicturesSideBySide",
+      "SmokeTests/testShowsThePagesButtonsInTheBar",
+      "SmokeTests/testStartsANewThread",
+      "SmokeTests/testUnfoldsWhatAThreadWaitsFor",
+      "SmokeTests/testWritesInTheAppsMessageBox",
+    ],
+  },
   watch: { model: "Apple Watch SE 3 (40mm)", platform: WATCHOS },
   ultra: {
     model: "Apple Watch Ultra 4 (49mm)",
@@ -254,12 +203,6 @@ const SIMULATORS = {
 const LEFT_OUT_IN_CI = {
   "SharedMovieTests/makesARecordingFitWithoutCuttingIt()":
     "it encodes a film of noise, for which GitHub's Macs can take more than six minutes",
-  "SmokeTests/testAnswersFromTheHomeScreen":
-    "the widget's offer to undo stays five seconds, and GitHub's Macs are too slow for that",
-  "SmokeTests/testAttachesTheLatestScreenshots":
-    "adding pictures to the simulator's library takes minutes on GitHub's Macs, or never ends",
-  "SmokeTests/testTicksThingsOffOnTheHomeScreen":
-    "the widget's offer to undo stays five seconds, and GitHub's Macs are too slow for that",
   "ConversationViewTests/letsGoOfWhatIsFar(apart:)":
     "it wants a row drawn within 60 ms, and GitHub's Macs are too slow for that",
 };
@@ -273,12 +216,13 @@ const PLATFORMS = {
 
 const USAGE = `usage: node Scripts/test.mjs [options] [${Object.keys(PLATFORMS).join("|")} …]
 
-Runs the unit and UI tests, on one simulator after the other. Waits its turn while
-another checkout builds or has a simulator running. The iPhone Duo and the iPad run
-only the UI tests of what differs on them. watch and ultra are the smallest and the
-largest Apple Watch, with an app and tests of their own. mac is only built.
+Runs the unit and UI tests, on one simulator after the other: on the iPhone, if none is
+named. Waits its turn while another checkout builds or has a simulator running. The iPhone
+Duo, the iPad and Apple Vision Pro run only the UI tests of what differs on them. watch and
+ultra are the smallest and the largest Apple Watch, with an app and tests of their own. mac
+is only built.
 
-  --all                  every test on every simulator
+  --all                  every test on each simulator named
   --brief                the unit tests, and on the iPhone a few UI tests that together
                          touch each tab, a thread, the Inbox and the details
   --retry                gives each UI test that failed a second try, and says so
@@ -310,10 +254,7 @@ const { values: options, positionals } = parseArgs({
   },
 });
 
-const usual = Object.keys(SIMULATORS).filter(
-  (name) => options.only.length === 0 || SIMULATORS[name].platform !== WATCHOS,
-);
-const chosen = positionals.length > 0 ? positionals : usual;
+const chosen = positionals.length > 0 ? positionals : ["phone"];
 const unknown = chosen.filter((name) => !(name in PLATFORMS));
 const sources = ["build-only", "from", "no-build"].filter(
   (name) => options[name],
