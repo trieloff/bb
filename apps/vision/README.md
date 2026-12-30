@@ -754,7 +754,8 @@ Apple has to allow an app in CarPlay, and only from iOS 26.4 on for apps to talk
    that App ID invalid, so make both anew, the iPhone's and the Mac's, and replace them in
    the secrets of `testflight`.
 
-Apple has allowed it for this app since 30 December 2026. An App ID of your own needs its
+Apple has allowed it since 30 December 2026 for the App ID whose profiles are in the secrets of
+`testflight`. An App ID of your own needs its
 own permission: until then add `BB_VISION_IPHONE_ENTITLEMENTS = App` to
 `Config/Local.xcconfig`, and the app is signed without it and isn't in CarPlay. A build for
 the Simulator always has it. It's silent there, as on the watch.
@@ -1152,6 +1153,8 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
    BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
    BB_VISION_MAC_PROFILE = bb Vision Mac App Store
    BB_VISION_MAC_SHARE_PROFILE = bb Vision Mac Share App Store
+   // Until Apple allows this App ID in CarPlay.
+   BB_VISION_IPHONE_ENTITLEMENTS = App
    ```
 
    The last two are of the type Mac Catalyst App Store. The Mac's package also needs a Mac

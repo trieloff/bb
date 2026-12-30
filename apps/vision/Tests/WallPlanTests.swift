@@ -53,6 +53,19 @@ struct WallPlanTests {
                 == ["c", "a", "f", "e"])
     }
 
+    @Test func keepsItsRowsForWhatComesWhileOneLooks() {
+        func plan(_ begun: Int, of count: Int) -> [WallPlan.Row] {
+            WallPlan.kept(begun, of: count, in: phone) { WallPlan.working($0, in: phone) }
+        }
+        #expect(counts(plan(6, of: 6)) == [1, 2, 3])
+        #expect(counts(plan(6, of: 7)) == [1, 2, 3, 1])
+        #expect(counts(plan(6, of: 9)) == [1, 2, 3, 2, 1])
+        #expect(plan(6, of: 9).flatMap { Array($0.tiles) } == Array(0..<9))
+        // Some are gone, or there were none.
+        #expect(counts(plan(6, of: 5)) == [1, 2, 2])
+        #expect(counts(plan(0, of: 6)) == [1, 2, 3])
+    }
+
     @Test func readsHowMuchAThreadDid() throws {
         let json = """
             {"threadId":"t","since":1,"calls":6,"bars":[1,0,2,0,0,3],

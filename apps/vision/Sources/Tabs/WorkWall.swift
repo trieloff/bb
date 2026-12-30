@@ -11,6 +11,8 @@ struct WorkWall: View {
     let places: ThreadLists.Places
     /// Those that stay as they were, though they were read.
     var opened: Set<String> = []
+    /// How many there were when the person began to look.
+    let begun: Int
     let room: WallPlan.Room
     /// How wide the list is, or 0 while that isn't known.
     let width: Double
@@ -32,8 +34,8 @@ struct WorkWall: View {
     private var plan: [WallPlan.Row] {
         switch kind {
         case .pinned: WallPlan.pinned(families.count, in: room)
-        case .unread: WallPlan.unread(families.count, in: room)
-        case .working: WallPlan.working(families.count, in: room)
+        case .unread: WallPlan.kept(begun, of: families.count, in: room) { WallPlan.unread($0, in: room) }
+        case .working: WallPlan.kept(begun, of: families.count, in: room) { WallPlan.working($0, in: room) }
         }
     }
 
@@ -81,6 +83,7 @@ struct WorkWall: View {
 /// Snoozed threads, small and pale, each with when it wakes.
 struct SnoozedTiles: View {
     @Environment(\.editMode) private var editMode
+    @Environment(\.threadLinks) private var links
     let families: [ThreadFamily]
     let room: WallPlan.Room
 
@@ -103,6 +106,7 @@ struct SnoozedTiles: View {
                         }
                     }
                 }
+                .environment(\.threadLinks, links?.withoutPick)
             }
         }
     }
@@ -287,6 +291,7 @@ private struct WallButton<Content: View>: View {
                         DeedButton(deed: $0)
                     }
                 }
+                if let pick = links?.pick { Button("Select") { pick(family.thread) } }
             }
     }
 

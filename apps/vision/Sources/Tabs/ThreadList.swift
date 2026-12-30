@@ -316,6 +316,12 @@ struct ThreadLinks {
     let link: (ThreadSummary) -> URL?
     /// Begins selecting several, with this one. Nil where that can't be done.
     var pick: ((ThreadSummary) -> Void)?
+
+    var withoutPick: Self {
+        var links = self
+        links.pick = nil
+        return links
+    }
 }
 
 extension EnvironmentValues {

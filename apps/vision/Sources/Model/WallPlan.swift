@@ -74,6 +74,16 @@ enum WallPlan {
         return rows(large + Array(repeating: 3, count: (count - large.reduce(0, +)) / 3), .row)
     }
 
+    /// As it was when the person began to look, and below it those that came since. Of the tiles
+    /// that are there none moves; one alone in its row makes room for the next.
+    static func kept(_ begun: Int, of count: Int, in room: Room, _ plan: (Int) -> [Row]) -> [Row] {
+        guard begun > 0, begun < count else { return plan(count) }
+        return plan(begun)
+            + stride(from: begun, to: count, by: room.columns).map {
+                Row(shape: .row, tiles: $0..<min($0 + room.columns, count))
+            }
+    }
+
     static func pinned(_ count: Int, in room: Room) -> [Row] {
         guard room.columns == 2 else { return rows(counts(count, columns: room.columns), .row) }
         return rows(Array(repeating: 2, count: count / 2) + (count % 2 == 1 ? [1] : []), .row)

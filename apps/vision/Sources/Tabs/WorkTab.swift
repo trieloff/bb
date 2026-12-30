@@ -28,6 +28,14 @@ private struct WorkList: View {
         /// Empty until it's known how much each did.
         var working: [String] = []
         var isCounted = false
+        /// How many there were at first, or fewer if some are gone. Later ones get rows of
+        /// their own.
+        var begun = Begun()
+
+        struct Begun: Equatable {
+            var unread = 0
+            var working = 0
+        }
     }
 
     var body: some View {
@@ -49,10 +57,12 @@ private struct WorkList: View {
                 Section { wall(lists.pinned, .pinned, lists.places, room) }.listSectionMargins(.top, 0)
             }
             let news = unread.filter(\.isUnread)
-            section(Word.unread, unread, .unread, lists.places, room, count: news.count) {
+            section(
+                Word.unread, unread, .unread, lists.places, room, begun: shown.begun.unread, count: news.count
+            ) {
                 if !news.isEmpty { ReadUnreadButton(families: news) { opened = [] } }
             }
-            section(Word.atWork, working, .working, lists.places, room)
+            section(Word.atWork, working, .working, lists.places, room, begun: shown.begun.working)
             if !lists.snoozed.isEmpty { snoozed(lists.snoozed, room) }
         }
         #if targetEnvironment(macCatalyst)
@@ -102,11 +112,15 @@ private struct WorkList: View {
     private func arranged(_ lists: ThreadLists, after placed: Placed) -> Placed {
         let news = model.board.news
         let calls = lists.working.reduce(into: [:]) { $0[$1.id] = news.sinceRead[$1.worker.id]?.calls }
+        let (unread, working) = (lists.unread.map(\.id), lists.working.map(\.id))
+        let before = placed.isCounted ? placed.working : []
         return Placed(
-            unread: WallPlan.order(lists.unread.map(\.id), after: placed.unread, calls: [:]),
-            working: WallPlan.order(
-                lists.working.map(\.id), after: placed.isCounted ? placed.working : [], calls: calls),
-            isCounted: news.countsSinceRead != nil)
+            unread: WallPlan.order(unread, after: placed.unread, calls: [:]),
+            working: WallPlan.order(working, after: before, calls: calls),
+            isCounted: news.countsSinceRead != nil,
+            begun: .init(
+                unread: placed.unread.isEmpty ? unread.count : min(placed.begun.unread, unread.count),
+                working: before.isEmpty ? working.count : min(placed.begun.working, working.count)))
     }
 
     /// Those the person gave something to do, while a thread covers the list.
@@ -118,11 +132,11 @@ private struct WorkList: View {
     @ViewBuilder
     private func section(
         _ title: String, _ families: [ThreadFamily], _ kind: WorkWall.Kind, _ places: ThreadLists.Places,
-        _ room: WallPlan.Room, count: Int? = nil, @ViewBuilder trailing: () -> some View = { EmptyView() }
+        _ room: WallPlan.Room, begun: Int, count: Int? = nil, @ViewBuilder trailing: () -> some View = { EmptyView() }
     ) -> some View {
         if !families.isEmpty {
             Section {
-                wall(families, kind, places, room)
+                wall(families, kind, places, room, begun: begun)
             } header: {
                 ListHeading(title: title, count: count ?? families.count, trailing: trailing)
             }
@@ -130,9 +144,11 @@ private struct WorkList: View {
     }
 
     private func wall(
-        _ families: [ThreadFamily], _ kind: WorkWall.Kind, _ places: ThreadLists.Places, _ room: WallPlan.Room
+        _ families: [ThreadFamily], _ kind: WorkWall.Kind, _ places: ThreadLists.Places, _ room: WallPlan.Room,
+        begun: Int = 0
     ) -> some View {
-        WorkWall(kind: kind, families: families, places: places, opened: opened, room: room, width: width)
+        WorkWall(
+            kind: kind, families: families, places: places, opened: opened, begun: begun, room: room, width: width)
     }
 
     private func snoozed(_ families: [ThreadFamily], _ room: WallPlan.Room) -> some View {

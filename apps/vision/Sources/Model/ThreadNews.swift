@@ -138,10 +138,13 @@ final class ThreadNews {
 
     private func readSinceRead(of threadIDs: [String]) async {
         guard let session else { return }
-        let ids = Threads(threadIds: Array(threadIDs.prefix(Self.mostCounted)))
         do {
-            let data = try await ThreadBoard.send(ThreadBoard.rpc("listSinceRead", ids), session)
-            let read = try PluginAnswer.result(Counted.self, data).threads
+            var read: [SinceRead] = []
+            for first in stride(from: 0, to: threadIDs.count, by: Self.mostCounted) {
+                let ids = Threads(threadIds: Array(threadIDs[first...].prefix(Self.mostCounted)))
+                let data = try await ThreadBoard.send(ThreadBoard.rpc("listSinceRead", ids), session)
+                read += try PluginAnswer.result(Counted.self, data).threads
+            }
             guard session === self.session, !Task.isCancelled else { return }
             countsSinceRead = true
             let all = sinceRead.merging(read.map { ($0.threadId, $0) }) { _, new in new }
