@@ -1,5 +1,12 @@
 import SwiftUI
 
+extension View {
+    /// Links with a key are for other apps. In here somebody else would have written them.
+    func keepsKeysOut() -> some View {
+        environment(\.openURL, OpenURLAction { LinkCall.hasKey($0) ? .discarded : .systemAction })
+    }
+}
+
 /// What another app has the person send. It's told of that, unless they went on to something else.
 @MainActor
 final class AwaitedCall {
@@ -40,15 +47,25 @@ struct AnswersCalls: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: occasion, initial: true) { take() }
-            .onChange(of: places.page == nil) { _, isClosed in
-                guard isClosed, let call = awaited.call, awaited.threadID == nil else { return }
-                awaited.forget()
-                leave(for: call.cancelled, hasActed: true)
+            .onChange(of: places.page) { _, page in
+                guard let call = awaited.call else { return }
+                // Another page over what it was for is something else, too.
+                if awaited.threadID != nil ? page != nil : page.map(isForNewThread) == false {
+                    awaited.forget()
+                } else if awaited.threadID == nil, page == nil {
+                    awaited.forget()
+                    leave(for: call.cancelled, hasActed: true)
+                }
             }
             .onChange(of: places.thread?.threadID) { _, id in
                 // Whoever looks at something else isn't taken away from it later.
                 if let thread = awaited.threadID, thread != id { awaited.forget() }
             }
+    }
+
+    private func isForNewThread(_ page: String) -> Bool {
+        let parts = page.prefix { $0 != "?" && $0 != "#" }.split(separator: "/")
+        return parts.isEmpty || parts.count == 2 && parts[0] == "projects"
     }
 
     private var occasion: Occasion {
@@ -76,6 +93,8 @@ struct AnswersCalls: ViewModifier {
             wait(for: call, writing: text, in: shell.composer(at: .newThread)) {
                 if let project { places.begin(in: project, with: shell) } else { places.page = "/" }
             }
+        case .success(.act(let act)):
+            self.act(act, for: call)
         case .success(.reply(let text, let id)):
             let thread = ThreadReference(
                 profileID: shell.profile.id, threadID: id,
@@ -86,6 +105,29 @@ struct AnswersCalls: ViewModifier {
         }
     }
 
+    private func act(_ act: LinkAct, for call: LinkCall) {
+        guard LinkKey().fits(call.key) else { return leave(for: call.failed(.noKey)) }
+        guard let profile = model.activeProfile else { return leave(for: call.failed(.noServer)) }
+        let (session, board) = (model.session(for: profile), model.board)
+        Task {
+            // Whoever asked may be in front again before it's done.
+            await UIApplication.finish {
+                do {
+                    let found = try await act.perform { try await ThreadBoard.send($0, session) }
+                    leave(for: call.succeeded(with: found), hasActed: true)
+                } catch {
+                    let reason = error.localizedDescription
+                    if let url = call.failed(.refused, because: reason) {
+                        leave(for: url, hasActed: true)
+                    } else {
+                        board.actionFailure = reason
+                    }
+                }
+            }
+            await board.refreshAll()
+        }
+    }
+
     private func wait(
         for call: LinkCall, writing text: String?, in composer: Composer, open: () -> Void
     ) {
@@ -93,7 +135,7 @@ struct AnswersCalls: ViewModifier {
         guard !composer.isStarting, !composer.isBooking else { return leave(for: call.failed(.busy)) }
         open()
         // The same link may come twice, and what was there stays.
-        if let text, !composer.message.words.contains(text) { composer.suggest(text) }
+        if let text, !composer.message.words.hasLines(text) { composer.suggest(text) }
         composer.expectWriting()
         awaited.wait(for: call, in: composer) { leave(for: $0, hasActed: true) }
     }

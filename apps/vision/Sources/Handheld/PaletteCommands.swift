@@ -125,6 +125,10 @@ struct PaletteCommands {
                 id: "reload", title: "Reload", symbol: "arrow.clockwise", words: ["Refresh"],
                 keys: "⌘R", isAside: true
             ) { shell.reloadAll() },
+            .init(id: "link-key", title: "Key for links…", symbol: "key", words: ["x-callback-url", "Shortcuts"]) {
+                places.page = nil
+                model.isShowingLinkKey = true
+            },
             .init(id: "open-source", title: "Open source", symbol: "text.document", words: ["Licences"]) {
                 places.page = nil
                 model.isShowingOpenSource = true
