@@ -402,8 +402,14 @@ describe("automations and waiting", () => {
       until: Date.parse("2026-12-05T08:42:29.353Z"),
       pull: PULL,
     };
-    const row = tool("mcp__bb__snooze_this_thread", {}, output);
-    expect(lookOf(row, [row])).toEqual(look);
+    for (const name of [
+      "snooze_this_thread",
+      "mcp__bb__snooze_this_thread",
+      "bb:snooze_this_thread",
+    ]) {
+      const row = tool(name, {}, output);
+      expect(lookOf(row, [row])).toEqual(look);
+    }
     expect(ran("bb gtd-sidebar snooze --in 30m", output)).toEqual(look);
     const refused = tool("snooze_this_thread", {}, "Not snoozed; …");
     expect(lookOf(refused, [refused])).toBeNull();
@@ -467,7 +473,7 @@ describe("decision cards", () => {
   });
 
   it("leaves answers to a later card with that card", () => {
-    const later = tool("post_decision_card", args, "Posted. …", 20);
+    const later = tool("bb:post_decision_card", args, "Posted. …", 20);
     const answer = said(22, "Answer to “Which blue?”: Night");
     expect(items([card, later, answer])?.[0]).toEqual(["open", null]);
     expect(lookOf(card, [card, later])).toMatchObject({ isReplaced: true });
