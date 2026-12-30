@@ -33,6 +33,8 @@ final class RowSight {
         /// length of the thread, which one sees by the scroll bar, so it waits for a better
         /// moment.
         fileprivate(set) var room: Double?
+        /// Until when what it grows by goes up, as it comes into view above what was read.
+        @ObservationIgnored fileprivate var growsUpUntil = 0.0
         /// Where all of it is, for what's in it.
         fileprivate(set) var nearness = Nearness.far
         /// The view it has to itself, if it does.
@@ -139,6 +141,8 @@ final class RowSight {
     private var places: [Conversation.Entry.ID: Place] = [:]
     private weak var scroll: UIScrollView?
     private var lastMove = 0.0
+    /// The top of what showed when it was last looked at.
+    private var lastTop: Double?
     /// The same, but only by the person's own doing.
     private var lastScroll = 0.0
     private var next: (time: Double, task: Task<Void, Never>)?
@@ -278,6 +282,15 @@ final class RowSight {
         }
     }
 
+    /// What shows, by how high the entries are now, although that may not be laid out yet.
+    private func seen(in scroll: UIScrollView) -> CGRect { scroll.bounds.offsetBy(dx: 0, dy: growthAbove) }
+
+    /// Whether what the person looks at goes down as this one grows. In a large step it may show
+    /// before its height is known.
+    private func isAbove(_ bottom: Double, _ place: Place, _ seen: CGRect) -> Bool {
+        bottom <= seen.minY + 1 || CACurrentMediaTime() < place.growsUpUntil
+    }
+
     /// An entry was laid out.
     func note(_ entry: Conversation.Entry, height: Double) {
         let place = place(of: entry)
@@ -290,7 +303,7 @@ final class RowSight {
         guard before != height else { return }
         let bottom = before == nil ? nil : rows.first { $0.id == entry.id }?.bottom
         place.height = height
-        if let before, let bottom, let scroll, bottom <= scroll.bounds.minY + 1 {
+        if let before, let bottom, let scroll, isAbove(bottom, place, seen(in: scroll)) {
             onGrowthAbove(height - before)
         }
         look(in: Self.frame)
@@ -320,7 +333,7 @@ final class RowSight {
         for row in rows {
             guard let found = row.place.found else { continue }
             let growth = found - (row.place.height ?? 0)
-            if row.bottom <= seen.minY + 1 { growthAbove += growth }
+            if isAbove(row.bottom, row.place, seen) { growthAbove += growth }
             isChanged = isChanged || growth != 0
             self.growth += growth
             row.place.height = found
@@ -360,8 +373,10 @@ final class RowSight {
     /// by bit, for no step of a scroll to wait for it.
     func look(at scroll: UIScrollView) {
         self.scroll = scroll
-        let seen = scroll.bounds
+        let seen = seen(in: scroll)
         guard seen.height > 0 else { return }
+        let before = lastTop.flatMap { seen.minY < $0 && $0 < seen.maxY ? $0 : nil }
+        lastTop = seen.minY
         if isWaiting, !isIdle() { return look(in: Self.calm) }
         if opened == 0 { opened = CACurrentMediaTime() }
         let isMoving = scroll.isTracking || CACurrentMediaTime() - lastMove < Self.calm
@@ -380,6 +395,9 @@ final class RowSight {
         let rows = rows
         for row in rows {
             let distance = row.distance(from: seen)
+            if let before, distance <= now, row.bottom <= before + 1, !row.place.isMade || row.place.room != nil {
+                row.place.growsUpUntil = CACurrentMediaTime() + Self.calm
+            }
             if row.place.isMade {
                 row.place.note(row.nearness(to: seen), distance)
                 let isKnown =
