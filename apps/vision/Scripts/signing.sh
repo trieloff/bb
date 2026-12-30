@@ -2,7 +2,8 @@
 # Lends a GitHub Actions runner what testflight.sh signs and uploads with, from the
 # secrets of the environment "testflight", and takes it back. README.md lists them.
 #
-#   Scripts/signing.sh install ios|visionos|macos
+#   Scripts/signing.sh install ios|visionos|macos        what the archive is signed with
+#   Scripts/signing.sh install-upload ios|visionos|macos  the rest, once that's built
 #   Scripts/signing.sh remove
 set -euo pipefail
 
@@ -30,26 +31,29 @@ install_profile() {
   printf '%s\n' "$installed" >> "$state/installed"
 }
 
-install() {
-  local type="$1" name value password others=() missing=()
-  local certificates=(DISTRIBUTION_P12_BASE64 DISTRIBUTION_P12_PASSWORD)
-  local needed=(BB_VISION_PROFILE_BASE64 BB_VISION_WIDGETS_PROFILE_BASE64 BB_VISION_SHARE_PROFILE_BASE64)
-  case "$type" in
-    ios) needed+=(BB_VISION_WATCH_PROFILE_BASE64 BB_VISION_WATCH_WIDGETS_PROFILE_BASE64) ;;
-    visionos) ;;
-    macos)
-      needed=(BB_VISION_MAC_PROFILE_BASE64 BB_VISION_MAC_SHARE_PROFILE_BASE64)
-      certificates+=(MAC_INSTALLER_KEYCHAIN_BASE64 MAC_INSTALLER_KEYCHAIN_PASSWORD)
-      ;;
-    *) echo "Name the platform: ios, visionos or macos." >&2; exit 1 ;;
-  esac
-  for name in LOCAL_XCCONFIG ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 "${certificates[@]}" "${needed[@]}"; do
+require() {
+  local name missing=()
+  for name in "$@"; do
     [[ -n "${!name:-}" ]] || missing+=("$name")
   done
   if (( ${#missing[@]} )); then
     echo "The environment testflight lacks ${missing[*]}." >&2
     exit 1
   fi
+}
+
+install() {
+  local type="$1" name value password others=()
+  local needed=(BB_VISION_PROFILE_BASE64 BB_VISION_WIDGETS_PROFILE_BASE64 BB_VISION_SHARE_PROFILE_BASE64)
+  case "$type" in
+    ios) needed+=(BB_VISION_WATCH_PROFILE_BASE64 BB_VISION_WATCH_WIDGETS_PROFILE_BASE64) ;;
+    visionos) ;;
+    macos)
+      needed=(BB_VISION_MAC_PROFILE_BASE64 BB_VISION_MAC_SHARE_PROFILE_BASE64)
+      ;;
+    *) echo "Name the platform: ios, visionos or macos." >&2; exit 1 ;;
+  esac
+  require LOCAL_XCCONFIG DISTRIBUTION_P12_BASE64 DISTRIBUTION_P12_PASSWORD "${needed[@]}"
 
   # The log is public. GitHub hides the secret as a whole, not the values in it.
   while IFS= read -r value; do
@@ -59,7 +63,6 @@ install() {
   mkdir -p "$state" "$profiles"
   chmod 700 "$state"
   printf '%s\n' "$LOCAL_XCCONFIG" > "$app/Config/Local.xcconfig"
-  decode ASC_KEY_P8_BASE64 "$state/AuthKey.p8"
   for name in "${needed[@]}"; do install_profile "$name"; done
 
   security list-keychains -d user | sed -e 's/^ *"//' -e 's/"$//' > "$state/keychains"
@@ -72,8 +75,15 @@ install() {
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
   while IFS= read -r name; do others+=("$name"); done < "$state/keychains"
   security list-keychains -d user -s "$keychain" "${others[@]}"
+}
+
+install_upload() {
+  local type="$1"
+  require ASC_KEY_P8_BASE64
+  decode ASC_KEY_P8_BASE64 "$state/AuthKey.p8"
   echo "ASC_KEY_PATH=$state/AuthKey.p8" >> "$GITHUB_ENV"
   if [[ "$type" == macos ]]; then
+    require MAC_INSTALLER_KEYCHAIN_BASE64 MAC_INSTALLER_KEYCHAIN_PASSWORD
     decode MAC_INSTALLER_KEYCHAIN_BASE64 "$state/installer.keychain-db"
     (umask 077 && printf '%s' "$MAC_INSTALLER_KEYCHAIN_PASSWORD" > "$state/installer-password")
     {
@@ -98,6 +108,7 @@ remove() {
 
 case "${1:-}" in
   install) install "${2:-}" ;;
+  install-upload) install_upload "${2:-}" ;;
   remove) remove ;;
-  *) echo "usage: Scripts/signing.sh install ios|visionos|macos | remove" >&2; exit 1 ;;
+  *) echo "usage: Scripts/signing.sh install|install-upload ios|visionos|macos | remove" >&2; exit 1 ;;
 esac

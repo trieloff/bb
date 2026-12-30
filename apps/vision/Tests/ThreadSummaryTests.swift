@@ -123,6 +123,7 @@ struct ThreadSummaryTests {
         #expect(
             request(.setCoordinator(true))
                 == #"\#(plugin)/setCoordinator {"threadId":"thr_a","value":"on"}"#)
+        #expect(request(.setCoordinator(false)).hasSuffix(#""value":"off"}"#))
         #expect(
             ThreadBoard.archivedIDs(Data(#"{"ok":true,"archivedThreadIds":["a","b"]}"#.utf8))
                 == ["a", "b"])

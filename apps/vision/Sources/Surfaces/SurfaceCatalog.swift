@@ -40,9 +40,13 @@ enum SurfaceCatalog {
     private static let components = V10BasicCatalog.components + own.map(\.api)
     private static let names = Set(components.map(\.name))
 
-    /// A surface may name either. `opener` is asked where it wants to open an address.
-    static func all(opener: (any OpenURLHandler)? = nil) -> [Catalog<AnyComponentAPI>] {
-        let functions = V10BasicFunctions.makeFunctions(openURLHandler: opener)
+    /// A surface may name either. `opener` is asked where it wants to open an address, and
+    /// `calls` have the values of `js`.
+    static func all(
+        opener: (any OpenURLHandler)? = nil, calls: SurfaceCalls? = nil
+    ) -> [Catalog<AnyComponentAPI>] {
+        let own = calls.map { [SurfaceDrawnCall(calls: $0)] } ?? []
+        let functions = V10BasicFunctions.makeFunctions(openURLHandler: opener) + own
         return [SurfaceText.catalog, basic].map {
             Catalog(id: $0, protocolVersion: A2UIProtocolVersion.v10, components: components, functions: functions)
         }

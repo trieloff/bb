@@ -65,7 +65,11 @@ struct ThreadTile: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(Shade.hairline, lineWidth: 0.5) }
         .animation(.easeOut(duration: 0.15), value: image == nil)
-        .overlay(alignment: .bottomTrailing) { if let sign { CornerSign(sign: sign, side: side, own: colours.ink) } }
+        .overlay(alignment: .bottomTrailing) {
+            if let sign {
+                CornerSign(image: Image(sign: sign.symbol), sign: sign, side: side, own: colours.ink)
+            }
+        }
         .accessibilityHidden(true)
         .task(id: need) { await make(need, cover, side) }
     }
@@ -121,7 +125,7 @@ struct EventDisc: View {
         let side = side * min(scale, 1.6)
         Image(sign: sign.symbol)
             .font(.system(size: side * 0.47, weight: .medium))
-            .foregroundStyle(sign.shade ?? .softWords)
+            .signed(in: sign.shade ?? .softWords)
             .frame(width: side, height: side)
             .background(Shade.hollow, in: .circle)
             .accessibilityHidden(true)

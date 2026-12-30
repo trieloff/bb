@@ -18,7 +18,7 @@ struct DecisionLook: View {
         let decision = isCurrent ? card.map(look.joined) ?? look : look
         let standing = decision.standing(isCurrent: isCurrent)
         LookFrame(
-            call: call, symbol: "checklist", title: standing == .nothing ? "Nothing for you" : title(decision),
+            call: call, symbol: "tray.full", title: standing == .nothing ? Word.nothing : title(decision),
             note: note(standing), spoken: spoken(decision),
             lead: standing == .open ? actions.card : nil, open: open
         ) {
@@ -48,13 +48,11 @@ struct DecisionLook: View {
         return try? await conversation.fetchFile(question.images[index])
     }
 
-    /// "2 questions, 1 to do".
+    /// "2 questions, For you 1"
     private func title(_ decision: CallLook.Decision) -> String {
-        let questions = decision.items.count { $0.kind == .question }
-        let others = decision.items.count - questions
-        let asked = questions == 1 ? "1 question" : "\(questions) questions"
-        let parts = [questions > 0 ? asked : nil, others > 0 ? "\(others) to do" : nil]
-        return parts.compactMap(\.self).joined(separator: ", ")
+        func count(_ kind: DecisionInbox.Card.Item.Kind) -> Int { decision.items.count { $0.kind == kind } }
+        return Word.parts(questions: count(.question), steps: count(.next), loose: count(.loose))
+            .joined(separator: ", ")
     }
 
     private func note(_ standing: CallLook.Decision.Standing) -> LookNote? {
@@ -184,9 +182,17 @@ private struct StepInSmall: View {
         .font(.footnote)
     }
 
+    private var kind: Attention.Entry.Kind {
+        switch item.kind {
+        case .question: .question
+        case .next: .ready
+        case .loose: .loose
+        }
+    }
+
     private var symbol: String {
         switch item.state {
-        case .open: "circle"
+        case .open: kind.bareSymbol
         case .handedBack: "arrow.uturn.backward.circle.fill"
         case .answered, .sent, .done: "checkmark.circle.fill"
         }

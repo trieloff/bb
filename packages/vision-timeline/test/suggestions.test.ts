@@ -255,7 +255,10 @@ describe("what's found after an @", () => {
 
   it("says which threads are archived", () => {
     learn();
-    expect(rows("marzipan")[0]?.detail).toBe("Archived");
+    expect(rows("marzipan")[0]).toMatchObject({
+      detail: null,
+      isArchived: true,
+    });
   });
 
   it("knows a thread once that's no longer archived", () => {

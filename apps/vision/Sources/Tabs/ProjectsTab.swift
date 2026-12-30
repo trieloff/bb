@@ -170,9 +170,10 @@ private struct ProjectList: View {
 
     private func rows(_ projects: [ProjectSummary]) -> some View {
         ForEach(projects) { project in
-            ProjectButton(
-                project: project, begin: { places.begin(in: project.id, with: shell) },
-                search: { places.search(.project(id: project.id, name: project.name)) })
+            Button { places.begin(in: project.id, with: shell) } label: { ProjectRow(project: project) }
+                .buttonStyle(.plain)
+                .contextMenu { ProjectMenu(project: project, shell: shell) }
+                .selectionDisabled()
         }
     }
 
@@ -201,24 +202,30 @@ private struct ArchivedButton: View {
     }
 }
 
-/// Leads to a new thread of a project.
-private struct ProjectButton: View {
+/// What holding a project without a coordinator offers.
+struct ProjectMenu: View {
+    @Environment(AppPlaces.self) private var places
     let project: ProjectSummary
-    let begin: () -> Void
-    let search: () -> Void
+    let shell: WebShell
 
     var body: some View {
-        Button(action: begin) { ProjectRow(project: project) }
-        .buttonStyle(.plain)
-        .contextMenu {
-            Button("New thread", systemImage: "square.and.pencil", action: begin)
-            Button("Show threads", systemImage: "bubble.left.and.bubble.right", action: search)
+        Button("New thread", systemImage: "square.and.pencil") { places.begin(in: project.id, with: shell) }
+        Button("Show threads", systemImage: "bubble.left.and.bubble.right") {
+            places.search(.project(id: project.id, name: project.name))
         }
-        .selectionDisabled()
     }
 }
 
 extension AppPlaces {
+    /// Where a project's row leads: to who looks after it, or else to a new thread.
+    func enter(project id: String, with shell: WebShell, open: (ThreadSummary) -> Void) {
+        if let coordinator = shell.model.board.coordinator(ofProject: id) {
+            open(coordinator)
+        } else {
+            begin(in: id, with: shell)
+        }
+    }
+
     /// To a new thread for that project.
     func begin(in project: String, with shell: WebShell) {
         shell.projectToBegin = project
@@ -288,9 +295,9 @@ private struct BandRow: View {
 
     /// What the drawing would show.
     private var words: some View {
-        Text("\(working) at work")
+        Text(Word.atWork(working))
             .foregroundStyle(Shade.softWords)
-            .accessibilityLabel("\(count == 1 ? "1 coordinator" : "\(count) coordinators"), \(working) at work")
+            .accessibilityLabel("\(count == 1 ? "1 coordinator" : "\(count) coordinators"), \(Word.atWork(working))")
     }
 
     private func spoken(_ water: Water) -> String {
@@ -301,11 +308,11 @@ private struct BandRow: View {
     private var questionButton: some View {
         Button { places.choose(.inbox) } label: {
             HStack(spacing: 4) {
-                Image(systemName: Attention.Entry.Kind.question.symbol)
+                Image(systemName: Attention.Entry.Kind.question.symbol).signed(in: .asking)
                 Text(questions, format: .number).monospacedDigit()
             }
             .bold()
-            .foregroundStyle(Shade.asking)
+            .foregroundStyle(Shade.asking.inWriting)
             .frame(minWidth: RowSize.least, minHeight: RowSize.least, alignment: .trailing)
             .contentShape(.rect)
         }

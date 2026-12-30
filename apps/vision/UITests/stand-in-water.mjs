@@ -60,14 +60,8 @@ function group({ open, done, hours, seed }, now) {
   return lines;
 }
 
-let isOff = false;
 let begun = Date.now();
-export const setWater = (isOn) => {
-  isOff = !isOn;
-};
-export const hasWater = () => !isOff;
 export const restoreWater = () => {
-  isOff = false;
   begun = Date.now();
 };
 

@@ -12,6 +12,8 @@ struct TileSign: Equatable {
 
 /// A sign in a circle over the corner of a tile, which leaves the picture free.
 struct CornerSign: View {
+    /// The app has more signs than its widgets, so whoever draws it makes the image.
+    let image: Image
     let sign: TileSign
     /// The tile's.
     let side: Double
@@ -23,9 +25,9 @@ struct CornerSign: View {
 
     var body: some View {
         let size = max(14, side * 0.44)
-        Image(sign: sign.symbol)
+        image
             .font(.system(size: size * 0.8, weight: .semibold))
-            .foregroundStyle(sign.shade ?? own)
+            .signed(in: sign.shade ?? own)
             .frame(width: size, height: size)
             .background(Self.ground, in: .circle)
             .offset(x: size * 0.3, y: size * 0.3)
@@ -56,7 +58,10 @@ struct LookTile: View {
         .overlay(alignment: .bottomTrailing) {
             if let sign {
                 // It stays while the device is locked.
-                CornerSign(sign: sign, side: side, own: look.colours.ink).privacySensitive(false)
+                CornerSign(
+                    image: Image(systemName: sign.symbol), sign: sign, side: side, own: look.colours.ink
+                )
+                .privacySensitive(false)
             }
         }
         .accessibilityHidden(true)

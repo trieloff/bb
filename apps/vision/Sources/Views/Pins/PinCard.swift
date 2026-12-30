@@ -26,29 +26,23 @@ struct PinFace: Hashable {
 }
 
 extension PinFace.Sign {
-    /// What's asked comes before what stands still, and that before what's only new.
+    /// That of the first entry, in the order of the Inbox. Loose ends have none here, and what's
+    /// only new comes last.
     init?(_ entries: [Attention.Entry], hasNews: Bool) {
-        let asked = entries.filter { $0.kind.tone == .orange }
-        if let first = asked.first {
-            self = .asking(first.kind, count: asked.count)
-        } else if entries.contains(where: { $0.kind.tone == .red }) {
-            self = .alarming
-        } else if let next = entries.first(where: { $0.kind == .ready }) {
-            self = .asking(next.kind, count: 1)
-        } else if hasNews {
+        let first = entries.filter { $0.kind != .loose }.min(by: Attention.Entry.comesBefore)
+        switch first?.kind {
+        case .stuck, .failed: self = .alarming
+        case .ready: self = .asking(.ready, count: 1)
+        case let kind?: self = .asking(kind, count: entries.count { $0.rank == first?.rank })
+        case nil:
+            guard hasNews else { return nil }
             self = .news
-        } else {
-            return nil
         }
     }
 
     fileprivate var symbol: String {
         switch self {
-        case .asking(.secret, _): "key.fill"
-        case .asking(.approval, _): "hand.raised.fill"
-        case .asking(.plan, _): "list.clipboard.fill"
-        case .asking(.ready, _): "play.fill"
-        case .asking: "questionmark"
+        case .asking(let kind, _): kind.bareSymbol
         case .alarming, .news: "exclamationmark"
         }
     }
@@ -165,7 +159,7 @@ private struct PlacedSign {
             let radius = size.height * 0.05
             box = CGRect(
                 x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)
-            ground = .white
+            ground = NewsSign.onColour.color(in: scheme)
             parts = []
             return
         }

@@ -55,7 +55,7 @@ struct DecisionTests {
         #expect(inbox.cards.count == 1)
         let card = try #require(inbox.card(of: "c"))
         #expect(card.items.map(\.id) == ["q1", "n1", "l1"])
-        #expect(card.outline == "1 question · 1 open")
+        #expect(card.outline == "1 question · For you 1")
         #expect(card.isOpen)
         #expect(inbox.card(of: "q") == nil)
     }

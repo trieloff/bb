@@ -117,6 +117,7 @@ private struct ChildRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 ThreadTile(id: thread.id, name: thread.title, side: 30, sign: thread.state.signOnTile)
+                if thread.isUnread { NewsDot().accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(thread.title).font(.subheadline).lineLimit(2)
                         .accessibilityLabel("\(thread.title), \(thread.state.label)")
@@ -125,7 +126,7 @@ private struct ChildRow: View {
                             .font(.footnote)
                             .foregroundStyle(
                                 thread.state == .needsYou
-                                    ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                                    ? AnyShapeStyle(Shade.words) : AnyShapeStyle(.secondary))
                             .accessibilityHidden(true)
                     }
                 }
