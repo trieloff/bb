@@ -8,7 +8,7 @@ struct HandheldScenes: Scene {
     var body: some Scene {
         // Always the same value, so asking for it brings the one main window
         // forward instead of making another.
-        WindowGroup("bb", id: WindowID.main, for: MainWindowKey.self) { _ in
+        WindowGroup(Word.app, id: WindowID.main, for: MainWindowKey.self) { _ in
             MainWindow()
                 #if targetEnvironment(macCatalyst)
                     .modifier(MacWindow())

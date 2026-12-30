@@ -74,6 +74,8 @@ struct PlanSheet: View {
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
     let entry: Attention.Entry
+    /// Where the answer goes; nil for the Inbox's way.
+    let answer: ((AttentionAnswer) -> Void)?
     @State private var plan: PlanText
     @State private var conversation: Conversation?
     /// The step the person writes about.
@@ -81,8 +83,9 @@ struct PlanSheet: View {
     @FocusState private var isWriting: Bool
     @FocusState private var isWishing: Bool
 
-    init(focus: InboxFocus, entry: Attention.Entry) {
+    init(focus: InboxFocus, entry: Attention.Entry, answer: ((AttentionAnswer) -> Void)? = nil) {
         self.focus = focus
+        self.answer = answer
         self.entry = entry
         _plan = State(initialValue: PlanText(entry.detail ?? entry.text))
     }
@@ -223,7 +226,9 @@ struct PlanSheet: View {
     }
 
     private func give(_ answer: AttentionAnswer, _ receipt: String) {
-        focus.give(answer, to: entry, saying: receipt, on: model.board)
+        if let send = self.answer { send(answer) } else {
+            focus.give(answer, to: entry, saying: receipt, on: model.board)
+        }
         dismiss()
     }
 }

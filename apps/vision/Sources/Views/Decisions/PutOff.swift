@@ -11,12 +11,14 @@ struct SnoozedLine: View {
         let things = model.board.desk.attention?.later ?? []
         VStack(spacing: 0) {
             if let next = things.first {
-                line(Image(systemName: "clock"), "\(things.count) later", next: next.until) { focus.sheet = .later }
+                line(
+                    Image(systemName: "moon.zzz"), "\(things.count == 1 ? "1 decision" : "\(things.count) decisions") snoozed",
+                    next: next.until) { focus.sheet = .later }
                     .accessibilityIdentifier("put-off")
             }
             if let (count, next) = snoozed {
                 line(
-                    ProgressRing(sign: .snooze(since: next.since, until: next.until)), "\(count) snoozed",
+                    ProgressRing(sign: .snooze(since: next.since, until: next.until)), "\(count == 1 ? "1 thread" : "\(count) threads") snoozed",
                     next: next.until) { places.search(.snoozed) }
                     .accessibilityHint("Shows them in Search")
                     .accessibilityIdentifier("snoozed")
@@ -30,7 +32,7 @@ struct SnoozedLine: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 sign.frame(width: 24)
-                let time = next.wakeTime(from: .now)
+                let time = next.when(from: .now, in: .sentence)
                 ViewThatFits(in: .horizontal) {
                     Text("\(words), \(time)").lineLimit(1)
                     VStack(alignment: .leading, spacing: 0) {
@@ -49,7 +51,7 @@ struct SnoozedLine: View {
             .lightsUp(in: .rect(cornerRadius: 16))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(words), next \(next.comeback())")
+        .accessibilityLabel("\(words), next \(next.when(from: .now, in: .sentence))")
     }
 
     private var snoozed: (Int, Decisions.Snooze)? {
@@ -57,14 +59,6 @@ struct SnoozedLine: View {
         let times = model.board.threads.filter { decisions.isSnoozed($0, at: model.board.time) }
             .compactMap { decisions.snoozes[$0.id] }
         return times.min { $0.until < $1.until }.map { (times.count, $0) }
-    }
-}
-
-extension Date {
-    /// "at 16:00", or "tomorrow, 09:00" where that says when it is.
-    func comeback(from now: Date = .now) -> String {
-        let words = wakeTime(from: now)
-        return Calendar.current.isDate(self, inSameDayAs: now) ? "at \(words)" : words
     }
 }
 
@@ -84,20 +78,20 @@ struct PutOffList: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(thing.entry.text)
-                        Text("\(thing.entry.name), \(thing.until.wakeTime(from: .now))")
+                        Text("\(thing.entry.name), \(thing.until.when(from: .now, in: .sentence))")
                             .font(.subheadline)
                             .foregroundStyle(Shade.softWords)
                     }
                     Spacer(minLength: 0)
-                    Button("Now") { Task { await focus.bringBack(thing.entry, on: model.board) } }
+                    Button("Wake") { Task { await focus.bringBack(thing.entry, on: model.board) } }
                         .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
                         .disabled(model.board.deciding[thing.entry.threadID] != nil)
-                        .accessibilityLabel("Bring back now")
+                        .accessibilityLabel("Wake \(thing.entry.text)")
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("put-off-thing")
             }
-            .navigationTitle("Later")
+            .navigationTitle("Snoozed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

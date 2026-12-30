@@ -97,7 +97,7 @@ struct UpNextView: View {
             : AnyLayout(HStackLayout(spacing: 10))
         return Button { open(run.id) } label: {
             HStack(spacing: 0) {
-                time(Text(run.since.stretch(until: now)))
+                time(Text(run.since.howLong(until: now)))
                 Color.clear.frame(width: lane + 14, height: 1)
                     .anchorPreference(key: Spots.self, value: .bounds) { [.run(run.id): $0] }
                 // Large words need all the room.
@@ -107,7 +107,7 @@ struct UpNextView: View {
                 layout {
                     Text(run.name).foregroundStyle(Shade.words)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(end.map { "~\($0.guess(from: now))" } ?? "Soon")
+                    Text(end.map { "~\($0.when(from: now, hasClock: false))" } ?? "Soon")
                         .font(.subheadline)
                         .monospacedDigit()
                         .foregroundStyle(Shade.softWords)
@@ -125,8 +125,8 @@ struct UpNextView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(
-            "\(run.name), \(Word.working.lowercased()) for \(run.since.span(until: now)), "
-                + (end.map { "maybe done around \($0.guess(from: now))" } ?? "just started"))
+            "\(run.name), \(Word.working.lowercased()) for \(run.since.howLong(until: now)), "
+                + (end.map { "maybe done around \($0.when(from: now, in: .sentence, hasClock: false))" } ?? "just started"))
         .accessibilityIdentifier("up-next-run")
         .readiesThread(run.id)
     }
@@ -146,7 +146,7 @@ struct UpNextView: View {
 
     @ViewBuilder
     private func mark(_ mark: UpNext.Mark, lane: Double) -> some View {
-        let clock = mark.date.formatted(date: .omitted, time: .shortened)
+        let clock = mark.date.when(from: mark.date)
         HStack(spacing: 0) {
             switch mark.kind {
             case .automation(let item):
@@ -166,9 +166,20 @@ struct UpNextView: View {
         let place = thread?.title.withoutCoordinator ?? item.projectName
         let name = board.told(item.name)
         return Button { item.threadID.map(open) } label: {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name).foregroundStyle(Shade.words).learnsNames(in: item.name)
-                Text(place).font(.subheadline).foregroundStyle(Shade.softWords)
+            HStack(spacing: 12) {
+                // Large words need all the room.
+                if !typeSize.isAccessibilitySize {
+                    let sign = TileSign(symbol: Agenda.symbol)
+                    if let thread {
+                        ThreadTile(id: thread.id, name: thread.title, side: 30, sign: sign)
+                    } else {
+                        EventDisc(sign: sign)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name).foregroundStyle(Shade.words).learnsNames(in: item.name)
+                    Text(place).font(.subheadline).foregroundStyle(Shade.softWords)
+                }
             }
             .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             .padding(.horizontal, 16)
@@ -335,28 +346,5 @@ private struct Spots: PreferenceKey {
     static var defaultValue: [Spot: Anchor<CGRect>] { [:] }
     static func reduce(value: inout [Spot: Anchor<CGRect>], nextValue: () -> [Spot: Anchor<CGRect>]) {
         value.merge(nextValue()) { _, new in new }
-    }
-}
-
-extension Date {
-    /// How long something has gone on, for a narrow column: "now", "25 min", "3:22 h", "27 h".
-    func stretch(until now: Date) -> String {
-        let minutes = max(0, Int(now.timeIntervalSince(self) / 60))
-        return switch minutes {
-        case 0: "now"
-        case ..<60: "\(minutes) min"
-        case ..<600: "\(minutes / 60):\(String(format: "%02d", minutes % 60)) h"
-        default: "\(minutes / 60) h"
-        }
-    }
-
-    /// A time that's only a guess: "17:30", "Tue 09:00", or the day alone if it's far off.
-    func guess(from now: Date, _ calendar: Calendar = .current) -> String {
-        if calendar.isDate(self, inSameDayAs: now) {
-            return formatted(date: .omitted, time: .shortened)
-        }
-        let day = formatted(.dateTime.weekday(.abbreviated))
-        return timeIntervalSince(now) < 86400
-            ? "\(day) \(formatted(date: .omitted, time: .shortened))" : day
     }
 }

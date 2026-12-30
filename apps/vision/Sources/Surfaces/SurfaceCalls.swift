@@ -107,7 +107,8 @@ final class SurfaceCalls {
     func settle(within time: Duration) async {
         let end = ContinuousClock.now + time
         while sites.values.contains(where: { $0.awaited != nil }), .now < end {
-            try? await Task.sleep(for: .milliseconds(4))
+            // Without one that's cancelled, which wouldn't sleep at all.
+            guard (try? await Task.sleep(for: .milliseconds(4))) != nil else { return }
         }
     }
 

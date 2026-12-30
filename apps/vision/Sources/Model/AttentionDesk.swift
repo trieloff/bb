@@ -27,7 +27,13 @@ final class AttentionDesk {
     }
 
     /// Without what was just answered. Nil until it was read.
-    private(set) var attention: Attention?
+    private(set) var attention: Attention? {
+        didSet {
+            kinds = Attention.firstKinds(of: (attention?.entries ?? []).sorted(by: Attention.Entry.comesBefore))
+        }
+    }
+    /// The first thing that waits in each thread.
+    private(set) var kinds: [String: Attention.Entry.Kind] = [:]
     private(set) var undoable: Undoable?
     /// Why the last answer didn't go out, or couldn't be taken back.
     var failure: Failure?

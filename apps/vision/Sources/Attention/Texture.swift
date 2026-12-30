@@ -1,3 +1,5 @@
+import Foundation
+
 /// What the colour in a thread's header is made of. A thread has the same one everywhere
 /// and for good, whatever its colour and pictures are.
 enum Texture: Int, CaseIterable, Sendable {
@@ -7,10 +9,38 @@ enum Texture: Int, CaseIterable, Sendable {
     case print
     /// Ribbed glass.
     case ribs
+    /// Sheets of paper, each on the one behind it.
+    case paper
+    /// Thin paint in layers.
+    case wash
+    /// Chalk, rubbed on.
+    case chalk
+    /// Stones with joints between them.
+    case mosaic
+    /// Paper folded into triangles.
+    case facets
+    /// Stitches of a few yarns.
+    case knit
 
-    init(threadID: String) {
+    /// - Parameter createdAt: nil if that isn't known.
+    init(threadID: String, createdAt: Date?) {
         // The rest by 12 is taken: letters have their colour from it.
-        self = Self.allCases[Int(threadID.steadyHash / 12) % Self.allCases.count]
+        let place = Int(threadID.steadyHash / 12) % Self.allCases.count
+        let isNew = createdAt.map { $0 >= Self.moreSince } ?? false
+        self = Self.allCases[isNew ? place : place % Self.first]
+    }
+
+    /// A thread from before that keeps the one it had of the first three.
+    static let moreSince = Date(timeIntervalSince1970: 1_798_675_200)
+    private static let first = 3
+
+    /// Whether the band has no line at its end, as it goes over into what's below.
+    func isOpenBelow(_ hasPicture: Bool) -> Bool {
+        switch self {
+        case .grain: true
+        case .print, .ribs: false
+        case .paper, .wash, .chalk, .mosaic, .facets, .knit: hasPicture
+        }
     }
 }
 

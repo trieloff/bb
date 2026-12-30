@@ -284,7 +284,7 @@ private struct SuggestionSign: View {
         if let id = item.threadID {
             ThreadTile(id: id, name: item.title, side: 28)
         } else if let id = item.projectID {
-            ProjectTile(id: id, name: item.title, side: 26)
+            ProjectDisc(id: id, name: item.title, side: 26)
         } else {
             Image(sign: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension")
                 .foregroundStyle(Shade.softWords)

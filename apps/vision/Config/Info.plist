@@ -82,7 +82,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>To reach your bb server.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>To talk to bb and dictate.</string>
+	<string>To talk to DoubbleV and dictate.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>To save pictures.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

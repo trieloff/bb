@@ -218,7 +218,7 @@
         }
     }
 
-    /// Has the talk with bb below what's in the middle while that's no thread.
+    /// Has the talk below what's in the middle while that's no thread.
     struct TalkBelow: ViewModifier {
         let shell: WebShell
 

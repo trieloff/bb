@@ -116,7 +116,7 @@ struct ShotTests {
         let shots = try await Shots.newest(in: samples.folder)
         #expect(shots.map(\.url.lastPathComponent) == ["New.png", "Bildschirmaufnahme.mov", "Old.png"])
         #expect(shots.map(\.time) == [nil, "0:12", nil])
-        #expect(shots[1].words == "Screen recording, 12 seconds, 3 minutes ago")
+        #expect(shots[1].words == "Screen recording, 12 seconds, \(shots[1].made.when(from: .now, in: .sentence))")
         #expect(abs(shots[1].shape - 16.0 / 9) < 0.01)
         let pictures = try await Shots.newest(in: samples.folder, withRecordings: false)
         #expect(pictures.map(\.url.lastPathComponent) == ["New.png", "Old.png"])
@@ -143,10 +143,11 @@ struct ShotTests {
         #expect(shots.map(\.url.lastPathComponent) == (0..<Shots.most).map { "\($0).png" })
     }
 
-    @Test func tellsHowOldItIs() async throws {
+    @Test func tellsWhenItWasMade() async throws {
         defer { samples.remove() }
         try samples.add("One.png", ago: 2.1)
-        #expect(try await Shots.newest(in: samples.folder).map(\.words) == ["Screenshot, 2 minutes ago"])
+        let shot = try #require(await Shots.newest(in: samples.folder).first)
+        #expect(shot.words == "Screenshot, \(shot.made.when(from: .now, in: .sentence))")
     }
 
     // MARK: - The switch

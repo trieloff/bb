@@ -136,6 +136,8 @@ final class Conversation {
     @ObservationIgnored var readBefore: () -> Date? = { nil }
     /// What the thread has open in its right panel is another.
     @ObservationIgnored var onTabsChange: () -> Void = {}
+    /// A plugin told all it's connected to something; nil if that may have been missed.
+    @ObservationIgnored var onSignal: (String?) -> Void = { _ in }
     /// The same as the server last said, in an earlier visit.
     private(set) var lastReadAt: Double?
     /// The time to go by for the first answer of a visit; nil after that.
@@ -301,9 +303,11 @@ final class Conversation {
             doubtsPlace = true
             hidesOrigins = false
             onTabsChange()
+            onSignal(nil)
             await catchUp(engine)
         case .message(let json):
             if json.contains("\"tabs-changed\"") { onTabsChange() }
+            if json.contains("\"plugin-signal\"") { onSignal(json) }
             if json.contains("\"environment-changed\"") { doubtsPlace = true }
             switch try? await engine.hear(json) {
             case .applied:

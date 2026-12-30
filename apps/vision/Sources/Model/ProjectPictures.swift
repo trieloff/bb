@@ -190,7 +190,7 @@ final class ProjectPictures {
             let picture = CGImageSourceCreateImageAtIndex(source, 0, nil)
         else { return nil }
         return Look(
-            tile: square(picture, side: 48, scale: 3), sign: square(picture, side: 24, scale: 3, radius: 5.5))
+            tile: square(picture, side: 48, scale: 3), sign: square(picture, side: 24, scale: 3, isRound: true))
     }
 
     /// The middle of a picture alone.
@@ -210,17 +210,17 @@ final class ProjectPictures {
     }
 
     nonisolated private static func square(
-        _ picture: CGImage, side: Double, scale: Double, radius: Double = 0
+        _ picture: CGImage, side: Double, scale: Double, isRound: Bool = false
     ) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
-        format.opaque = radius == 0
+        format.opaque = !isRound
         format.preferredRange = .standard
         let place = CGRect(x: 0, y: 0, width: side, height: side)
         let share = side / Double(min(picture.width, picture.height))
         let size = CGSize(width: Double(picture.width) * share, height: Double(picture.height) * share)
         return UIGraphicsImageRenderer(bounds: place, format: format).image { context in
-            if radius > 0 { UIBezierPath(roundedRect: place, cornerRadius: radius).addClip() }
+            if isRound { UIBezierPath(ovalIn: place).addClip() }
             context.cgContext.interpolationQuality = .high
             UIImage(cgImage: picture).draw(
                 in: CGRect(
@@ -249,7 +249,7 @@ final class ProjectPictures {
             UIRectFillUsingBlendMode(place, .plusLighter)
         }.withRenderingMode(.alwaysOriginal)
         guard let picture = tile.cgImage else { return look }
-        return Look(tile: tile, sign: square(picture, side: 24, scale: 3, radius: 5.5))
+        return Look(tile: tile, sign: square(picture, side: 24, scale: 3, isRound: true))
     }
 
     private static func parts(_ colour: Color) -> [Double] {

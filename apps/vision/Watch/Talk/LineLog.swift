@@ -106,7 +106,7 @@ struct LineLog: Codable, Equatable, Sendable {
 
     /// Everything, with nothing in it that was said.
     var text: String {
-        (["bb on Apple Watch, \(began.formatted(date: .abbreviated, time: .shortened))"] + summary
+        (["\(Word.app) on Apple Watch, \(began.formatted(date: .abbreviated, time: .shortened))"] + summary
             + events.map { "\(Self.clock($0.at)) \($0.what)" }).joined(separator: "\n")
     }
 }

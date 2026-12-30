@@ -552,7 +552,7 @@ final class SmokeTests: XCTestCase {
 
     func testShowsThePagesButtonsInTheBar() throws {
         try begin(in: .toggle)
-        let talk = app.buttons["Talk to bb"].firstMatch
+        let talk = app.buttons["Talk to DoubbleV"].firstMatch
         expect(talk, "The plugin's button isn't in the bar")
         talk.tap()
         let mute = app.buttons["Mute"].firstMatch

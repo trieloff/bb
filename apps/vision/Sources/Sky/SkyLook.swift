@@ -63,6 +63,12 @@ extension ThreadBoard {
             isAlone: !isNamed || decisions?.coordinators[thread.id] != nil)
     }
 
+    /// The same for a thread wherever it's shown.
+    func texture(of threadID: String) -> Texture {
+        let known = covers.covers[threadID]?.createdAt.map(Date.init(milliseconds:))
+        return Texture(threadID: threadID, createdAt: known ?? thread(threadID)?.createdAt)
+    }
+
     /// What stands for a thread among others has these; nil for one that isn't known here.
     func colours(of threadID: String) -> SkyColours? {
         if let cover = covers.covers[threadID] { return SkyColours(hue: cover.hue) }

@@ -49,7 +49,7 @@ struct EntryMenu: View {
             LaterItems(focus: focus, entry: entry)
             if entry.isOnCard { ThreadItems(focus: focus, entry: entry) }
         } label: {
-            let label = Label("Later", systemImage: "clock")
+            let label = Label("Snooze", systemImage: "moon.zzz")
                 .font(.body.bold())
                 .foregroundStyle(Shade.link)
             if isInBar {
@@ -70,7 +70,7 @@ struct EntryMenu: View {
         .buttonStyle(.plain)
         .fixedSize()
         // Apple Vision Pro takes no name from a menu's own label.
-        .accessibilityLabel("Later")
+        .accessibilityLabel("Snooze")
         .accessibilityIdentifier("later")
     }
 }
@@ -98,7 +98,7 @@ struct EntryActions: View {
             }
         }
         if !entry.isOnCard || model.board.desk.canPutOff {
-            Menu("Later", systemImage: "clock") { LaterItems(focus: focus, entry: entry) }
+            Menu("Snooze", systemImage: "moon.zzz") { LaterItems(focus: focus, entry: entry) }
         }
         Section {
             if let open {
@@ -194,7 +194,7 @@ private struct TimeItems: View {
                     focus.putOff(entry, until: time.date, withThread: withThread, on: model.board)
                 } label: {
                     Label(time.title, systemImage: time.symbol)
-                    Text(time.date.wakeTime(from: .now))
+                    Text(time.date.when(from: .now))
                 }
             }
             Button("Pick a time…", systemImage: "clock") {
@@ -240,7 +240,7 @@ struct LaterSheet: View {
                 DatePicker("Comes back", selection: $date, in: Date.now.addingTimeInterval(60)...)
                     .datePickerStyle(.graphical)
             }
-            .navigationTitle(withThread ? "Snooze thread" : "Later")
+            .navigationTitle(withThread ? "Snooze thread" : "Snooze")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -8,7 +8,7 @@ struct NewSince: View {
         HStack(spacing: 12) {
             line
             TimelineView(.everyMinute) { time in
-                Text("New since \(since.moment(from: time.date))")
+                Text("New since \(since.when(from: time.date, in: .sentence))")
                     .font(.subheadline.bold())
                     .foregroundStyle(Shade.link)
                     .multilineTextAlignment(.center)

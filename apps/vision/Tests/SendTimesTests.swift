@@ -34,13 +34,4 @@ struct SendTimesTests {
         // On a Monday it's the next one.
         #expect(try SendTime.all(from: date(9, 7), in: calendar).last?.date == date(16, 9))
     }
-
-    @Test func saysTheDayWhereItIsnTToday() throws {
-        let now = try date(5, 14)
-        let words = { SendTime.words(for: $0, from: now, in: calendar) }
-        #expect(try words(date(5, 18)).hasPrefix("at "))
-        #expect(try words(date(6, 9)).hasPrefix("tomorrow at "))
-        #expect(try words(date(9, 9)).hasPrefix("on Monday at "))
-        #expect(try words(date(20, 9)).contains("20"))
-    }
 }

@@ -298,7 +298,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(try until { try heard().components(separatedBy: "\"voice\"").count > 2 })
     }
 
-    func testTalksWithBb() throws {
+    func testTalksWithDoubbleV() throws {
         try begin()
         expect(button("talk-start"), "The app doesn't open with the talk")
         picture("talk-start")
@@ -392,7 +392,7 @@ final class SmokeTests: XCTestCase {
 
     func testNeedsTheIPhoneAndTakesWhatItHandsOver() throws {
         try begin(isConnected: false)
-        expect(app.staticTexts["Open bb on your iPhone"], "It doesn't say what to do")
+        expect(app.staticTexts["Open DoubbleV on your iPhone"], "It doesn't say what to do")
         picture("no-server")
         let connect = try XCTUnwrap(URLComponents(string: try address("BB_CONNECT")))
         let port = try XCTUnwrap(connect.port)
@@ -406,7 +406,7 @@ final class SmokeTests: XCTestCase {
         try begin(
             Beginning(
                 server: "http://bee.localhost:\(port)", credential: "revoked", isHandedOver: true))
-        expect(app.staticTexts["Open bb on your iPhone"], "It keeps a way in that's gone")
+        expect(app.staticTexts["Open DoubbleV on your iPhone"], "It keeps a way in that's gone")
     }
 
     func testShowsEachKindOfCard() throws {

@@ -43,6 +43,7 @@ final class WristDesk {
     struct Mate: Equatable, Identifiable {
         let id: String
         let name: String
+        let look: ThreadLook
         let headline: String?
         let pace: Pace
         var water: WaterLayers?
@@ -101,6 +102,8 @@ final class WristDesk {
     #endif
 
     @ObservationIgnored var holdTime = AttentionAnswer.holdTime
+    /// How long cards wait for their pictures.
+    @ObservationIgnored var pictureTime = Thumbnails.patience
     @ObservationIgnored var feel: (Feeling) -> Void = { $0.play() }
     /// Told what was answered here, or taken back.
     @ObservationIgnored var onAnswer: (Attention.Entry.ID, String, _ isUndone: Bool) -> Void = { _, _, _ in }
@@ -173,8 +176,10 @@ final class WristDesk {
             coordinators.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return paces.compactMap { pace in
             known[pace.id].map {
-                Mate(
-                    id: $0.id, name: ($0.title ?? "Coordinator").withoutCoordinator,
+                let name = $0.title ?? "Coordinator"
+                return Mate(
+                    id: $0.id, name: name.withoutCoordinator,
+                    look: $0.look ?? ThreadLook(threadID: $0.id, name: name, isAlone: true),
                     headline: $0.headline, pace: pace, water: water?.own[pace.id])
             }
         }
@@ -254,6 +259,11 @@ final class WristDesk {
             let attention = try PluginAnswer.result(Attention.self, data)
             guard isStill(server) else { return }
             kept.write(data, as: .queue)
+            // Before the cards that have them, for none to change while one looks.
+            await Thumbnails.follow(attention, with: coordinators.compactMap(\.look), within: pictureTime) {
+                try await server.picture($0)
+            }
+            guard isStill(server) else { return }
             problem = nil
             readAt = .now
             receive(attention, asOf: began)

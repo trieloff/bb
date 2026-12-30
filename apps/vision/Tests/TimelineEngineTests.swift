@@ -228,7 +228,7 @@ struct TimelineEngineTests {
         let queue = try await engine.queue(json, status: "active")
         let message = try #require(queue.first)
         #expect(message.text == "Then test" && message.isOwn && message.canSend)
-        #expect(message.caption() == message.date?.wakeTime(from: .now).capitalizedFirst)
+        #expect(message.caption() == message.date?.when(from: .now, in: .sentence).capitalizedFirst)
         let edit = try #require(try await engine.editing("q1", in: json, to: "Then lint"))
         #expect(edit.contains("Then lint") && edit.contains("\"expectedUpdatedAt\":7"))
         #expect(try await engine.editing("gone", in: json, to: "Then lint") == nil)

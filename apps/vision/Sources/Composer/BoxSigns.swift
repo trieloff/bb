@@ -8,7 +8,7 @@ enum Pill: String, CaseIterable, Identifiable {
     case jobs
     /// The messages still to be sent.
     case queue
-    /// The agents that work for the thread's own.
+    /// Its workers: sub-agents, and threads it started.
     case agents
 
     var id: Self { self }
