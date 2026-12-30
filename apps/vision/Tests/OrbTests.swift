@@ -133,6 +133,59 @@ struct OrbTests {
         #expect(try bytes(renderer.picture(plain, side: 60)) == before)
     }
 
+    @Test func comesOutOfTheIconAndTurnsRoundAnywhere() {
+        let memory = OrbMemory()
+        var arrival = OrbArrival(kind: .meets, isHere: true, from: 120)
+        #expect(memory.way(nil, .listening, at: 0) == 1)
+        #expect(memory.way(arrival, .connecting, at: 1) == 0)
+        #expect(abs(memory.way(arrival, .connecting, at: 1 + OrbWay.meets.there / 2) - 0.5) < 0.01)
+        arrival.isHere = false
+        let turned = 1 + OrbWay.meets.there / 2
+        #expect(abs(memory.way(arrival, .over, at: turned + OrbWay.meets.back / 4) - 0.25) < 0.01)
+        #expect(memory.way(arrival, .over, at: turned + OrbWay.meets.back) == 0)
+    }
+
+    @Test func givesWayOnceTheTalkIsThere() {
+        let arrival = OrbArrival(kind: .meets, isHere: true, from: 120)
+        #expect(OrbMemory().way(arrival, .listening, at: 5) == 1, "It hides a talk that's there")
+        let memory = OrbMemory()
+        #expect(memory.way(arrival, .connecting, at: 5) == 0)
+        #expect(memory.way(arrival, .listening, at: 5 + OrbWay.givesWay) == 1)
+        // The eye opens from a tap, and always from the start.
+        #expect(OrbMemory().way(.init(kind: .opens, isHere: true, from: 28), .listening, at: 5) == 0)
+    }
+
+    @Test func staysWhatItWasOnItsWayBack() {
+        let memory = OrbMemory()
+        var arrival = OrbArrival(kind: .opens, isHere: true, from: 28)
+        #expect(memory.shown(.speaking, arrival) == .speaking)
+        arrival.isHere = false
+        #expect(memory.shown(.over, arrival) == .speaking)
+        #expect(memory.shown(.over, nil) == .over)
+        arrival.isHere = true
+        #expect(OrbMemory().shown(.over, arrival) == .connecting, "It's over before it began")
+    }
+
+    @Test func isTheDropAtTheEndOfEitherWay() throws {
+        let folder = AppFiles.folder.appending(path: "Orb")
+        let renderer = try OrbRenderer(
+            spec: OrbSpec(folder.appending(path: "orb.json")),
+            shader: String(contentsOf: folder.appending(path: "orb.shader"), encoding: .utf8))
+        for state in OrbState.allCases {
+            var look = OrbLook()
+            (look.from, look.to, look.time) = (Float(state.rawValue), Float(state.rawValue), 0.7)
+            let drop = try bytes(renderer.picture(look, side: 60))
+            for opens in [Float(0), 1] {
+                (look.opens, look.way) = (opens, 1)
+                #expect(try bytes(renderer.picture(look, side: 60)) == drop, "\(state)")
+                look.way = 0.999
+                let almost = try bytes(renderer.picture(look, side: 60))
+                let most = zip(almost, drop).map { abs(Int($0) - Int($1)) }.max() ?? 0
+                #expect(most < 24, "\(state) jumps by \(most) at the end")
+            }
+        }
+    }
+
     @Test func poursEachSubjectInAfterTheOther() {
         let subjects = [1, 2, 3].map { OrbSubject(above: .init(repeating: $0), below: .zero) }
         let memory = OrbMemory()

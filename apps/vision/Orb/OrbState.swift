@@ -32,10 +32,27 @@ enum OrbState: Int, CaseIterable, Sendable {
         switch self {
         case .connecting: 0.04
         case .listening: 0.33
-        case .working: 0.12
+        case .working: 0.0
         case .speaking: 0.5
         case .muted: 0.0
         case .over: 0.0
         }
     }
+}
+
+/// How the app's icon becomes the orb, and the orb the icon again.
+enum OrbWay: Int, Sendable {
+    /// Its two circles meet.
+    case meets
+    /// Its eye opens.
+    case opens
+
+    /// In seconds.
+    var there: Double { self == .meets ? 0.9 : 0.6 }
+    var back: Double { self == .meets ? 0.6 : 0.5 }
+
+    /// How long the rest of the first takes once the talk is there.
+    static let givesWay = 0.12
+    /// How long the fade takes in its place, with Reduce Motion.
+    static let calmFade = 0.25
 }

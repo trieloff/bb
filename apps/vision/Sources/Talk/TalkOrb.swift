@@ -10,8 +10,8 @@ extension OrbState {
 }
 
 extension OrbView {
-    init(_ talk: PageTalk, side: Double) {
-        self.init(state: OrbState(talk.call), side: side, subject: talk.mirrored) {
+    init(_ talk: PageTalk, side: Double, arrival: OrbArrival? = nil) {
+        self.init(state: OrbState(talk.call), side: side, subject: talk.mirrored, arrival: arrival) {
             talk.call?.state == .speaking ? talk.levels.output : talk.levels.input
         }
     }
