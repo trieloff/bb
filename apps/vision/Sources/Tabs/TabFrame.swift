@@ -5,6 +5,7 @@ import SwiftUI
 /// place as it opens and closes.
 struct TabFrame<Items: View, Front: View>: View {
     @Environment(AppPlaces.self) private var places
+    @Namespace private var cardSpace
     let shell: WebShell
     let tab: AppTab
     #if os(visionOS)
@@ -58,11 +59,13 @@ struct TabFrame<Items: View, Front: View>: View {
                 .modifier(ListControls(shell: shell, tab: tab))
                 .navigationDestination(for: ThreadReference.self, destination: pane)
         }
+        .environment(\.cardSpace, cardSpace)
         .modifier(DetailsPlace(shell: shell, tab: tab))
     }
 
     private func pane(_ thread: ThreadReference) -> some View {
         ThreadPane(shell: shell, tab: tab, thread: thread)
+            .grownFromCard(tab == .projects && places.card == thread.threadID, thread, in: cardSpace)
     }
 
     /// The part of the way that isn't the pane's own content.

@@ -133,8 +133,10 @@ struct CardOutline: InsettableShape {
     func path(in rect: CGRect) -> Path {
         Path(
             roundedRect: rect.insetBy(dx: -outset, dy: -outset),
-            cornerRadius: max(0, rect.height * 0.21 + outset), style: .continuous)
+            cornerRadius: max(0, Self.corner(rect.height) + outset), style: .continuous)
     }
+
+    static func corner(_ height: Double) -> Double { height * 0.21 }
 
     func inset(by amount: CGFloat) -> CardOutline { CardOutline(outset: outset - amount) }
 }
