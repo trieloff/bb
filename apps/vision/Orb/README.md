@@ -75,8 +75,8 @@ dark go.
 
 ## What the talk is about
 
-The metal mirrors it: `OrbSubject` has two colours and mostly a picture. Without one the orb has the icon's
-light, to the pixel. `OrbSubject.surroundings` makes the picture from up to three, 40 px square: evenly bright,
+The metal mirrors it: `OrbSubject` has two colours and mostly a picture. Without a subject the orb has the
+icon's light, to the pixel. `OrbSubject.surroundings` makes the picture from up to three, 40 px square: evenly bright,
 soft, and what's grey in it takes the thread's colour. `OrbSubject.pair` puts the last and the present one side by
 side, as the shader takes one picture; `melt` goes from one to the other in 1.1 s. Muted and ended mirror nothing.
 

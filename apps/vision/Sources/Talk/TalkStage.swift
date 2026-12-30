@@ -10,12 +10,19 @@ struct TalkStage: ViewModifier {
     /// can cover a window whose sheet is open.
     var isInSheet = false
 
+    /// Once for a window, whose sheet has the same talk.
+    @ViewBuilder
+    private var about: some View {
+        if let shell, !isInSheet { OrbAbout(shell: shell).id(ObjectIdentifier(shell)) }
+    }
+
     #if os(visionOS)
         @Environment(AppModel.self) private var model
         @Environment(\.openWindow) private var openWindow
 
         func body(content: Content) -> some View {
             content
+                .background { about }
                 .onChange(of: !isInSheet && shell?.talk.isFull == true) { _, isFull in
                     guard isFull else { return }
                     model.talking = shell
@@ -47,6 +54,7 @@ struct TalkStage: ViewModifier {
 
         func body(content: Content) -> some View {
             content
+                .background { about }
                 // The other half is as wide as a closed one, and works like it.
                 .environment(\.horizontalSizeClass, isHalf ? .compact : sizeClass)
                 .padding(.leading, isHalf ? fold?.frame.maxX ?? frame.width / 2 : 0)

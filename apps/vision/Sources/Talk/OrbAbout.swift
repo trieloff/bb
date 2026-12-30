@@ -1,20 +1,9 @@
 import SwiftUI
 
-extension EnvironmentValues {
-    /// What the talk is about, for the orb to mirror.
-    @Entry var orbSubject: OrbSubject?
-}
-
-extension View {
-    /// Every orb in it mirrors what the talk is about.
-    func orbMirrorsSubject(of shell: WebShell?) -> some View { modifier(OrbMirror(shell: shell)) }
-}
-
-/// Reads the thread's pictures and colour once for all orbs, off the main thread.
-private struct OrbMirror: ViewModifier {
-    @Environment(AppModel.self) private var model
-    let shell: WebShell?
-    @State private var subject: OrbSubject?
+/// Reads what the talk is about for every orb that shows it, once for a window: the thread's
+/// pictures, or its drawing, and its colours. The orbs find it in `PageTalk.mirrored`.
+struct OrbAbout: View {
+    let shell: WebShell
 
     /// All that it's made from. The look of a thread may come later than its talk.
     private struct Need: Equatable {
@@ -25,28 +14,40 @@ private struct OrbMirror: ViewModifier {
         let drawing: ThreadDrawing
     }
 
-    private var need: Need? {
-        let board = model.board
-        guard let shell, shell.profile.id == model.activeProfileID,
-            let id = shell.talk.call?.subject?.threadId, let colours = board.colours(of: id)
-        else { return nil }
-        return Need(
-            threadID: id, hue: colours.hue,
-            pictures: (board.covers.covers[id]?.own ?? []).prefix(3).map(\.hash), drawing: board.drawing(of: id))
+    private var board: ThreadBoard { shell.model.board }
+
+    /// Nil without a talk, and at another server than the one in view, whose threads aren't known.
+    private var threadID: String? {
+        guard shell.talk.call?.isLive == true, shell.profile.id == shell.model.activeProfileID else { return nil }
+        return shell.talk.call?.subject?.threadId
     }
 
-    func body(content: Content) -> some View {
-        content
-            .environment(\.orbSubject, subject)
+    private var need: Need? {
+        guard let threadID, let colours = board.colours(of: threadID) else { return nil }
+        return Need(
+            threadID: threadID, hue: colours.hue,
+            pictures: (board.covers.covers[threadID]?.own ?? []).prefix(3).map(\.hash),
+            drawing: board.drawing(of: threadID))
+    }
+
+    var body: some View {
+        Color.clear
+            .task(id: threadID) {
+                if let threadID, board.colours(of: threadID) == nil { board.covers.want(threadID) }
+            }
             .task(id: need) {
-                guard let need else { return subject = nil }
+                guard let need else {
+                    shell.talk.mirrored = nil
+                    return
+                }
                 var pictures: [CGImage] = []
                 for hash in need.pictures {
-                    if let picture = await model.board.covers.image(hash, fitting: 240)?.cgImage { pictures.append(picture) }
+                    if let picture = await board.covers.image(hash, fitting: 240)?.cgImage { pictures.append(picture) }
                 }
-                let made = await OrbSubject.of(pictures, need.drawing, hue: need.hue)
-                if !Task.isCancelled { subject = made }
+                let subject = await OrbSubject.of(pictures, need.drawing, hue: need.hue)
+                if !Task.isCancelled { shell.talk.mirrored = subject }
             }
+            .accessibilityHidden(true)
     }
 }
 
