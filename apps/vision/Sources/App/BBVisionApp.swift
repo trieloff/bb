@@ -10,9 +10,11 @@ enum WindowID {
 
 @main
 struct BBVisionApp: App {
-    @State private var model = AppModel()
+    @State private var model: AppModel
 
     init() {
+        WebCache.keepNothing()
+        _model = State(initialValue: AppModel())
         #if os(iOS)
             WatchHandover.shared.start()
         #endif
