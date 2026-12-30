@@ -45,7 +45,7 @@ jobs:
           node-version: "24.x"
           package-manager-cache: false
       # GitHub gives its Macs to whoever it likes. Without this the uploads still come, later.
-      - name: Have pull requests that wait for a Mac step aside
+      - name: End the nightly run, and have pull requests that wait for a Mac step aside
         id: aside
         continue-on-error: true
         env:

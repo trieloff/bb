@@ -47,52 +47,37 @@ private struct FollowsAutomations: ViewModifier {
     let thread: ThreadSummary?
     @State private var heard: [String: Int]?
 
-    private struct Visit: Equatable {
+    private struct Need: Equatable {
         let threadID: String?
-        let isCoordinator: Bool
+        let places: Set<String>
+        let news: [String: Int]
         let gaps: Int
     }
 
     func body(content: Content) -> some View {
-        let board = model.board
-        let isCoordinator = thread.map { board.decisions?.coordinators[$0.id] != nil } ?? false
-        let news = thread.map { news(of: $0) } ?? [:]
-        content
-            .task(id: isCoordinator ? board.time : nil) {
-                // Those of its workers may be in any project, and take longer to find.
-                if isCoordinator { await board.agenda.read() }
+        let agenda = model.board.agenda
+        let scope = thread.map(model.board.automationScope)
+        let news = scope.map { news(of: $0) } ?? [:]
+        content.task(
+            id: Need(threadID: thread?.id, places: scope?.places ?? [], news: news, gaps: agenda.gaps)
+        ) {
+            guard let scope else { return }
+            // Several come at once.
+            if let heard, heard != news,
+                (try? await Task.sleep(for: .milliseconds(300))) == nil
+            {
+                return
             }
-            .task(id: Visit(threadID: thread?.id, isCoordinator: isCoordinator, gaps: board.agenda.gaps)) {
-                guard let thread else { return }
-                if isCoordinator {
-                    await board.agenda.read(projects: board.automationScope(of: thread).projectIDs ?? [])
-                } else {
-                    await board.agenda.read(writingTo: thread.id)
-                }
-            }
-            .task(id: news) {
-                let before = heard
-                guard let thread, let before, before != news else {
-                    heard = news
-                    return
-                }
-                // Several come at once.
-                guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
-                heard = news
-                if isCoordinator {
-                    await board.agenda.read(projects: Set(news.keys.filter { news[$0] != before[$0] }))
-                } else {
-                    await board.agenda.read(writingTo: thread.id)
-                }
-            }
+            heard = news
+            await agenda.read(scope)
+        }
     }
 
     /// What was told of the projects its automations may be in.
-    private func news(of thread: ThreadSummary) -> [String: Int] {
-        let board = model.board
-        let scope = board.automationScope(of: thread)
-        let projects = (scope.projectIDs ?? [thread.projectID])
-            .union(board.agenda.all.filter(scope.has).map(\.projectID))
-        return board.agenda.news.filter { projects.contains($0.key) }
+    private func news(of scope: AutomationScope) -> [String: Int] {
+        let agenda = model.board.agenda
+        let projects = scope.places.union([thread?.projectID].compactMap(\.self))
+            .union(agenda.all.filter(scope.has).map(\.projectID))
+        return agenda.news.filter { projects.contains($0.key) }
     }
 }
