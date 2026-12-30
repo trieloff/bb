@@ -1434,8 +1434,12 @@ half a minute at most. It only ever reads, so a thread stays unread and its "New
 is where it was. Whatever leads to a thread has `readiesThread`.
 
 As a thread opens, only the entries that show are made (`RowSight.first`); the others are as
-much room as they're guessed to take until there's time to make each once and see. Even that takes longer than a
-press may, so on a Mac `ThreadStage` keeps the messages of the two threads left last laid out,
+much room as they're guessed to take until there's time to make each once and see. `RowRuler` guesses from the
+words, the width of the column and the size of the text, and `RowHeights` remembers what each turned out to be.
+What's learned far from view changes the length of the thread, which one sees by the system's scroll bar. So an
+entry keeps the room it was given until all are known and the bar is gone, and then they settle in one step.
+That bar is a view in the content: whoever moves the content by `bounds` has to have it follow
+(`ScrollKeeper.move`). Even to make what shows takes longer than a press may, so on a Mac `ThreadStage` keeps the messages of the two threads left last laid out,
 and lays out up to three more ahead: the one the pointer rests on, then those first in line.
 They're behind the one on show, unseen, and made entry by entry while the person neither
 scrolls nor types. `Conversation.waits` tells what's in them to hold back: no page of an agent's runs
@@ -1798,6 +1802,9 @@ What waits has its sign, colour and spoken word from `Attention.Entry.Kind`. A q
 on yellow everywhere. That yellow is a ground and no colour for words, so a sign gets its colour
 with `signed(in:)`, and words beside it have `inWriting`. Checks that run have a darker orange,
 `checksRunning`, and breathe.
+
+What moves on and on is an animation of its layer, never one of SwiftUI's: that takes along all that's laid
+out anew inside of it, and a ring slid to its place. `Pulsing` has what breathes.
 
 A ring is a progress bar and nothing else: checks, test results and snoozes, from
 `ProgressSign`. `NewsSign` is the one dot for news, blue on plain ground and white on a colour.

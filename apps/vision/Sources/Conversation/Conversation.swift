@@ -284,7 +284,9 @@ final class Conversation {
 
     /// Reads what the cards say that show first, unless somebody came meanwhile.
     func prepareCards(in height: Double, most: Int) async {
-        let first = RowSight.first(of: entries, at: aim?.id, in: height)
+        // How wide its column will be isn't known yet.
+        let ruler = RowRuler(.init(ThreadColumn(), .large))
+        let first = RowSight.first(of: entries, at: aim?.id, in: height) { ruler.height(of: $0.row) }
         let calls = entries[first].reversed().flatMap { entry -> [AgentCall] in
             guard case .run(let run) = entry.row else { return [] }
             return Array(run.isLive || run.endsWithLook ? run.calls.suffix(4) : run.calls.prefix(4))

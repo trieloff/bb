@@ -328,6 +328,8 @@ private struct PatientProgress: View {
 
 private struct TimelineRows: View {
     @Environment(\.threadHeight) private var height
+    @Environment(\.threadColumn) private var column
+    @Environment(\.dynamicTypeSize) private var typeSize
     let conversation: Conversation
     let keeper: ScrollKeeper
     @AccessibilityFocusState private var focus: Conversation.Entry.ID?
@@ -335,10 +337,12 @@ private struct TimelineRows: View {
 
     var body: some View {
         let entries = conversation.entries
+        let _ = keeper.sight.fit(.init(column, typeSize))
+        let settlings = keeper.sight.settlings.count
         let known = entries.firstIndex(where: keeper.sight.knows)
         let first =
             known.map { $0..<entries.count }
-            ?? RowSight.first(of: entries, at: conversation.aim?.id, in: height)
+            ?? RowSight.first(of: entries, at: conversation.aim?.id, in: height) { keeper.sight.expected($0).height }
         // Of one that waits, one after the other.
         let made = known == nil && keeper.sight.isWaiting ? 0..<0 : first
         let places = entries.enumerated().map { index, entry in
@@ -358,6 +362,7 @@ private struct TimelineRows: View {
         }
         .transition(.identity)
         Room(height: shown.after) {}
+        .onGeometryChange(for: Int.self) { _ in settlings } action: { _ in keeper.sight.hasSettled() }
         .onChange(of: conversation.aim, initial: true) { _, aim in
             guard let aim else { return focus = nil }
             keeper.sight.make(aim.id)
@@ -401,7 +406,7 @@ private struct EntryPlace: View {
     }
 
     private var room: some View {
-        Room(height: place.isMade ? nil : (place.height ?? 0) + gap) {
+        Room(height: (place.isMade ? place.room : place.height ?? 0).map { $0 + gap }) {
             if place.isMade {
                 EntryView(entry: entry)
                     .onGeometryChange(for: Double.self) { $0.size.height } action: {
