@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 
@@ -137,6 +138,48 @@ struct MessageTextTests {
                 "bb-mention://thread/thr_abcdefghjk",
             ])
         #expect(links(MessageText("`https://example.com` and my_thr_abcdefghjk")) == [])
+    }
+
+    @Test func knowsWhichCodeCanBeCopied() throws {
+        let text = MessageText("Enter `AB12-34CD` in **`gh auth`**, not `thr_abcdefghjk` or [`docs`](https://example.com).")
+        guard case .paragraph(let words)? = text.blocks.first else { return #expect(Bool(false)) }
+        #expect(words.codePieces.map(\.text) == ["AB12-34CD", "gh auth"])
+        // In a table there are signs for it to break.
+        let path = MessageText("`Sources/Conversation/PictureStrip.swift`")
+        guard case .paragraph(let code)? = path.blocks.first else { return #expect(Bool(false)) }
+        #expect(code.breaking != code)
+        #expect(code.breaking.codePieces.map(\.text) == ["Sources/Conversation/PictureStrip.swift"])
+    }
+
+    /// Layouts count the letters anew in each paragraph.
+    @MainActor @Test func findsWhereCodeIsDrawn() async throws {
+        var text = AttributedString()
+        let parts: [(String, Int?)] = [
+            ("👩‍👩‍👧 é ", nil), ("one", 0), ("\n\n\nThen ", nil), ("a longer one that goes on in the next line", 1), ("\n", nil),
+            ("x", 2), ("\nשלום ", nil), ("last", 3), ("\n", nil),
+        ]
+        for (words, piece) in parts {
+            var part = AttributedString(words)
+            part[CodeIndex.self] = piece
+            if piece != nil { part.font = .code(.subheadline) }
+            text += part
+        }
+        var places: [CodePlace] = []
+        let view = Text(text).frame(width: 220).overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+            GeometryReader { proxy in
+                Color.clear.onAppear { places = CodePlace.all(of: text, in: layouts, proxy) }
+            }
+        }
+        let staged = try StagedWindow(size: CGSize(width: 300, height: 400))
+        staged.window.rootViewController = UIHostingController(rootView: view)
+        staged.window.isHidden = false
+        for _ in 0..<50 where places.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(Set(places.map(\.piece)) == [0, 1, 2, 3])
+        #expect(places.map(\.piece) == places.map(\.piece).sorted())
+        #expect(places.count { $0.piece == 1 } > 1 && places.count { $0.piece != 1 } == 3)
+        // One letter of this font at its size.
+        let letter = try #require(places.first { $0.piece == 2 }).frame.width
+        #expect(abs(letter * 3 - places[0].frame.width) < 1 && letter > 5)
     }
 
     @Test func knowsWhichPagesItLeadsTo() throws {

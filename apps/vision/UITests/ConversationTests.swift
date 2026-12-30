@@ -123,6 +123,39 @@ extension SmokeTests {
         ).firstMatch
     }
 
+    /// What's on the clipboard can't be read without the system asking, but whether it's new can.
+    func testCopiesCode() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["code"]))
+        let words = conversation.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH 'AB12-34CD is the code'")
+        ).firstMatch
+        expect(words, "The answer is missing")
+        reveal(words)
+        /// In the first of its two lines, or in the middle of one that has one.
+        func spot(_ element: XCUIElement, _ x: Double, up: Double = 11) -> XCUICoordinate {
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: x, dy: -up))
+        }
+        var last = UIPasteboard.general.changeCount
+        func copies() -> Bool {
+            let isNew = until(within: 3) { UIPasteboard.general.changeCount != last }
+            last = UIPasteboard.general.changeCount
+            return isNew
+        }
+        spot(words, 45).tap()
+        XCTAssertTrue(copies(), "A tap on code doesn't copy it")
+        // What's written after it.
+        spot(words, 150).tap()
+        let block = conversation.scrollViews.containing(
+            NSPredicate(format: "label BEGINSWITH 'gh workflow'")
+        ).firstMatch
+        spot(block, 200, up: 0).press(forDuration: 0.05, thenDragTo: spot(block, 60, up: 0))
+        XCTAssertFalse(copies(), "It copied without being asked to")
+        spot(words, 45).press(forDuration: 0.8)
+        expect(menuItem("Message"), "It hides what can be done with the message", within: 5)
+        chooseMenuItem("Copy")
+        XCTAssertTrue(copies(), "Its menu doesn't copy it")
+    }
+
     func testShowsWhatLinksLeadTo() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["links"]))
         let strip = conversation.descendants(matching: .any).matching(identifier: "links").firstMatch

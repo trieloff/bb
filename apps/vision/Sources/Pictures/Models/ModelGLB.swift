@@ -8,8 +8,10 @@ import simd
 /// lines and points are left out, and a model that's packed in a way the app doesn't know isn't
 /// read at all. Every place in the file is checked before it's used.
 extension ModelParts {
-    init(glb data: Data) throws {
-        self = try data.withUnsafeBytes { try GLB($0).parts() }
+    /// - Parameter room: how many bytes of memory there are for it. A small file can ask for a
+    ///   lot, as its parts may share what they're made of.
+    init(glb data: Data, room: Int = .max) throws {
+        self = try data.withUnsafeBytes { try GLB($0).parts(within: room) }
     }
 }
 
@@ -111,9 +113,8 @@ private struct GLB {
         "KHR_materials_specular", "KHR_materials_ior", "KHR_materials_sheen", "KHR_materials_clearcoat",
         "KHR_materials_anisotropy", "KHR_materials_transmission", "KHR_materials_volume",
     ]
-    /// Longer sides aren't held.
-    private static let side = 2048
     private static let mostNodes = 50_000
+    private static let mostParts = 20_000
 
     private let content: Content
     private let bytes: UnsafeRawBufferPointer
@@ -139,13 +140,13 @@ private struct GLB {
 
     // MARK: - All of it
 
-    func parts() throws -> ModelParts {
+    func parts(within room: Int) throws -> ModelParts {
         let nodes = content.nodes ?? []
         let turns = try turns(nodes)
+        try check(turns.keys.compactMap { nodes[$0].mesh }, room)
         var known: [Int: [(ModelParts.Mesh, Int?)]] = [:]
         var materials: [Int: ModelParts.Material] = [:]
         var pictures: [Int: CGImage] = [:]
-        var left = ModelParts.mostTriangles
         var parts: [ModelParts.Part] = []
         for (index, turn) in turns.sorted(by: { $0.key < $1.key }) {
             guard let place = nodes[index].mesh else { continue }
@@ -153,13 +154,11 @@ private struct GLB {
             var meshes = known[place]
             if meshes == nil || skin != nil {
                 guard let mesh = content.meshes?[safe: place] else { throw Failure.unreadable }
-                meshes = try mesh.primitives.filter { $0.mode ?? 4 == 4 }
-                    .map { (try self.mesh($0, skin: skin, left: left), $0.material) }
+                meshes = try mesh.primitives.filter { try size(of: $0).corners > 0 }
+                    .map { (try self.mesh($0, skin: skin), $0.material) }
                 if skin == nil { known[place] = meshes }
             }
-            for (mesh, name) in meshes ?? [] where !mesh.corners.isEmpty {
-                left -= mesh.corners.count / 3
-                guard left >= 0 else { throw Failure.tooMuch }
+            for (mesh, name) in meshes ?? [] {
                 let key = name ?? -1
                 let material = try materials[key] ?? material(name, &pictures)
                 materials[key] = material
@@ -169,6 +168,56 @@ private struct GLB {
         }
         guard !parts.isEmpty else { throw Failure.unreadable }
         return ModelParts(parts: parts)
+    }
+
+    /// What becomes of a part, or of all those of a mesh.
+    private struct Size {
+        var parts = 0, corners = 0, places = 0
+
+        /// A place has its normal, spot and colour with it.
+        var bytes: Int { places * 56 + corners * 4 }
+
+        static func += (all: inout Self, one: Self) {
+            all.parts += one.parts
+            all.corners += one.corners
+            all.places += one.places
+        }
+    }
+
+    /// Adds up what the file says it has, once for each place a mesh stands in, before any of it
+    /// is made.
+    private func check(_ meshes: [Int], _ room: Int) throws {
+        var known: [Int: Size] = [:]
+        var all = Size()
+        for place in meshes {
+            var size = known[place]
+            if size == nil {
+                guard let mesh = content.meshes?[safe: place] else { throw Failure.unreadable }
+                size = try mesh.primitives.reduce(into: Size()) { $0 += try self.size(of: $1) }
+                known[place] = size
+            }
+            all += size ?? Size()
+            // What draws it has all of it once more, and something has to be left.
+            guard all.parts <= Self.mostParts, all.corners / 3 <= ModelParts.mostTriangles,
+                all.places <= ModelParts.mostTriangles * 3, all.bytes <= room / 3
+            else { throw Failure.tooMuch }
+        }
+    }
+
+    /// Without any corners if there's nothing to see of it.
+    private func size(of primitive: Mesh.Primitive) throws -> Size {
+        guard primitive.mode ?? 4 == 4, let place = primitive.attributes["POSITION"] else { return Size(parts: 1) }
+        let places = try run(place).count
+        let corners = try primitive.indices.map { try run($0).count } ?? places
+        guard corners >= 3 else { return Size(parts: 1) }
+        // Without normals, each triangle gets places of its own.
+        let isFlat = try accessor("NORMAL", of: primitive, count: places) == nil
+        return Size(parts: 1, corners: corners - corners % 3, places: places + (isFlat ? corners : 0))
+    }
+
+    /// Nil if it doesn't have as many as there are places.
+    private func accessor(_ name: String, of primitive: Mesh.Primitive, count: Int) throws -> Int? {
+        try primitive.attributes[name].flatMap { try run($0).count == count ? $0 : nil }
     }
 
     /// Where each node of the scene stands. One that's in it twice, or in itself, is no tree.
@@ -218,9 +267,11 @@ private struct GLB {
         guard let skin = content.skins?[safe: index] else { throw Failure.unreadable }
         var joints = skin.joints.map { turns[$0] ?? matrix_identity_float4x4 }
         if let place = skin.inverseBindMatrices {
-            var values: [Float] = []
-            try each(place, parts: 16) { _, value in values.append(value) }
-            guard values.count >= joints.count * 16 else { throw Failure.unreadable }
+            let run = try run(place)
+            guard run.parts == 16, run.count >= joints.count else { throw Failure.unreadable }
+            let values = (0..<joints.count * 16).map {
+                number(run, run.start + $0 / 16 * run.stride + $0 % 16 * run.size)
+            }
             for joint in joints.indices {
                 func column(_ column: Int) -> SIMD4<Float> {
                     let start = joint * 16 + column * 4
@@ -235,26 +286,21 @@ private struct GLB {
     // MARK: - Triangles
 
     private func mesh(
-        _ primitive: Mesh.Primitive, skin: [simd_float4x4]?, left: Int
+        _ primitive: Mesh.Primitive, skin: [simd_float4x4]?
     ) throws -> ModelParts.Mesh {
         guard let place = primitive.attributes["POSITION"] else { return .init() }
         var mesh = ModelParts.Mesh()
-        let most = left * 3
-        mesh.places = try vectors(place, most: most).map { SIMD3($0.x, $0.y, $0.z) }
+        mesh.places = try vectors(place).map { SIMD3($0.x, $0.y, $0.z) }
         let count = mesh.places.count
         func others(_ name: String) throws -> [SIMD4<Float>]? {
-            guard let place = primitive.attributes[name] else { return nil }
-            let values = try vectors(place, most: most)
-            return values.count == count ? values : nil
+            try accessor(name, of: primitive, count: count).map(vectors)
         }
         mesh.normals = try others("NORMAL")?.map { SIMD3($0.x, $0.y, $0.z) } ?? []
         mesh.spots = try others("TEXCOORD_0")?.map { SIMD2($0.x, $0.y) } ?? []
         // Without a fourth part it's as solid as can be.
         mesh.colours = try others("COLOR_0") ?? []
         if let place = primitive.indices {
-            guard let accessor = content.accessors?[safe: place] else { throw Failure.unreadable }
-            guard accessor.count <= most else { throw Failure.tooMuch }
-            mesh.corners.reserveCapacity(accessor.count)
+            mesh.corners.reserveCapacity(try run(place).count)
             try eachIndex(place) { mesh.corners.append($0) }
         } else {
             mesh.corners = (0..<UInt32(count)).map(\.self)
@@ -344,18 +390,9 @@ private struct GLB {
         }
     }
 
-    private func each(_ index: Int, parts: Int, _ use: (Int, Float) -> Void) throws {
-        let run = try run(index)
-        guard run.parts == parts, run.count <= 100_000 else { throw Failure.unreadable }
-        for item in 0..<run.count {
-            for part in 0..<parts { use(item, number(run, run.start + item * run.stride + part * run.size)) }
-        }
-    }
-
-    private func vectors(_ index: Int, most: Int) throws -> [SIMD4<Float>] {
+    private func vectors(_ index: Int) throws -> [SIMD4<Float>] {
         let run = try run(index)
         guard run.parts <= 4 else { throw Failure.unreadable }
-        guard run.count <= most else { throw Failure.tooMuch }
         return (0..<run.count).map { item in
             var value = SIMD4<Float>(0, 0, 0, 1)
             for part in 0..<run.parts { value[part] = number(run, run.start + item * run.stride + part * run.size) }
@@ -412,14 +449,21 @@ private struct GLB {
         return .init(image: image, repeats: (sampler?.wrapS != 33071, sampler?.wrapT != 33071))
     }
 
+    /// How long the sides of a picture may be: the more there are, the shorter, so that all of them
+    /// take a quarter of a gigabyte at most.
+    private var side: Int {
+        let count = content.images?.count ?? 0
+        return [2048, 1024, 512, 256, 128, 64].first { count * $0 * $0 <= 16 * 2048 * 2048 } ?? 0
+    }
+
     private func picture(_ index: Int) -> CGImage? {
-        guard let view = content.images?[safe: index]?.bufferView.flatMap({ content.bufferViews?[safe: $0] }),
+        guard side > 0, let view = content.images?[safe: index]?.bufferView.flatMap({ content.bufferViews?[safe: $0] }),
             view.buffer == 0, view.byteOffset ?? 0 >= 0, view.byteLength > 0,
             view.byteLength <= bytes.count, view.byteOffset ?? 0 <= bytes.count - view.byteLength
         else { return nil }
         let start = view.byteOffset ?? 0
         let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: Self.side,
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side,
         ]
         return CGImageSourceCreateWithData(Data(bytes[start..<(start + view.byteLength)]) as CFData, nil)
             .flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, options as CFDictionary) }

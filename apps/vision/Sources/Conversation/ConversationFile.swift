@@ -34,7 +34,7 @@ extension Conversation {
                 await ThreadBoard.urlRequest(
                     for: ThreadBoard.request(for: source, threadID, projectID), session)
             }
-        let file = try await LargeFile.fetch(request, isAsked: isAsked)
+        let (file, _) = try await LargeFile.fetch(request, isAsked: isAsked)
         return try ThreadBoard.keep(file, as: Self.name(of: source), in: folder)
     }
 

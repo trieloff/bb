@@ -25,6 +25,38 @@ extension DecisionInbox.Card {
     }
 }
 
+extension DecisionInbox.Card.Item {
+    /// What the picture of an option is.
+    func showing(_ index: Int) -> Showing {
+        if let kinds, kinds.indices.contains(index), let kind = kinds[index] { return kind }
+        return images.flatMap { $0.indices.contains(index) ? Showing($0[index]) : nil } ?? .picture
+    }
+}
+
+extension DecisionInbox.Card {
+    /// With what the queue says of its films and models, as the card itself doesn't: the same one
+    /// has to be the same in the Inbox and in its thread.
+    func telling(_ entries: [Attention.Entry]) -> Self {
+        guard items.contains(where: { $0.images != nil || $0.contextImages != nil }) else { return self }
+        let known = entries.filter { $0.threadID == subject.id && $0.isOnCard }
+        guard !known.isEmpty else { return self }
+        return Self(
+            subject: subject, summary: summary,
+            items: items.map { item in
+                guard let entry = known.first(where: { $0.source == .card(itemID: item.id) }) else { return item }
+                var item = item
+                // Another card may have the same ids.
+                if let images = item.images, images == entry.options.map({ $0.image ?? "" }) {
+                    item.kinds = entry.options.map(\.kind)
+                }
+                if item.contextImages?.map(\.image) == entry.contextImages.map(\.image) {
+                    item.contextImages = entry.contextImages
+                }
+                return item
+            })
+    }
+}
+
 /// The pictures, films and models of a question and of its options, as files the system can show.
 extension ThreadBoard {
     /// Where a card has a picture.
@@ -77,7 +109,7 @@ extension ThreadBoard {
         else { return nil }
         let title = item.options.flatMap { $0.indices.contains(index) ? $0[index] : nil }
         return .init(
-            address: address, place: .option(index), showing: Showing(address), title: title, itemID: item.id,
+            address: address, place: .option(index), showing: item.showing(index), title: title, itemID: item.id,
             threadID: card.subject.id, posted: card.subject.date)
     }
 
@@ -170,8 +202,8 @@ extension ThreadBoard {
                 } else {
                     await Self.urlRequest(for: own, session)
                 }
-            let file = try await LargeFile.fetch(request, isAsked: isAsked)
-            let suffix = Showing.ending(of: item.address)
+            let (file, type) = try await LargeFile.fetch(request, isAsked: isAsked)
+            let suffix = item.showing.ending(of: item.address, type: type, start: Self.start(of: file))
             return .there(try Self.keep(file, as: "\(name).\(suffix)", in: folder), shape: item.showing.shape)
         } catch let large as LargeFile.Waits {
             return .waits(large.bytes)
@@ -180,6 +212,12 @@ extension ThreadBoard {
         } catch {
             return .unreachable
         }
+    }
+
+    private static func start(of file: URL) -> Data {
+        guard let handle = try? FileHandle(forReadingFrom: file) else { return Data() }
+        defer { try? handle.close() }
+        return (try? handle.read(upToCount: 4)) ?? Data()
     }
 
     private static func fate(of file: URL, _ showing: Showing) async -> PictureFates.Fate {

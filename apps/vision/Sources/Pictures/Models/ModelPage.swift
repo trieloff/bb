@@ -26,7 +26,7 @@ struct ModelPage: View {
         .task(id: isInFront) {
             guard isInFront else { return model = nil }
             do {
-                let found = try await ModelStudio.shared.scene(of: file)
+                let found = try await ModelStudio.shared.open(file)
                 if !Task.isCancelled { (model, failure) = (found, nil) }
             } catch {
                 failure =

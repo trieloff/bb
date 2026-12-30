@@ -54,7 +54,6 @@ struct ModelParts: Sendable {
         case tooMuch
     }
 
-    /// About a hundred million bytes of triangles.
     static let mostTriangles = 3_000_000
 }
 

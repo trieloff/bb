@@ -139,7 +139,8 @@ extension DecisionInbox.Card {
         open.allowsText = item.kind == .question
         open.options = (item.options ?? []).enumerated().map { index, option in
             let image = item.images.flatMap { $0.indices.contains(index) ? $0[index] : nil }
-            return .init(value: option, label: option, image: image.flatMap { $0.isEmpty ? nil : $0 })
+            return .init(value: option, label: option, image: image.flatMap { $0.isEmpty ? nil : $0 },
+                kind: image == nil ? nil : item.showing(index))
         }
         return open
     }

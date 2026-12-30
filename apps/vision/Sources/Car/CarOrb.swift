@@ -78,12 +78,8 @@ final class CarOrb {
                 group.addTask(priority: .utility) {
                     var frames: [UIImage] = []
                     for file in files {
-                        guard !Task.isCancelled else { return nil }
-                        let frame = autoreleasepool {
-                            CGImageSourceCreateWithURL(file as CFURL, nil)
-                                .flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
-                                .flatMap { OrbPaint.frame($0, about: subject) }.flatMap(packed)
-                        }
+                        guard !Task.isCancelled, let map = await map(file) else { return nil }
+                        let frame = autoreleasepool { OrbPaint.frame(map, about: subject).flatMap(packed) }
                         guard let frame else { return nil }
                         frames.append(frame)
                     }
@@ -99,6 +95,23 @@ final class CarOrb {
                 all[state] = frames
             }
             return all
+        }
+    }
+
+    /// Whoever reads one waits for the system's decoder. On Swift's own threads, which are as few
+    /// as the processor has cores, several who wait keep all else from going on, a talk included.
+    nonisolated private static let reading = DispatchQueue(label: "orb", qos: .utility)
+
+    nonisolated private static func map(_ file: URL) async -> CGImage? {
+        await withCheckedContinuation { next in
+            reading.async {
+                let map = autoreleasepool {
+                    CGImageSourceCreateWithURL(file as CFURL, nil).flatMap {
+                        CGImageSourceCreateImageAtIndex($0, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+                    }
+                }
+                next.resume(returning: map)
+            }
         }
     }
 
