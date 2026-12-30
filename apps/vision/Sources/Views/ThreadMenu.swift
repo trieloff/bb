@@ -270,7 +270,7 @@ struct ThreadSwipeActions: ViewModifier {
             .swipeActions(edge: .leading) {
                 if family.shelf.parking != .settled {
                     DeedButton(deed: hand.read(family)).tint(.accentColor)
-                    DeedButton(deed: hand.pin(family)).tint(.orange)
+                    DeedButton(deed: hand.pin(family)).tint(.accentColor)
                 }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: canGo) {

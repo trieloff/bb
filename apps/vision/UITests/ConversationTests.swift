@@ -48,6 +48,36 @@ extension SmokeTests {
         app.textViews["large-call"].firstMatch.value as? String ?? ""
     }
 
+    /// What's large grew out of its card, which may be elsewhere by the time it closes.
+    func testClosesWhatIsLargeOnceItsCardIsOutOfSight() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["looks-steps"]))
+        let first = conversation.buttons.matching(identifier: "call").firstMatch
+        expect(first, "What the agent did isn't there")
+        reveal(first)
+        first.rest()
+        let large = app.textViews["large-call"].firstMatch
+        let close = app.buttons["Close"].firstMatch
+        first.tap()
+        expect(large, "It doesn't open")
+        // The thread goes on behind it.
+        try change(.toggle, to: Pending(rows: ["looks-steps", "news", "links", "report"]))
+        _ = until(within: 3) { !first.exists }
+        close.tap()
+        XCTAssertTrue(large.goes(), "It doesn't close")
+        // Nothing invisible stays over the thread.
+        XCTAssertTrue(until { messageBox.isHittable }, "The thread gets no touches")
+        startWriting()
+
+        // Closed before it has finished opening.
+        reveal(first)
+        first.rest()
+        first.tap()
+        expect(close, "It doesn't open again")
+        close.tap()
+        XCTAssertTrue(large.goes(), "It opens after all")
+        XCTAssertTrue(first.isHittable, "The card is gone")
+    }
+
     func testOpensWhatTheAgentDid() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["steps", "news"]))
         let failed = call("Tests")

@@ -31,8 +31,7 @@ env:
   PNPM_VERSION: "12.26.0"
 
 # apps/vision/Scripts/scope.mjs says which Macs a change needs. GitHub gives five at once to
-# all of this repository, so a draft gets none, a change to the scripts one, and what was
-# just merged no more than two, for pull requests may be waiting.
+# all of this repository, so it's two at most, and none for a draft.
 jobs:
   scope:
     name: What to run
@@ -44,8 +43,6 @@ jobs:
     outputs:
       runs: ${{ steps.scope.outputs.runs }}
       macs: ${{ steps.scope.outputs.macs }}
-      builds: ${{ steps.scope.outputs.builds }}
-      tests: ${{ steps.scope.outputs.tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -101,52 +98,31 @@ jobs:
   demo-server:
     name: Demo server
     needs: scope
-    if: needs.scope.outputs.tests != '[]'
+    if: needs.scope.outputs.macs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/demo-server-vision
 
-  build:
-    name: Build for ${{ matrix.name }}
-    needs: scope
-    if: needs.scope.outputs.builds != '[]'
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.scope.outputs.macs) }}
-      matrix:
-        include: ${{ fromJSON(needs.scope.outputs.builds) }}
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/build-vision
-        with:
-          device: ${{ matrix.device }}
-      # They try the queue with macOS's own lockf, so they can't run on Linux.
-      - name: Test the scripts
-        if: matrix.device == 'mac'
-        run: node --test apps/vision/Scripts/*.test.mjs
-
-  # Each builds and tests on the same Mac, which saves a second wait for one. With the two
-  # builds above, that makes five Macs, as many as GitHub gives at once.
-  test:
-    name: Build and test on ${{ matrix.name }}
+  # One Mac builds for the iPhone and tests, which saves a second build or a second wait.
+  macs:
+    name: ${{ matrix.name }}
     needs: [scope, demo-server]
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(needs.scope.outputs.macs) }}
       matrix:
-        include: ${{ fromJSON(needs.scope.outputs.tests) }}
+        include: ${{ fromJSON(needs.scope.outputs.macs) }}
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/build-vision
-        with:
-          device: ${{ matrix.device }}
       - uses: ./.github/actions/test-vision
         with:
-          tests: ${{ matrix.tests }} --retry ${{ matrix.device }}
-          name: tests-${{ strategy.job-index }}
+          builds: ${{ matrix.builds }}
+          tests: ${{ matrix.tests }}
+          name: ${{ strategy.job-index }}
+      # They try the queue with macOS's own lockf, so they can't run on Linux.
+      - name: Test the scripts
+        if: matrix.scripts
+        run: node --test apps/vision/Scripts/*.test.mjs

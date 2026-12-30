@@ -40,6 +40,7 @@ extension ThreadBoard {
 
     func cover(of thread: ThreadSummary) -> Cover {
         if let cover = covers.covers[thread.id] { return cover }
+        covers.want(thread.id)
         let isPersonal = thread.projectID == ThreadReference.personalProjectID
             || projects.contains { $0.id == thread.projectID && $0.isPersonal }
         let isNamed = !isPersonal && !thread.projectName.isEmpty
