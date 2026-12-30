@@ -104,7 +104,7 @@ enum BridgeMessage: Equatable, Sendable {
         "filesystem", "shell", "smb", "bb", "bbvision",
     ]
 
-    private static func applicationURL(_ value: Any?) -> URL? {
+    static func applicationURL(_ value: Any?) -> URL? {
         guard let text = value as? String, text.count <= 8192,
             text.rangeOfCharacter(from: .whitespacesAndNewlines.union(.controlCharacters)) == nil,
             let url = URL(string: text), let scheme = url.scheme?.lowercased(),

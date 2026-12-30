@@ -117,6 +117,9 @@ final class Composer {
     @ObservationIgnored private let page: DraftStore.Page
     /// Leads to a thread that has just begun, and says there if something went wrong.
     @ObservationIgnored var onStart: ((ThreadReference, _ problem: String?) -> Void)?
+    /// Is told once, of the first message out that was sent after it came. One that was on
+    /// its way already is somebody else's, and whoever is gone by then isn't told.
+    @ObservationIgnored var watch: SendWatch?
     /// Gives the page a key that isn't about writing.
     @ObservationIgnored var onShortcut: ((_ key: String, _ modifiers: [String: Bool]) -> Void)?
     /// Gives the page the keyboard, as for what a shortcut opened there.
@@ -497,6 +500,7 @@ final class Composer {
     private func deliver(steers: Bool) async {
         // A press before this one may have taken it.
         guard hasMessage else { return }
+        let watch = watch
         let message = message
         let conversation = conversation()
         let waits = usualWay != nil && !steers
@@ -511,6 +515,7 @@ final class Composer {
             // Not before the one that waits is there to take its place.
             if isQueued { conversation?.takeBack(echo) }
             if !isQueued { await settleOptions() }
+            tell(watch, of: place.thread)
         } catch {
             conversation?.takeBack(echo)
             await takeBack(message)
@@ -519,10 +524,12 @@ final class Composer {
     }
 
     private func schedule(_ date: Date) async -> String? {
+        let watch = watch
         do {
             _ = try await post(message, steers: false, compacts: false, at: date)
             clear()
             await conversation()?.pending.reload?()
+            tell(watch, of: place.thread)
             return nil
         } catch {
             return error.localizedDescription
@@ -555,6 +562,7 @@ final class Composer {
         struct Begun: Decodable { let id, projectId: String }
         isStarting = true
         defer { isStarting = false }
+        let watch = watch
         let title = start.makesCoordinator ? start.setup?.title : nil
         let draft = opening.stored ?? ""
         do {
@@ -573,14 +581,20 @@ final class Composer {
             clear()
             chosen = PromptChoices()
             start.forgetCoordinator()
-            onStart?(
-                ThreadReference(
-                    profileID: server.id, threadID: thread.id, projectID: thread.projectId),
-                failure)
+            let begun = ThreadReference(
+                profileID: server.id, threadID: thread.id, projectID: thread.projectId)
+            onStart?(begun, failure)
+            tell(watch, of: begun)
             return nil
         } catch {
             return error.localizedDescription
         }
+    }
+
+    private func tell(_ watch: SendWatch?, of thread: ThreadReference?) {
+        guard let watch, let thread, watch === self.watch else { return }
+        self.watch = nil
+        watch.onSent(thread)
     }
 
     /// Has bb not look for a name itself.
@@ -616,6 +630,13 @@ final class Composer {
         show(merged)
         saveNow()
     }
+}
+
+/// Somebody who waits for a message to be sent.
+@MainActor
+final class SendWatch {
+    let onSent: (ThreadReference) -> Void
+    init(onSent: @escaping (ThreadReference) -> Void) { self.onSent = onSent }
 }
 
 /// Keeps what's written but not sent, and has the page's own box have the same.

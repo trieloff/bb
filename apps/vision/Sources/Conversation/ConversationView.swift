@@ -128,6 +128,11 @@ struct ThreadMessages: View {
             shell.open(path, message: MessageLink.message(url.fragment()))
             return .handled
         }
+        // The system might give it to the official app.
+        if case .page(let path, let message)? = AppModel.link(url) {
+            shell.open(path, message: message)
+            return .handled
+        }
         guard let link = FileLink(url.relativeString) else { return .systemAction }
         if let picture = link.picture, conversation.open(link: picture, in: show) { return .handled }
         shell.side.open(.link(link), in: thread)

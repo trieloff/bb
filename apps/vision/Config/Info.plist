@@ -36,6 +36,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>bbvision</string>
+				<string>bb</string>
 			</array>
 		</dict>
 	</array>
