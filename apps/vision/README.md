@@ -746,6 +746,10 @@ What a question is about is pictured above its answers, on its card. Meanwhile t
 goes on in a corner, and "Talk" gives it the whole screen again. It also goes on while the
 map is in front.
 
+Once the talk ends, the list is there. Without anything in it, it says that the talk ended,
+and whether it's still reading or there's nothing to decide. After five seconds without an
+answer it says that it can't reach bb, with "Try again".
+
 - `Sources/Car/CarScene.swift` is the window CarPlay asks for, and `CarScreen` its
   templates: CarPlay draws them, the app only fills them in. Before iOS 27 there's no corner
   for the talk, so going to the list ends it.
@@ -784,14 +788,49 @@ vision". Each phrase has to have the app's name in it.
 
 ## Links
 
-| Link                             | Opens                                                           |
-| -------------------------------- | --------------------------------------------------------------- |
-| `bbvision://threads/<id>`        | that thread in the main window; any other page's path works too |
-| `bbvision://window/threads/<id>` | that thread in a window of its own, if the device has windows   |
-| `bbvision://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front |
-| `bbvision://work`                | what works, has news or is pinned                               |
-| `bbvision://projects`            | the projects and their coordinators                             |
-| `bbvision://pair?code=<code>`    | pairing, with the code filled in                                |
+A link is a page's address with `bb://` in place of the server:
+`http://127.0.0.1:38886/threads/thr_a` is `bb://threads/thr_a`. It opens on the server the app
+is at.
+
+| Link                       | Opens                                                             |
+| -------------------------- | ----------------------------------------------------------------- |
+| `bb://threads/<id>`        | that thread in the main window; `#msg=<number>` goes to a message |
+| `bb://projects/<id>`       | a new thread for that project                                     |
+| `bb://<path>`              | any other page of the web app                                     |
+| `bb://window/threads/<id>` | that thread in a window of its own, if the device has windows     |
+| `bb://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front   |
+| `bb://work`                | what works, has news or is pinned                                 |
+| `bb://projects`            | the projects and their coordinators                               |
+| `bb://pair?code=<code>`    | pairing, with the code filled in; `connect` does the same         |
+
+`bbvision://` does all of this, too. The official bb app has `bb://` as well, and where both
+are installed the system chooses one. So widgets, Siri and whatever else has to come here use
+`bbvision://`.
+
+### From other apps and back
+
+Shortcuts, Drafts and others can call the app with
+[x-callback-url](https://x-callback-url.com):
+
+```
+bb://x-callback-url/new-thread?project=proj_a&text=Fix%20the%20login&x-success=drafts://
+```
+
+| Action       | Parameters                                 | When it's done              |
+| ------------ | ------------------------------------------ | --------------------------- |
+| `open`       | `thread` and `message`, or a `path`        | at once                     |
+| `new-thread` | `text` and `project`, both can be left out | once the person has sent it |
+| `reply`      | `thread`, and `text` if there's any        | once the person has sent it |
+
+- The text goes in the message box, below what's there. A link never sends anything itself.
+- `x-success` gets `thread`, the ID of the thread the message went to.
+- `x-cancel` is for a new thread that's closed without sending. Whoever leaves a reply for
+  something else in the app stays there.
+- `x-error` gets `errorCode` and `errorMessage`: 1 for an unknown action, 2 for something
+  missing or wrong, 3 without a server, 4 while another message is being sent there.
+- A Mac asks before it goes to another app, unless the person has just sent the message or
+  closed the new thread. iOS asks by itself.
+- These three can lead to a website or another app, but not to `bb://`, `bbvision://` or a file.
 
 ## Buttons from plugins
 

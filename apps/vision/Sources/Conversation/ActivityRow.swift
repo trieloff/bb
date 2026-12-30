@@ -165,6 +165,8 @@ struct Pulsing: ViewModifier {
             content.phaseAnimator([1, 0.45]) { view, opacity in
                 view.opacity(opacity)
             } animation: { _ in .easeInOut(duration: 0.9) }
+            // Or it would glide after its row whenever something above that grows.
+            .geometryGroup()
         } else {
             content
         }
