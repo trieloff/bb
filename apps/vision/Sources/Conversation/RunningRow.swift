@@ -56,10 +56,9 @@ struct RunningRow: View {
                 Image(systemName: "brain").font(.footnote).frame(minWidth: 18)
                     .accessibilityHidden(true)
                 // The time goes along with the last word of a long line.
-                Text("\(model?.board.told(working.words) ?? working.words)\(time(since: working.start))")
-                    .monospacedDigit()
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                TimelineView(.everyMinute) { time in
+                    Text(words(of: working, at: time.date)).lineLimit(2).multilineTextAlignment(.leading)
+                }
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
@@ -68,18 +67,14 @@ struct RunningRow: View {
         }
         .buttonStyle(.plain)
         .disabled(working.details == nil)
-        // A clock in it would have it talk on and on.
-        .accessibilityLabel(
-            [model?.board.told(working.words) ?? working.words, working.start.map { "since \($0.moment(from: .now))" }].compactMap(\.self)
-                .joined(separator: ", "))
         .learnsNames(in: working.words)
         .accessibilityHint(working.details == nil ? "" : "Shows what it thinks")
         .accessibilityIdentifier("working")
     }
 
-    private func time(since start: Date?) -> Text {
-        guard let start else { return Text(verbatim: "") }
-        return Text(", \(Text(start, style: .timer))")
+    private func words(of working: TimelineEngine.Working, at now: Date) -> String {
+        [model?.board.told(working.words) ?? working.words, working.start?.howLong(until: now)]
+            .compactMap(\.self).joined(separator: ", ")
     }
 
     private func more(_ outline: (words: String, spoken: String)) -> some View {

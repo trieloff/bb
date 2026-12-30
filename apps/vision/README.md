@@ -26,7 +26,7 @@ want on the server, and the app finds them by itself:
 | Plugin                                                   | In the app                                                                                          | Without it                                                                 |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [Decisions](https://github.com/ai-ecoverse/bb-decisions) | The Inbox with its answers, coordinators, snooze and settle, search in all pull requests and issues | The Inbox has the threads that ask or failed, Projects has no coordinators |
-| [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with bb](#talking-with-bb)                                                                 | No Talk button                                                             |
+| [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with DoubbleV](#talking-with-doubblev)                                                     | No Talk button                                                             |
 | [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                     | Links are only in the text                                                 |
 | [A2UI](https://github.com/ai-ecoverse/bb-a2ui)           | Agents answer with [surfaces](#whats-native-everywhere): cards, charts, forms                       | Agents make none, and buttons in older ones send nothing                   |
 | [Rex](https://github.com/ai-ecoverse/bb-rex)             | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                        | No terminal                                                                |
@@ -122,7 +122,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or its drawing), its title and when it had news or for how long it has worked, whom it works
   for with its key numbers, and two lines of what it asks, does or answered. The
-  numbers are open decisions, what's for you, pull requests, threads it started, queued messages,
+  numbers are open decisions, what's for you, pull requests, workers, queued messages,
   jobs, the next run of an automation, and changed lines, as many as there's room
   for. "Read all" asks first above ten and can be taken back. A thread is read once
   you open it, but its row stays until you leave the list, so nothing moves when you
@@ -264,8 +264,10 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   waits for with the suggested answer, a talk, an answer to take back, that it's
   snoozed or the connection lost, or what the page says, such as that it's archived.
   The rest are signs before the arrow, with how many there are if there's room:
-  background jobs, sub-agents, messages for later, and what else would have a line.
+  background jobs, workers, messages for later, and what else would have a line.
   Touch one for the details. While you write on an iPhone they make room.
+- **Workers** are whoever works for a thread: the threads it started, and the sub-agents
+  inside of it. Their sign is the gear of Work.
 - **Background jobs** are little terminals with the last lines each printed, read anew
   every two seconds while you look (`JobsPanel.swift`). bb doesn't pass on what a running
   command prints. But Claude Code names the file it goes to as the command begins
@@ -287,7 +289,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **The running step** is at the end of the conversation: how far the agent's to-do
   list is, what it's at, and for how long. A running command says that itself. The
   message box has the button that stops it.
-- **Details**: open decisions and what's for you, pull requests in words, the threads a thread started,
+- **Details**: open decisions and what's for you, pull requests in words, the workers of a thread,
   its forks, the servers it shares, its changes and commits, the pages and pictures in it, its
   machine, model, memory and notifications, and what its parent hears of it. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
@@ -428,13 +430,13 @@ And with any server:
 
 - **Plugins' buttons**: a plugin can put a button in the app's toolbar; see
   [below](#buttons-from-plugins).
-- **Talking with bb**, through the Audio plugin: a bar above the tabs, or the head of the message box,
+- **Talking with DoubbleV**, through the Audio plugin: a bar above the tabs, or the head of the message box,
   shows who speaks and what was said last. A tap opens all of it, with the card
   the talk is about, the text of both sides, time and price. The microphone turns
   off with a tap, and holding it hangs up. What the voice answered can be taken
   back for a few seconds. It never takes keys and passwords: the card opens the
   form for them. With a version of the plugin that keeps the call to itself, its
-  button does all of it; see [below](#talking-with-bb).
+  button does all of it; see [below](#talking-with-doubblev).
 - Sharing, downloads and pairing codes from the clipboard use the
   system's own.
 
@@ -533,7 +535,7 @@ pairing is another, the watch asks (`PhoneLine`), and keeps both in a keychain a
 group of its own. Unpair the iPhone and the watch is out as well. While its app is open
 it asks for the queue every ten seconds, and its widget every half hour.
 
-The watch app opens with a talk with bb, as on the iPhone: speech both ways, with what
+The watch app opens with a talk with DoubbleV, as on the iPhone: speech both ways, with what
 it's about, the last words and the answers given on screen. Below it are the cards, and
 "Talk" on one begins with that. `Watch/Talk/OpenLine.swift` speaks to the Audio plugin
 over the same socket as its page does. watchOS lets an app have a socket only while it
@@ -544,7 +546,7 @@ after the audio session was last activated, so `LineSound` activates it again in
 The Simulator allows any socket, so only a real watch tells. In TestFlight, a talk that
 broke offers its log to share.
 
-bb's voice comes in pieces of a tenth of a second, no faster than it's spoken, so each
+DoubbleV's voice comes in pieces of a tenth of a second, no faster than it's spoken, so each
 that's late would leave a gap. `Playback` measures how late they come and has the next
 reply begin with as much in hand, up to a second. `VoiceTape` puts them at their exact
 places and fades each edge, so what gaps remain don't crackle. The page of the Audio
@@ -776,7 +778,7 @@ const remove = toolbar?.set("voice", {
 
 The handshake lists `toolbar` among the app's `capabilities`.
 
-## Talking with bb
+## Talking with DoubbleV
 
 The Audio plugin can hand its call over to an app; its `docs/native-app.md`
 describes how. The page keeps the microphone, the sound and the connection, so
@@ -1515,7 +1517,12 @@ As few as will do. What a sign, a colour or a place says needs no word on the sc
 but VoiceOver still says it in full.
 
 1. Beside a drawing stands one number, or none. The drawing shows the trend.
-2. A time stands alone, without since, at, until or next.
+2. A time stands alone, without since, at, until or next. There are two ways to tell it, both
+   in `Time.swift`: how long for what goes on now ("48 min", "3 h", "2 days"), and when for
+   what's over or to come ("17:03", "Yesterday", "Sun", "Tomorrow 09:00"). Rows have short
+   days, headings whole ones. Seconds only tick for a single command. Widgets, the Live
+   Activity and the watch's face have the system's own counting text (`HowLong`), as they
+   aren't drawn anew every minute.
 3. A sign shows the state. It gets a word only when you must act: Needs you, Failed.
 4. A card's title is one verb. What it's about is right below.
 5. A name on the screen isn't said again.
@@ -1529,7 +1536,11 @@ but VoiceOver still says it in full.
 11. No open, recent, last or background where everything in the list is that.
 12. A thread that's done with is Settled, with a tick. Without the Decisions plugin it's
     Archived, with a box, as in bb (`Ending.swift`).
-13. The buttons of a question are the same in the Inbox, in its thread and outside the app
+13. Whoever works for a thread is a worker, with the gear: threads it started and sub-agents.
+    Jobs are commands and workflows.
+14. DoubbleV is the app, and the voice one talks with. bb is only the server. DoubbleVision is
+    the full name, for the App Store, Siri and the car.
+15. The buttons of a question are the same in the Inbox, in its thread and outside the app
     (`AnswerWords` in `AttentionAnswer.swift`).
 
 [The concepts](docs/concepts/README.md) show which words and signs each thing has now.

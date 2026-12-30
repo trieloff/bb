@@ -107,7 +107,7 @@
                 _ dataScanner: DataScannerViewController,
                 becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable
             ) {
-                scanner.onProblem("It’s in use, or not allowed for bb.")
+                scanner.onProblem("It’s in use, or not allowed for \(Word.app).")
             }
         }
     }

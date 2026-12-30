@@ -168,10 +168,11 @@ struct ThreadRow: View {
 
     private var timeText: String? {
         let now = model.board.time
-        if isWorking { return subject.since.span(until: max(now, .now)) }
+        if isWorking { return subject.since.howLong(until: max(now, .now)) }
         // Its last news is from before it began to work.
         if row.state == .running { return nil }
-        return (subject.archivedAt ?? subject.attentionAt).moment(from: now).capitalizedFirst
+        if sign != nil, let entry = model.board.waiting(in: thread.id).first { return entry.time(at: now) }
+        return subject.time(at: now)
     }
 
     // MARK: - What else
@@ -251,7 +252,7 @@ struct ThreadRow: View {
     }
 
     private var wakes: String? {
-        snooze.map { $0.until.wakeTime(from: model.board.time) }
+        snooze.map { $0.until.when(from: model.board.time) }
     }
 
     private var snooze: Decisions.Snooze? {
@@ -364,7 +365,7 @@ struct FoldButton<Label: View>: View {
             .buttonStyle(.plain)
             .fixedSize()
             .accessibilityLabel(
-                "\(isOpen ? "Hide" : "Show") \(count) child thread\(count == 1 ? "" : "s")")
+                "\(isOpen ? "Hide" : "Show") \(Word.workers(count))")
         }
     }
 }

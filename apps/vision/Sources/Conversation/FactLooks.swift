@@ -15,10 +15,10 @@ struct SnoozeLook: View {
     private var pull: PullRequestLink? { look.pull.flatMap(PullRequestLink.init) }
 
     var body: some View {
-        let time = end.wakeTime(from: start)
+        let time = end.when(from: start)
         LookFrame(
             call: call, symbol: "moon.zzz", title: "Snoozed",
-            spoken: ["Until \(time)", pull.map { "or when \($0.name) changes" }].compactMap(\.self).joined(separator: " "),
+            spoken: ["Until \(end.when(from: start, in: .sentence))", pull.map { "or when \($0.name) changes" }].compactMap(\.self).joined(separator: " "),
             lead: pull.map { pull in { openURL(pull.url) } }, open: open
         ) {
             LookColumns(scale: scale) {
@@ -206,7 +206,7 @@ struct AutomationLook: View {
 
     var body: some View {
         let name = look.id.flatMap { model.board.news.automations[$0] } ?? look.name ?? "Automation"
-        let next = look.next.map { Date(milliseconds: $0).wakeTime(from: Date(milliseconds: call.startedAt)) }
+        let next = look.next.map { Date(milliseconds: $0).when(from: Date(milliseconds: call.startedAt)) }
         LookFrame(
             call: call, symbol: Agenda.symbol, title: look.did == .created ? "New automation" : "Changed automation",
             spoken: [name, look.schedule, next.map { "first \($0)" }].compactMap(\.self).joined(separator: ", "),

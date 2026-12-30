@@ -12,7 +12,7 @@ struct ThreadDetails: View {
     @State private var facts = ThreadFacts()
     @State private var showsAllDecisions = false
     @State private var showsAllForYou = false
-    @State private var showsAllThreads = false
+    @State private var showsAllWorkers = false
     @State private var showsAllForks = false
     @State private var showsCommits = false
     /// What `SideRoom.seeksPages` goes to.
@@ -126,17 +126,30 @@ struct ThreadDetails: View {
 
     @ViewBuilder
     private func family(of thread: ThreadSummary) -> some View {
-        members("Threads", board.descendants(of: thread.id), isOpen: $showsAllThreads)
+        let agents = shell.conversation.current?.work.part(.agents).flatMap(\.items) ?? []
+        members(Word.workers, board.descendants(of: thread.id), and: agents, isOpen: $showsAllWorkers)
         members("Forks", facts.forks.compactMap(board.thread), isOpen: $showsAllForks)
     }
 
+    /// - Parameter agents: those inside of the thread. They're at work, so they come first.
     @ViewBuilder
-    private func members(_ title: String, _ threads: [ThreadSummary], isOpen: Binding<Bool>) -> some View {
-        if !threads.isEmpty {
-            DetailsGroup(title: title, count: threads.count) {
-                ForEach(isOpen.wrappedValue ? threads : Array(threads.prefix(Self.most))) { member in
+    private func members(
+        _ title: String, _ threads: [ThreadSummary], and agents: [ActiveWork.Item] = [],
+        isOpen: Binding<Bool>
+    ) -> some View {
+        let count = agents.count + threads.count
+        if count > 0 {
+            DetailsGroup(title: title, count: count) {
+                ForEach(isOpen.wrappedValue ? agents : Array(agents.prefix(Self.most))) { agent in
+                    let title = agent.title.map(board.told) ?? "Worker"
+                    DetailsRow(
+                        symbol: AppTab.work.symbol, tint: .going, title: title,
+                        spoken: "\(title), \(Word.working)", action: nil
+                    ) { EmptyView() }
+                }
+                ForEach(isOpen.wrappedValue ? threads : Array(threads.prefix(max(0, Self.most - agents.count)))) { member in
                     TimelineView(.everyMinute) { time in
-                        let age = member.state == .running ? nil : member.updatedAt.age(at: time.date)
+                        let age = member.time(at: time.date)
                         let standing = [
                             member.isUnread && member.state != .unread ? NewsSign.spoken : nil, member.state.label, age,
                         ].compactMap(\.self).joined(separator: ", ")
@@ -148,8 +161,8 @@ struct ThreadDetails: View {
                     }
                     .readiesThread(member.id)
                 }
-                if threads.count > Self.most {
-                    DetailsMore(count: threads.count - Self.most, isOpen: isOpen)
+                if count > Self.most {
+                    DetailsMore(count: count - Self.most, isOpen: isOpen)
                 }
             }
         }
@@ -231,7 +244,7 @@ struct ThreadDetails: View {
         if showsCommits {
             ForEach(commits) { commit in
                 TimelineView(.everyMinute) { time in
-                    let age = Date(milliseconds: commit.authoredAt).age(at: time.date)
+                    let age = Date(milliseconds: commit.authoredAt).when(from: time.date)
                     DetailsRow(
                         symbol: "circle", title: commit.subject, detail: "\(commit.shortSha), \(age)",
                         action: nil

@@ -115,12 +115,12 @@ struct ThreadDetailsTests {
         #expect(figure(merged)?.spoken == "1 pull request, checks passed")
     }
 
-    @Test func sumsUpThreadsAndChanges() {
+    @Test func sumsUpWorkersAndChanges() {
         #expect(ThreadFigure.forYou(0) == nil && ThreadFigure.forYou(3)?.spoken == "For you 3")
-        #expect(ThreadFigure.threads([]) == nil)
-        #expect(ThreadFigure.threads([.running, .idle, .running])?.spoken == "2 working threads")
-        #expect(ThreadFigure.threads([.running, .needsYou])?.spoken == "1 waiting thread")
-        #expect(ThreadFigure.threads([.unread, .idle])?.spoken == "2 threads")
+        #expect(ThreadFigure.workers([], agents: 0) == nil)
+        #expect(ThreadFigure.workers([.running, .idle, .running], agents: 2)?.spoken == "4 workers at work")
+        #expect(ThreadFigure.workers([.running, .needsYou], agents: 0)?.spoken == "1 worker waiting")
+        #expect(ThreadFigure.workers([.unread, .idle], agents: 0)?.spoken == "2 workers")
         #expect(ThreadFigure.jobs(0) == nil && ThreadFigure.queue(1)?.spoken == "1 queued message")
         #expect(ThreadFigure.changes(.init()) == nil)
         #expect(

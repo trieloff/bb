@@ -231,7 +231,7 @@ final class PaletteSource {
             sign: .thread(id: thread.id, name: thread.title),
             title: title, isNew: thread.isUnread && thread.archivedAt == nil,
             place: thread.projectName.isEmpty ? nil : thread.projectName,
-            note: thread.archivedAt == nil ? thread.attentionAt.stamp(at: board.time) : nil,
+            note: thread.archivedAt == nil ? thread.time(at: board.time) : nil,
             ending: thread.archivedAt == nil ? nil : board.ending)
     }
 }

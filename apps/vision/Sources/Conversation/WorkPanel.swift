@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// All there is to know about something that goes on for a thread: its to-do list,
-/// what runs in the background, or the agents that work for its own.
+/// what runs in the background, or its workers.
 struct WorkPanel: View {
     @Environment(Conversation.self) private var conversation
     @Environment(AppModel.self) private var model
@@ -22,17 +22,14 @@ struct WorkPanel: View {
     }
 
     private func panel(_ works: [ActiveWork], _ children: [ThreadSummary]) -> some View {
-        let hasHeadings = works.count + (children.isEmpty ? 0 : 1) > 1
-        return Panel(title: title, height: 360) {
+        Panel(title: title, height: 360) {
             if !children.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    if hasHeadings { heading("Threads", "bubble.left.and.bubble.right") }
                     ForEach(children) { child in ChildRow(thread: child) { open(child.id) } }
                 }
             }
             ForEach(works) { work in
                 VStack(alignment: .leading, spacing: 12) {
-                    if hasHeadings { heading(work.title, work.symbol) }
                     ForEach(work.items) { WorkItem(item: $0) }
                 }
             }
@@ -51,15 +48,8 @@ struct WorkPanel: View {
         switch part {
         case .todos: "To-do"
         case .jobs: "Jobs"
-        case .agents: "Sub-agents"
+        case .agents: Word.workers
         }
-    }
-
-    private func heading(_ title: String, _ symbol: String) -> some View {
-        Label(title, systemImage: symbol)
-            .font(.footnote.bold())
-            .foregroundStyle(.secondary)
-            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -77,8 +67,7 @@ struct WorkItem: View {
                         HStack(spacing: 6) {
                             if let detail = item.detail { Text(detail) }
                             if let start = item.start {
-                                Text(start, style: .timer).monospacedDigit()
-                                    .accessibilityLabel("since \(start.moment(from: .now))")
+                                TimelineView(.everyMinute) { time in Text(start.howLong(until: time.date)) }
                             }
                         }
                         .font(.footnote)

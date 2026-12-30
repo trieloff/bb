@@ -277,7 +277,7 @@ final class InboxFocus {
     ) {
         if entry.isOnCard, !withThread {
             give(
-                entry.putOff(until: date), to: entry, saying: "Back \(date.comeback())", on: board)
+                entry.putOff(until: date), to: entry, saying: "Back \(date.when(from: .now, in: .sentence))", on: board)
         } else if let thread = board.thread(entry.threadID) {
             Task { await board.perform(.snooze(until: date), on: thread) }
         }

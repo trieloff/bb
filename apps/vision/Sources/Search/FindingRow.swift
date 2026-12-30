@@ -98,7 +98,7 @@ private struct FoundThread: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Dated(date: thread.archivedAt ?? thread.attentionAt) {
+            Dated(time: thread.time(at: model.board.time)) {
                 Text(title.attributed)
                     .bold(thread.isUnread && thread.archivedAt == nil)
                     .accessibilityLabel(
@@ -132,12 +132,13 @@ private struct FoundThread: View {
 }
 
 private struct FoundMessage: View {
+    @Environment(AppModel.self) private var model
     let thread: ThreadSummary
     let hit: MessageHit
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Dated(date: thread.archivedAt ?? thread.attentionAt) {
+            Dated(time: thread.time(at: model.board.time)) {
                 Text(thread.title).lineLimit(1)
             }
             // Enough to see what it's about, with the words found among it.
@@ -169,7 +170,7 @@ private struct FoundWork: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Dated(date: item.date) { Text(title.attributed).lineLimit(2) }
+            Dated(time: item.date?.when(from: model.board.time)) { Text(title.attributed).lineLimit(2) }
             HStack(spacing: 8) {
                 WorkBadge(item: item).layoutPriority(1)
                 if let thread {
@@ -243,7 +244,7 @@ private struct FoundFile: View {
 private struct Dated<Title: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    let date: Date?
+    let time: String?
     @ViewBuilder let title: Title
 
     var body: some View {
@@ -253,31 +254,13 @@ private struct Dated<Title: View>: View {
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
         layout {
             title.frame(maxWidth: .infinity, alignment: .leading)
-            if let date {
-                Text(date.stamp(at: model.board.time))
+            if let time {
+                Text(time)
                     .font(.subheadline)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .fixedSize()
             }
-        }
-    }
-}
-
-extension Date {
-    /// When something was, as short as Mail has it: "14:12", "Yesterday", "Mon".
-    func stamp(at now: Date, calendar: Calendar = .current) -> String {
-        let days = calendar.dateComponents(
-            [.day], from: calendar.startOfDay(for: self), to: calendar.startOfDay(for: now)
-        ).day ?? 0
-        return switch days {
-        case ...0: formatted(date: .omitted, time: .shortened)
-        case 1: "Yesterday"
-        case 2...6: formatted(.dateTime.weekday(.abbreviated))
-        default:
-            calendar.isDate(self, equalTo: now, toGranularity: .year)
-                ? formatted(.dateTime.day().month(.abbreviated))
-                : formatted(.dateTime.day().month(.abbreviated).year())
         }
     }
 }

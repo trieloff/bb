@@ -3,7 +3,7 @@ import AppIntents
 /// "Start DoubbleVision": opens the app with a talk. In a car, opening it is enough.
 struct StartTalk: AppIntent {
     static let title: LocalizedStringResource = "Start talking"
-    static let description = IntentDescription("Opens DoubbleVision and talks with bb.")
+    static let description = IntentDescription("Talks with DoubbleV.")
     static let supportedModes: IntentModes = .foreground
 
     @MainActor
@@ -28,7 +28,7 @@ struct OpenInbox: AppIntent {
 /// Says what waits, without opening the app.
 struct WhatWaits: AppIntent {
     static let title: LocalizedStringResource = "What’s waiting"
-    static let description = IntentDescription("Says what needs you in bb.")
+    static let description = IntentDescription("Says what needs you.")
 
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
         let attention = try await ServerLink.current().attention()
@@ -40,7 +40,7 @@ struct WhatWaits: AppIntent {
 /// Reads the first question aloud and takes the answer.
 struct AnswerNext: AppIntent {
     static let title: LocalizedStringResource = "Answer the next question"
-    static let description = IntentDescription("Reads what waits first in bb, and takes your answer.")
+    static let description = IntentDescription("Reads what waits first, and takes your answer.")
 
     @Parameter(title: "Answer") var answer: String?
 

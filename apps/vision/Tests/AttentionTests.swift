@@ -137,23 +137,64 @@ struct AttentionTests {
         #expect(Word.parts(questions: 2, steps: 1, loose: 3) == ["2 questions", "1 next step", "For you 3"])
     }
 
-    @Test func saysWhoWaitsAndSinceWhen() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
-        let now = try #require(
-            calendar.date(from: DateComponents(year: 2026, month: 5, day: 20, hour: 15)))
+    @Test func saysWhoWaitsAndForHowLong() {
+        let now = Date(timeIntervalSince1970: 48 * 60)
         var question = entry("q", .question, waiting: 3, of: "harbor")
         #expect(question.headline == "Harbor asks")
-        #expect(question.standing(at: now).hasPrefix("3 waiting, "))
-        #expect(question.spokenStanding(at: now).hasPrefix("3 waiting since "))
+        #expect(question.standing(at: now) == "3 waiting, 48 min")
+        #expect(question.spokenStanding(at: now) == "3 waiting for 48 min")
         question.waiting = 0
-        #expect(question.standing(at: now).hasPrefix("Thread q, "))
-        #expect(question.spokenStanding(at: now).hasPrefix("Thread q, since "))
-        #expect((now - 3600).moment(from: now, in: calendar) == (now - 3600).formatted(date: .omitted, time: .shortened))
-        #expect((now - 24 * 3600).moment(from: now, in: calendar) == "yesterday")
-        #expect((now - 48 * 60).span(until: now) == "48 min")
-        #expect((now - 3 * 3600).span(until: now) == "3 h")
-        #expect((now - 50 * 3600).span(until: now) == "2 days")
+        #expect(question.standing(at: now) == "Thread q, 48 min")
+        #expect(question.spokenStanding(at: now) == "Thread q, for 48 min")
+        #expect(entry("s", .stuck).brief(at: now) == "48 min")
+        // That's over.
+        let failed = entry("f", .failed)
+        #expect(failed.standing(at: now) == failed.since.when(from: now))
+    }
+}
+
+struct TimeTests {
+    /// A Wednesday at 17:03 in Berlin.
+    private let now = Date(timeIntervalSince1970: 1_801_065_780)
+    private let day = 86_400.0
+
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .gmt
+        return calendar
+    }
+
+    private func when(
+        _ days: Double, _ place: Date.Place = .row, hasClock: Bool = true, for locale: String = "en_GB"
+    ) -> String {
+        (now + days * day)
+            .when(from: now, in: place, hasClock: hasClock, calendar: calendar, for: Locale(identifier: locale))
+    }
+
+    @Test func saysHowLongInItsLargestUnit() {
+        let english = Locale(identifier: "en_GB")
+        for (minutes, words) in [
+            (0, "1 min"), (48, "48 min"), (60, "1 h"), (119, "1 h"), (3 * 60, "3 h"), (24 * 60, "1 day"),
+            (50 * 60, "2 days"),
+        ] {
+            #expect((now - Double(minutes) * 60).howLong(until: now, for: english) == words)
+        }
+        #expect((now - 2 * day).howLong(until: now, for: Locale(identifier: "de_DE")) == "2 Tage")
+    }
+
+    @Test func saysWhenItWasAndWillBe() {
+        #expect(when(0) == "17:03")
+        #expect(when(-1) == "Yesterday" && when(-1, .sentence) == "yesterday")
+        #expect(when(-3) == "Sun" && when(-3, .heading) == "Sunday")
+        #expect(when(1) == "Tomorrow 17:03" && when(1, hasClock: false) == "Tomorrow")
+        #expect(when(3, .sentence) == "Sat 17:03")
+        #expect(when(0, .heading) == "Today" && when(1, .heading) == "Tomorrow")
+        #expect(when(-20).hasSuffix("Jan") && when(-400).contains("202"))
+    }
+
+    @Test func followsTheClockAndTheLanguageOfTheDevice() {
+        #expect(when(0, for: "en_US").contains("5:03"))
+        #expect(when(-1, for: "de_DE") == "Gestern")
     }
 }
 

@@ -108,6 +108,8 @@ enum DecisionRequest {
     case pictures([URL], URL)
     /// Something longer to read from a thread, with a title.
     case text(String, MessageText, AppModel, Conversation)
+    /// A plan to change, and what to do with the answer.
+    case plan(Attention.Entry, InboxFocus, AppModel, (AttentionAnswer) -> Void)
     /// What an agent needs entered, and the thread that waits for it.
     case secrets(ThreadAsk.Secrets, Pending)
 }
@@ -130,6 +132,9 @@ private struct DecisionPresenter: ViewModifier {
             }
             .presentsSheet(item: reading) {
                 ReadingSheet(title: $0.id, text: $0.text, model: $0.model, conversation: $0.conversation)
+            }
+            .presentsSheet(item: plan) { plan in
+                PlanSheet(focus: plan.focus, entry: plan.entry, answer: plan.answer).environment(plan.model)
             }
             .presentsSheet(item: entry) { SecretSheet(ask: $0.ask, pending: $0.pending) }
             .opensPictures(in: show)
@@ -165,6 +170,24 @@ private struct DecisionPresenter: ViewModifier {
         Binding {
             if case .text(let title, let text, let model, let conversation) = request {
                 Reading(id: title, text: text, model: model, conversation: conversation)
+            } else {
+                nil
+            }
+        } set: { if $0 == nil { request = nil } }
+    }
+
+    private struct Plan: Identifiable {
+        let entry: Attention.Entry
+        let focus: InboxFocus
+        let model: AppModel
+        let answer: (AttentionAnswer) -> Void
+        var id: String { entry.id }
+    }
+
+    private var plan: Binding<Plan?> {
+        Binding {
+            if case .plan(let entry, let focus, let model, let answer) = request {
+                Plan(entry: entry, focus: focus, model: model, answer: answer)
             } else {
                 nil
             }

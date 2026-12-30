@@ -392,7 +392,7 @@ private struct TalkClock: View {
                         Text(spend.price(at: now)).font(.subheadline)
                             .foregroundStyle(Shade.softWords)
                     } else if call.isConnected {
-                        Text("Talk with bb").font(.headline)
+                        Text("Talk with \(Word.app)").font(.headline)
                     }
                 }
                 .monospacedDigit()
@@ -481,7 +481,7 @@ private struct TalkField: View {
                     .lightsUp(in: .circle)
             }
             .accessibilityLabel("Stop typing")
-            TextField("Write to bb", text: $text, axis: .vertical)
+            TextField("Write to \(Word.app)", text: $text, axis: .vertical)
                 .lineLimit(1...4)
                 .textFieldStyle(.plain)
                 .focused($isFocused)

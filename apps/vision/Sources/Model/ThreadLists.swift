@@ -105,6 +105,16 @@ extension ThreadLists.Places {
 extension ThreadSummary {
     /// Since when it has been working, or resting.
     var since: Date { statusChangedAt ?? updatedAt }
+
+    /// How long it has worked or waits for an answer, or when it last had news.
+    func time(at now: Date) -> String {
+        if let archivedAt { return archivedAt.when(from: now) }
+        return switch state {
+        case .running: since.howLong(until: now)
+        case .needsYou: attentionAt.howLong(until: now)
+        case .failed, .unread, .idle: attentionAt.when(from: now)
+        }
+    }
 }
 
 extension ThreadFamily {

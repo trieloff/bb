@@ -90,14 +90,6 @@ struct UpNextTests {
         #expect(Lindy.end(since: now - 200 * 60, now: now) == now + 195 * 60)
     }
 
-    @Test func saysHowLongInFewLetters() {
-        let now = Self.now
-        #expect(now.stretch(until: now) == "now")
-        #expect((now - 25 * 60).stretch(until: now) == "25 min")
-        #expect((now - 202 * 60).stretch(until: now) == "3:22 h")
-        #expect((now - 27 * 3600).stretch(until: now) == "27 h")
-    }
-
     @Test func readsOnlyWhatStartsAnAgent() throws {
         let rows = """
             {"ok":true,"result":{"automations":[
