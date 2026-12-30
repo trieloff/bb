@@ -66,7 +66,7 @@ targets:
         destinationFilters: [iOS]
       # The sign of a talk. OrbTokens.h and orb.shader are part of Orb.metal.
       - path: Orb
-        includes: [Orb.metal, OrbState.swift, OrbOrder.swift]
+        includes: [Orb.metal, OrbState.swift, OrbOrder.swift, OrbSubject.swift]
       # Only for the tests, which can't look into the widgets.
       - path: Widgets
         includes: [FlockActivityViews.swift]
