@@ -127,6 +127,8 @@ final class SideRoom {
         /// The tabs themselves, to put in order.
         case order
         case more
+        case automations
+        case automation(Automation.ID)
     }
 
     /// Where the thread works.

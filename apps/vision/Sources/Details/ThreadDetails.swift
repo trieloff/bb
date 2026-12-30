@@ -35,6 +35,7 @@ struct ThreadDetails: View {
                 waiting
                 pulls(of: thread)
                 family(of: thread)
+                DetailsAutomations(thread: thread, room: room)
             }
             let servers = traces.servers(among: facts.servers, on: room.place.hostID)
             if !servers.isEmpty { DetailsServers(servers: servers) }
@@ -50,6 +51,7 @@ struct ThreadDetails: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .followsAutomations(of: thread)
         .task(id: Need(threadID: shell.thread?.threadID, environmentIDs: environmentIDs)) {
             guard let id = shell.thread?.threadID else { return }
             await facts.load(id, environmentIDs, model.session(for: shell.profile))

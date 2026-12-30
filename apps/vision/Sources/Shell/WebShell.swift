@@ -205,6 +205,11 @@ final class WebShell: NSObject {
             let board = self.model.board
             conversation.readBefore = { [weak board] in board?.thread(thread.threadID)?.readAt }
             conversation.onTabsChange = { [weak self] in self?.side.tabsDidChange(of: thread.threadID) }
+            let server = self.profile.id
+            conversation.onSignal = { [weak board] signal in
+                guard let board, board.session?.profile.id == server else { return }
+                if let signal { board.agenda.hear(signal) } else { board.agenda.readSoon() }
+            }
             conversation.onLeave = { [weak self] in self?.ahead.lookSoon() }
             return conversation
         }
