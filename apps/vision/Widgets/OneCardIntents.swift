@@ -68,13 +68,14 @@ struct LookAgain: AppIntent {
 
 /// The system only has the widget read anew that was tapped.
 private func tellOtherCards() async {
-    let cards = try? await WidgetCenter.shared.currentConfigurations().filter { $0.kind == OneCard.kind }
-    if (cards?.count ?? 0) > 1 { WidgetCenter.shared.reloadTimelines(ofKind: OneCard.kind) }
+    let all = try? await WidgetCenter.shared.currentConfigurations()
+    let kinds = (all ?? []).map(\.kind).filter(OneCard.kinds.contains)
+    if kinds.count > 1 { Set(kinds).forEach(WidgetCenter.shared.reloadTimelines) }
 }
 
 /// Whose things a widget has.
 struct OneCardChoice: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Next up"
+    static let title: LocalizedStringResource = "Up next"
 
     @Parameter(title: "Coordinator") var coordinator: ChosenCoordinator?
 

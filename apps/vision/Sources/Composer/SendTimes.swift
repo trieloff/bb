@@ -49,21 +49,4 @@ struct SendTime: Equatable, Identifiable {
         }
         return times
     }
-
-    /// When that is, as the button that sends says it.
-    static func words(for date: Date, from now: Date, in calendar: Calendar = .current) -> String {
-        let time = date.formatted(.dateTime.hour().minute())
-        if calendar.isDate(date, inSameDayAs: now) { return "at \(time)" }
-        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
-            calendar.isDate(date, inSameDayAs: tomorrow)
-        {
-            return "tomorrow at \(time)"
-        }
-        let days = date.timeIntervalSince(now) / 86400
-        let day =
-            days < 6
-            ? date.formatted(.dateTime.weekday(.wide))
-            : date.formatted(.dateTime.day().month(.abbreviated))
-        return "on \(day) at \(time)"
-    }
 }

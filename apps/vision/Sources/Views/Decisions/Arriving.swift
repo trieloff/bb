@@ -14,38 +14,23 @@ extension InboxFocus {
     }
 }
 
-/// Has the next card come in from its side of the pile, for as short a time as one looks up. The
-/// one before is gone by then, and all of the new one is in its place for a finger from the
-/// start: only how it's drawn moves. So nothing depends on this coming to its end.
+/// Has the next card come in from its side of the pile, for as short a time as one looks up.
 struct Arrives: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.layoutDirection) private var direction
-    private let side: InboxFocus.Arrival.Side?
-    @State private var isThere: Bool
+    /// Nil for something that's there at once.
+    private let arrival: InboxFocus.Arrival?
 
     private static let way = 56.0
-    /// From nothing, the page would be empty for a few frames after the one before is gone.
-    private static let faint = 0.5
 
-    /// - Parameter arrival: nil for something that's there at once.
-    init(_ arrival: InboxFocus.Arrival?) {
-        side = arrival?.side
-        _isThere = State(initialValue: arrival?.isFresh != true)
-    }
+    init(_ arrival: InboxFocus.Arrival?) { self.arrival = arrival }
 
     func body(content: Content) -> some View {
-        content
-            .offset(x: isThere || reducesMotion ? 0 : start)
-            .opacity(isThere ? 1 : Self.faint)
-            .onAppear {
-                guard !isThere else { return }
-                withAnimation(reducesMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.25)) { isThere = true }
-            }
+        content.modifier(ComesIn(from: CGSize(width: start, height: 0), isNew: arrival?.isFresh == true))
     }
 
     private var start: Double {
         let way = direction == .rightToLeft ? -Self.way : Self.way
-        return switch side {
+        return switch arrival?.side {
         case .after: way
         case .before: -way
         case nil: 0

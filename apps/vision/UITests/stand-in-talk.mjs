@@ -118,7 +118,7 @@ function pretendCall() {
     call = { ...call, ...next };
     if (call.state === "idle" || call.state === "failed") {
       removeButton ??= toolbar.set("voice", {
-        title: "Talk to bb",
+        title: "Talk to DoubbleV",
         symbol: "waveform",
         onSelect: () => controls.start(),
       });

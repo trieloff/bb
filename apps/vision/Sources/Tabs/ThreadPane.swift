@@ -140,7 +140,7 @@ private struct ThreadBar: ViewModifier {
         guard hasPicture, !barsRunDownSide else { return false }
         if look.isOpen { return verticalSizeClass != .compact }
         // Printed, it's as light as the thread's paper.
-        return Texture(threadID: thread.threadID).shown(contrast) != .print
+        return model.board.texture(of: thread.threadID).shown(contrast) != .print
     }
 
     private var pill: some View {

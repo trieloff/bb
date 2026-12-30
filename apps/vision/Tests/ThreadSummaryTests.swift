@@ -80,16 +80,19 @@ struct ThreadSummaryTests {
         #expect(threads.map(\.isLive) == [false, true, true])
     }
 
-    @Test func tellsTimeBriefly() {
-        let now = Date(timeIntervalSince1970: 10_000_000)
-        #expect((now - 30).age(at: now) == "now")
-        #expect((now - 59 * 60).age(at: now) == "59m")
-        #expect((now - 23.9 * 3600).age(at: now) == "23h")
-        #expect((now - 6 * 86400).age(at: now) == "6d")
-        #expect((now - 15 * 86400).age(at: now) == "2w")
-        #expect((now + 61).countdown(from: now) == "2m")
-        #expect((now + 31.5 * 3600).countdown(from: now) == "32h")
-        #expect((now + 60 * 3600).countdown(from: now) == "2d")
+    @Test func tellsHowLongWhileItGoesOnAndWhenItsOver() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var thread = try #require(try bootstrap([thread("a")]).first)
+        thread.attentionAt = now - 3 * 60
+        thread.statusChangedAt = now - 48 * 60
+        thread.state = .running
+        #expect(thread.time(at: now) == "48 min")
+        thread.state = .needsYou
+        #expect(thread.time(at: now) == "3 min")
+        thread.state = .unread
+        #expect(thread.time(at: now) == thread.attentionAt.when(from: now))
+        thread.archivedAt = now - 2 * 86_400
+        #expect(thread.time(at: now) == thread.archivedAt?.when(from: now))
     }
 
     /// The routes and bodies in packages/server-contract/src/public-api.ts.

@@ -6,7 +6,7 @@ struct RoomScenes: Scene {
 
     var body: some Scene {
         // One main window: a second would show the same server and threads.
-        Window("bb", id: WindowID.main) {
+        Window(Word.app, id: WindowID.main) {
             MainWindow()
                 #if DEBUG
                     .modifier(Rehearsed(isMain: true))

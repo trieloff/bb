@@ -164,12 +164,12 @@ struct SkyTests {
 
     /// The numbers are those of bb-decisions, whose tests have the same.
     @Test("A name has the plugin's colour") func hasTheHueOfItsName() {
-        #expect(["Garden", "Kitchen", "Web shop", "Ünï"].map(Cover.hue) == [21, 249, 350, 21])
-        #expect(Cover.hue(100, within: "thr_garden") == 130)
-        #expect(Cover.hue(350, within: "thr_garden") == 20)
-        #expect(Set((0..<40).map { Cover.hue(100, within: "thr_\($0)") }) == [70, 85, 100, 115, 130])
+        #expect(["Garden", "Kitchen", "Web shop", "Ünï"].map(ThreadLook.hue) == [21, 249, 350, 21])
+        #expect(ThreadLook.hue(100, within: "thr_garden") == 130)
+        #expect(ThreadLook.hue(350, within: "thr_garden") == 20)
+        #expect(Set((0..<40).map { ThreadLook.hue(100, within: "thr_\($0)") }) == [70, 85, 100, 115, 130])
         let alone = Cover(threadID: "thr_a", name: "Web shop", isAlone: true)
-        #expect(alone.hue == Cover.hue(of: "Web shop"))
+        #expect(alone.hue == ThreadLook.hue(of: "Web shop"))
         #expect(!alone.isByHand)
     }
 

@@ -100,19 +100,6 @@ struct ThreadDays: Equatable, Sendable {
     }
 
     static func title(of day: Date, from time: Date, _ calendar: Calendar = .current) -> String {
-        let distance = calendar.dateComponents(
-            [.day], from: calendar.startOfDay(for: time), to: day
-        ).day ?? 0
-        let isThisYear = calendar.isDate(day, equalTo: time, toGranularity: .year)
-        return switch distance {
-        case 0: "Today"
-        case 1: "Tomorrow"
-        case -1: "Yesterday"
-        case -6 ... -2, 2...6: day.formatted(.dateTime.weekday(.wide))
-        default:
-            isThisYear
-                ? day.formatted(.dateTime.day().month(.wide))
-                : day.formatted(.dateTime.day().month(.wide).year())
-        }
+        day.when(from: time, in: .heading, calendar: calendar)
     }
 }

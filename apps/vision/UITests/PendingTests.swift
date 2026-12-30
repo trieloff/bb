@@ -17,6 +17,8 @@ extension SmokeTests {
         choice("In the settings").rest()
         choice("In the settings").tap()
         expect(choice("Allow once"), "The next request doesn't show up")
+        // It comes up as high as it needs to be, and what's in it moves until then.
+        choice("Allow once").rest()
         choice("Allow once").tap()
         expect(messageBox, "The message box doesn't come back")
         XCTAssertEqual(messageBox.value as? String, "Half a thought")

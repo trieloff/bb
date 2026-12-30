@@ -8,10 +8,10 @@ import Observation
 final class OpenLine {
     enum State: Equatable { case idle, connecting, open, broken, over }
     /// Who is to be heard.
-    enum Voice: Equatable { case nobody, person, bb }
+    enum Voice: Equatable { case nobody, person, doubbleV }
 
     struct Line: Equatable, Identifiable {
-        enum Role: Equatable { case person, bb }
+        enum Role: Equatable { case person, doubbleV }
         let id: String
         let role: Role
         var text: String
@@ -65,7 +65,7 @@ final class OpenLine {
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var tries = 0
     @ObservationIgnored private var hasConnected = false
-    /// Whether bb hung up, and only its goodbye is still to be heard.
+    /// Whether DoubbleV hung up, and only its goodbye is still to be heard.
     @ObservationIgnored private var isEnding = false
     @ObservationIgnored private var heardAt = Date.distantPast
 
@@ -198,9 +198,9 @@ final class OpenLine {
         let voice: Voice =
             state != .open
             ? .nobody
-            : isPlaying ? .bb : -heardAt.timeIntervalSinceNow < Self.breath ? .person : .nobody
+            : isPlaying ? .doubbleV : -heardAt.timeIntervalSinceNow < Self.breath ? .person : .nobody
         if voice != self.voice { self.voice = voice }
-        let level = voice == .nobody ? 0 : voice == .bb ? sound.level : loudness
+        let level = voice == .nobody ? 0 : voice == .doubbleV ? sound.level : loudness
         if abs(level - self.level) > 0.04 { self.level = level }
     }
 
@@ -317,9 +317,9 @@ final class OpenLine {
 
     /// What no further try would change.
     private func refusal(_ error: any Error) -> String? {
-        if case ServerLink.Failure.needsApp = error { return "Open bb on your iPhone." }
+        if case ServerLink.Failure.needsApp = error { return "\(Word.openApp)." }
         return switch (socket?.response as? HTTPURLResponse)?.statusCode {
-        case 401, 403: "Open bb on your iPhone."
+        case 401, 403: "\(Word.openApp)."
         case 404, 501: "Needs bb’s Audio plugin."
         default: nil
         }
@@ -418,7 +418,7 @@ final class OpenLine {
         if let place = lines.lastIndex(where: { $0.id == id }) {
             lines[place].text = isTheirs && message.final != true ? lines[place].text + text : text
         } else {
-            lines = (lines + [Line(id: id, role: isTheirs ? .bb : .person, text: text)])
+            lines = (lines + [Line(id: id, role: isTheirs ? .doubbleV : .person, text: text)])
                 .suffix(Self.mostLines)
         }
         if !isTheirs { deed = nil }
@@ -455,7 +455,7 @@ final class OpenLine {
         Task { [weak self, log] in
             try? await Task.sleep(for: .seconds(rest))
             if self?.log?.began == log?.began {
-                self?.finish(message.reason ?? "bb hung up", saying: words)
+                self?.finish(message.reason ?? "\(Word.app) hung up", saying: words)
             }
         }
     }

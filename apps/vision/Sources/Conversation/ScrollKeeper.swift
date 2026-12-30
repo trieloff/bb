@@ -27,6 +27,8 @@ final class ScrollKeeper {
         takeGrowth = { [weak conversation] in conversation?.takeGrowth() ?? .atEnd }
         takeAim = { [weak conversation] in conversation?.aim }
         isWorking = { [weak conversation] in conversation?.working != nil }
+        sent = { [weak conversation] in conversation?.echo?.id }
+        lastSent = conversation.echo?.id
     }
 
     /// Says where what changed the size is.
@@ -242,6 +244,7 @@ final class ScrollKeeper {
         } else if isAtEnd, !scroll.isTracking {
             let place = scroll.bounds.minY
             move(scroll, to: Room(scroll).end)
+            glide(scroll, by: scroll.bounds.minY - place)
             if place != scroll.bounds.minY {
                 before = place
                 Task { before = nil }
@@ -250,6 +253,42 @@ final class ScrollKeeper {
         if isGoingToEnd { runToEnd() }
         settle(scroll)
     }
+
+    // MARK: - Gliding
+
+    /// The message that's on its way to the server.
+    var sent: () -> Conversation.Echo.ID? = { nil }
+    private var lastSent: Conversation.Echo.ID?
+    private var glidesUntil: ContinuousClock.Instant?
+    /// What comes of one message may take several steps.
+    private static let glideTime = Duration.seconds(0.15)
+    static let glideKey = "glide"
+    /// The system's blur at the edges goes along, and would lie over the words further in.
+    private static let farthest = 120.0
+
+    /// Has the conversation glide up with what was just sent to where it already is. Only how
+    /// it's drawn moves: nothing in it is laid out again, and a finger finds everything in its
+    /// new place.
+    private func glide(_ scroll: UIScrollView, by way: Double) {
+        let sent = sent()
+        if sent != lastSent {
+            lastSent = sent
+            glidesUntil = sent == nil ? nil : .now + Self.glideTime
+        }
+        guard let glidesUntil, glidesUntil > .now, Self.glides(by: way),
+            !UIAccessibility.isReduceMotionEnabled, UIView.areAnimationsEnabled
+        else { return }
+        let glide = CABasicAnimation(keyPath: "bounds.origin.y")
+        glide.isAdditive = true
+        glide.fromValue = -way
+        glide.toValue = 0
+        glide.duration = 0.25
+        glide.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+        // Several of them add up, and each needs a name of its own.
+        scroll.layer.add(glide, forKey: "\(Self.glideKey)-\(UUID())")
+    }
+
+    static func glides(by way: Double) -> Bool { way > 1 && way <= farthest }
 
     /// Setting the offset instead would end a scroll that still runs out.
     private func move(_ scroll: UIScrollView, to place: Double) {

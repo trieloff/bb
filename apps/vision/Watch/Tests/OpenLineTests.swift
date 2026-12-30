@@ -112,8 +112,8 @@ struct OpenLineTests {
         #expect(line.level > 0.5)
         (sound.remaining, sound.level) = (1, 0.3)
         sound.hear(loud(20_000))
-        await settle { line.voice == .bb }
-        #expect(line.voice == .bb)
+        await settle { line.voice == .doubbleV }
+        #expect(line.voice == .doubbleV)
         sound.remaining = 0
         line.setMuted(true)
         sound.hear(loud(20_000))

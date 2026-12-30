@@ -150,7 +150,7 @@ struct SearchTokenLabel: View {
             Text(token.title)
         } icon: {
             if case .project(let id, let name) = token {
-                ProjectTile(id: id, name: name, side: 20)
+                ProjectDisc(id: id, name: name, side: 20)
             } else {
                 Image(systemName: token.symbol)
             }
