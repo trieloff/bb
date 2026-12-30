@@ -1535,6 +1535,8 @@ once large. The rest is the system's, and what's done all day has none.
 - What grew goes back to where the small one is by then, or fades if that's out of sight.
 - What comes in place of something else (`ComesIn`) is there for a finger from the start, and only
   drawn on its way. What it replaces is gone at once, so nothing hangs on an animation's end.
+- The one exception is what the agent asks: it takes no tap for 0.4 s, until the box has grown for
+  it (`TapsOnceSettled`). A tap for one choice could land on another, and can't be taken back.
 - Animations of our own go through `.unlessStill`. The system's zoom fades by itself with
   Reduce Motion.
 - A thread only glides for a message just sent, and not far: the system's blur at its edges goes

@@ -22,6 +22,16 @@ struct BoxNewsTests {
         return (head?.name, signs.map(\.name))
     }
 
+    /// A second tap would answer the next request, unread.
+    @Test func takesNoTapForARequestUntilTheBoxHasGrownForIt() {
+        func waits(_ settled: String?, still: Bool = false) -> Bool {
+            TapsOnceSettled.waits(for: "b", settled: settled, reducesMotion: still)
+        }
+        #expect(waits(nil) && waits("a"), "One that's new, or in place of another")
+        #expect(!waits("b"))
+        #expect(!waits("a", still: true), "Nothing grows with Reduce Motion")
+    }
+
     @Test func givesOnlyOneALineOfItsOwn() {
         let all = names([.cutOff, notice(isAlert: true), .jobs([]), agents])
         #expect(all.head == "pill-connection")
