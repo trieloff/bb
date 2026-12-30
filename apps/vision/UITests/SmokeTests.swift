@@ -580,6 +580,16 @@ final class SmokeTests: XCTestCase {
         expect(app.buttons["project"].firstMatch, "It isn't a new thread")
     }
 
+    /// The words are there to send, but only the person does.
+    func testFillsInWhatALinkSays() throws {
+        try begin(
+            in: .toggle, links: "bb://x-callback-url/reply?thread=\(DemoThread.checkout.id)&text=Ship%20it")
+        XCTAssertTrue(until { message == "Ship it" }, "The thread's box has “\(message)”")
+        try begin(in: .toggle, links: "bb://x-callback-url/new-thread?text=Fix%20the%20login")
+        expect(app.buttons["project"].firstMatch, "The link didn't lead to a new thread")
+        XCTAssertTrue(until { message == "Fix the login" }, "The new thread's box has “\(message)”")
+    }
+
     #if os(iOS)
         func testGoesBackToTheListFromAThread() throws {
             layDown()

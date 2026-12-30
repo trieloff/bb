@@ -58,6 +58,23 @@ extension View {
     }
 }
 
+/// A question over whatever is open, also a sheet, where SwiftUI's own alert wouldn't come.
+@MainActor
+enum Question {
+    /// - Parameter act: only if the person agrees. One question at a time: another is dropped.
+    static func ask(_ title: String, agree: String, act: @escaping () -> Void) {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        guard var presenter = (scene?.keyWindow ?? scene?.windows.first)?.rootViewController else { return }
+        while let next = presenter.presentedViewController, !next.isBeingDismissed { presenter = next }
+        guard !(presenter is UIAlertController) else { return }
+        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: agree, style: .default) { _ in act() })
+        presenter.present(alert, animated: true)
+    }
+}
+
 /// The app's objects that views find around them, as far as they're there.
 struct SharedObjects: ViewModifier {
     let model: AppModel?
