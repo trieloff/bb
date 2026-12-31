@@ -27,7 +27,7 @@ final class PageTalk {
         let voices: [Voice]
     }
 
-    private(set) var call: TalkCall?
+    private(set) var call: TalkCall? { didSet { cues.follow(.init(call)) } }
     /// What the full view shows: the call, also while the view goes after its end.
     var staged: TalkCall? { call?.isLive == true ? call : last }
     private var last: TalkCall?
@@ -38,6 +38,9 @@ final class PageTalk {
     /// What all orbs of the talk remember, and the way of one from the button and back.
     @ObservationIgnored let orb = OrbMemory()
     @ObservationIgnored private(set) lazy var flight = OrbFlight(orb)
+    /// What's heard until the person is.
+    @ObservationIgnored private(set) lazy var cues = OrbCues(
+        home: TalkSinger { [orb] in Date.now.timeIntervalSince(orb.began) })
     /// Whether the person wants all of it in view and not only the bar.
     var isFull = false { didSet { if !isFull { isTyping = false } } }
     /// Whether that's in view. It comes and goes behind the ground that grows out of the button.
@@ -221,6 +224,20 @@ final class PageTalk {
     func choose(_ voice: String) {
         voices?.chosen = voice
         page?("setVoice", [voice])
+    }
+}
+
+extension OrbCues.Moment {
+    /// The page has the microphone before it connects, and calls it connected once the voice service
+    /// takes what it hears.
+    init(_ call: TalkCall?) {
+        guard let call, call.isLive else {
+            self = .none
+            return
+        }
+        self =
+            call.isConnected
+            ? .open(isMuted: call.muted, isSpeaking: call.state == .speaking) : .connecting
     }
 }
 

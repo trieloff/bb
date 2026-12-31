@@ -82,6 +82,10 @@ With `alive` 1 it isn't a picture any more; at 0, as for the watch and the car, 
 - `OrbVoice` makes the heights: wide high rings for a low voice, fine ones for a whistle, a single one for a "p".
   Without a wave it makes some of the level.
 - `OrbSound` works out the sound of a touch. `orb sound . <file>` writes it, to listen to.
+- `OrbSong` has the two of a talk, from the same bowl: a finger goes round its rim while it connects, and
+  one tone that goes up says that the person is heard. All of it is numbers. The hum is 12 s long, five of the
+  orb's breaths, and goes on from its end without a seam. `orb song . <file>` writes 4 s of it and the tone.
+- `OrbCues` decides when which is heard, and `OrbSongTape` plays them where the app has the sound itself.
 
 ## Where the level comes from
 
