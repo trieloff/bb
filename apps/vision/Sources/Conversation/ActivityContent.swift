@@ -71,8 +71,14 @@ struct LongCode: View {
         .holdsRow(isWhole)
     }
 
-    private var shown: String {
-        lines.prefix(isWhole ? Self.most : Self.few).joined(separator: "\n")
+    private var shown: AttributedString {
+        let lines = Array(lines.prefix(isWhole ? Self.most : Self.few))
+        let text = lines.joined(separator: "\n")
+        guard text.utf16.count <= String.mostColoured else { return AttributedString(text) }
+        let runs = zip(lines, PrintedJSON.runs(of: lines)).flatMap { line, runs in
+            runs + [CodeRun(length: line.utf16.count + 1 - runs.reduce(0) { $0 + $1.length }, kind: .plain)]
+        }
+        return text.coloured(runs)
     }
 }
 
