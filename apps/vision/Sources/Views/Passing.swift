@@ -96,10 +96,11 @@ extension Attention.Entry {
         func written(_ text: String, _ links: CardLinks) -> String {
             links.written(in: text) { Veil.over($1) == $1 ? write($0, $1) : $0 }
         }
-        let text = written(text, links)
+        // Several questions leave out the entry's own words, and so its links.
         if let questions, questions.count > 1 {
             return questions.map { Self.asked($0.prompt, $0.options) }.joined(separator: "\n\n")
         }
+        let text = written(text, links)
         if kind == .question { return Self.asked(text, options, recommended) }
         // What's on a card has the words of all the card there.
         let more = isOnCard || kind == .secret || detail == self.text
