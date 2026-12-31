@@ -73,12 +73,17 @@ struct Attention: Equatable, Sendable {
             var image: String?
             /// What that is. Nil from a server that only has pictures.
             var kind: Showing?
+            /// How long a recording is, if the server knows it.
+            var seconds: Double?
             var id: String { value }
 
-            var showing: Showing { kind ?? image.map(Showing.init) ?? .picture }
+            var showing: Showing { kind ?? image.map(Showing.init(onCard:)) ?? .picture }
+            /// Whether it's one to look at.
+            var isPictured: Bool { image != nil && showing != .recording }
+            var isRecording: Bool { image != nil && showing == .recording }
         }
 
-        /// A picture of what a question is about.
+        /// A picture of what a question is about, or a recording.
         struct ContextImage: Hashable, Sendable, Decodable {
             struct Size: Hashable, Sendable, Decodable {
                 let width, height: Double
@@ -90,8 +95,12 @@ struct Attention: Equatable, Sendable {
             var size: Size?
             /// What it is. Nil from a server that only has pictures.
             var kind: Showing?
+            /// What a recording is called, and how long it is, as far as the server says so.
+            var name: String?
+            var seconds: Double?
 
-            var showing: Showing { kind ?? Showing(image) }
+            var showing: Showing { kind ?? Showing(onCard: image) }
+            var title: String { name?.trimmed ?? Showing.name(of: image) }
         }
 
         struct Question: Equatable, Sendable, Decodable, Identifiable {

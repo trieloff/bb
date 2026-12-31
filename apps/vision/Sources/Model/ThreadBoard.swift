@@ -33,6 +33,8 @@ final class ThreadBoard {
     /// All that waits, in one order, and the answers to it.
     let desk = AttentionDesk()
     let designs = DesignDesk()
+    /// Those on cards.
+    let recordings = Recordings()
     /// What rows say besides.
     let news = ThreadNews()
     /// What threads are known by.
@@ -399,6 +401,7 @@ final class ThreadBoard {
     func answer(
         _ given: AttentionAnswer, to entry: Attention.Entry, saying text: String
     ) async -> Bool {
+        if case .card(let itemID) = entry.source { RecordingPlayer.shared.leave(entry.threadID, itemID: itemID) }
         let answer: AttentionAnswer
         do {
             answer = try await designs.completing(given, to: entry, for: self)
@@ -447,6 +450,7 @@ final class ThreadBoard {
     /// Whether the server did it. If not, `decisionFailures` has the reason.
     @discardableResult
     func decide(_ call: DecisionCall) async -> Bool {
+        RecordingPlayer.shared.leave(call.threadID, itemID: call.part)
         guard let session, deciding[call.threadID] == nil else { return false }
         deciding[call.threadID] = call.part
         decisionFailures[call.threadID] = nil

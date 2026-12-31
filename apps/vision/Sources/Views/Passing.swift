@@ -101,12 +101,20 @@ extension Attention.Entry {
             return questions.map { Self.asked($0.prompt, $0.options) }.joined(separator: "\n\n")
         }
         let text = written(text, links)
-        if kind == .question { return Self.asked(text, options, recommended) }
+        if kind == .question {
+            return Self.asked([text, recordings].compactMap(\.self).joined(separator: "\n\n"), options, recommended)
+        }
         // What's on a card has the words of all the card there.
         let more = isOnCard || kind == .secret || detail == self.text
             ? nil : detail.flatMap(detailLinks.trimming).map { written($0.text, $0.links) }
         let isOwn = kind == .stuck || kind == .failed
         return [isOwn ? "\(title): \(text)" : text, more].compactMap(\.self).joined(separator: "\n\n")
+    }
+
+    /// Those it's about, by name, as nobody could tell their files apart from the words.
+    private var recordings: String? {
+        let names = contextImages.filter { $0.showing == .recording }.map(\.title)
+        return names.isEmpty ? nil : (names.count == 1 ? "Recording: " : "Recordings: ") + names.joined(separator: ", ")
     }
 
     private static func asked(_ prompt: String, _ options: [Option], _ recommended: String? = nil) -> String {
@@ -126,7 +134,7 @@ extension Parcel {
             entry.letter, message: entry.message, threadID: entry.threadID, projectID: entry.projectID,
             projectName: entry.projectName)
         isForOthers = entry.kind != .secret
-        if let question = entry.questionPictures {
+        if let question = entry.questionMedia {
             pictures += question.images.indices.map { index in { await board.file(of: ThreadBoard.item(index, of: question)) } }
         }
         if entry.isOnCard {
