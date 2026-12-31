@@ -30,6 +30,17 @@ enum CallLook: Equatable, Sendable {
             let devices: [Device]
             var state: DecisionInbox.Card.Item.State
             var answer: String?
+
+            /// What of the context there is to look at.
+            var pictures: [String] { context.filter { Showing(onCard: $0) != .recording } }
+            /// What the recordings among it are called.
+            var recordings: [String] { context.filter { Showing(onCard: $0) == .recording }.map(Showing.name) }
+
+            /// Whether there's anything to look at among the options.
+            var hasPictures: Bool { images.contains { Showing(onCard: $0) != .recording } }
+            func isRecording(_ option: Int) -> Bool {
+                images.indices.contains(option) && Showing(onCard: images[option]) == .recording
+            }
         }
         let summary: String
         var items: [Item]

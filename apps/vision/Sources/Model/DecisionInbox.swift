@@ -81,6 +81,8 @@ struct DecisionInbox: Equatable, Sendable {
             var images: [String]?
             /// What each of those is, as far as somebody said.
             var kinds: [Showing?]?
+            /// How long each is that's a recording, as far as somebody said.
+            var lengths: [Double?]?
             /// What a question is about.
             var contextImages: [Attention.Entry.ContextImage]?
             /// Where it can be done; anywhere if there are none.

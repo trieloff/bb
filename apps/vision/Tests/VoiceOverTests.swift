@@ -82,6 +82,18 @@ struct VoiceOverTests {
         var isLink = false
     }
 
+    @Test func playsARecordingAndTakesItAsAnAnswer() async throws {
+        let entry = try CardRecordingTests.question(
+            "[]", "[\(CardRecordingTests.option("Door", "/a/1.wav", "recording", 5.2))]")
+        var taken: [String] = []
+        show(RecordedAnswers(board: ThreadBoard(), entry: entry) { taken.append($0.id) })
+        let stops = try await stops { $0.count == 1 }
+        #expect(stops.first?.accessibilityLabel == "Recording, Door, 5 seconds")
+        #expect(stops.first?.actionNames.prefix(2) == ["Take", "Play"])
+        #expect(stops.first?.act("Take") == true && taken == ["Door"])
+        #expect(RecordingPlayer.shared.playing == nil)
+    }
+
     @Test func aGalleryIsOneThingToGoThrough() async throws {
         var opened: [String] = []
         let pieces = ["Light", "Dark", "Print"].map { Piece(id: $0) }

@@ -427,7 +427,8 @@ With the [Decisions](#plugins) plugin on the server:
   back. Swipe, or tap one in the pile, to go to another; what you began stays.
   Pictures of what's asked about stand above the answers, as large as leaves the first
   answer in view, or over the message box all of them, and open as those in a thread do.
-  The place of each is there before it loads. A talk's card has them, too. Options with
+  The place of each is there before it loads. A talk's card has them, too. [Recordings](#recordings)
+  play right there. Options with
   pictures stand side by side, as large as there's room. Tap one to
   see it on the whole screen, or in a window of its own on Vision Pro. There you
   can switch between them, take one, or draw on it with the system's tools: what
@@ -1565,8 +1566,8 @@ for it with the page's box.
 
 mp4, m4v and mov, and glb, stl and usdz, are shown wherever a picture is: in the same strips, on
 decision cards, in surfaces (`Video` and `Model`) and in the same large view. webm is one too if
-the system plays it. Others, such as step, stay links. `Attention/Showing.swift` tells the three
-apart, by the ending, the type or the `kind` the Decisions plugin gives.
+the system plays it. Others, such as step, stay links. `Attention/Showing.swift` tells the three,
+and a card's recordings, apart by the ending, the type or the `kind` the Decisions plugin gives.
 
 - A tile stands still: a film's picture with a play sign and its length, a model from a little
   above and the side. `Stills` makes and keeps them, so that a thread one comes back to needn't
@@ -1588,8 +1589,7 @@ Where nothing can move, as in the car, there's a film's still or the sign of wha
 
 A link to a wav, mp3, m4a, aac, caf, aiff or flac file that stands alone in its paragraph or list
 item is a player (`Sources/Recordings`). One among other words or in a table stays a link, with its
-player below the answer. A message's attachments have the same row. On cards and in surfaces it's
-a link.
+player below the answer. A message's attachments have the same row. In surfaces it's a link.
 
 - `RecordingPlayer` belongs to no view, so it goes on while its row is let go of. It stops when the
   person leaves the thread, the app goes to the background or somebody talks with bb.
@@ -1597,6 +1597,12 @@ a link.
   takes its turn there.
 - They load as films do. `Wave` measures one once, off the main thread, and `Stills` keeps that.
 - `RecordingRow.height` is what `RowRuler` goes by: change a row's paddings only there.
+- A decision card has the same row (`CardRecording.swift`) for what the Decisions plugin calls a
+  `recording`: above the answers, below any pictures, and as the answers themselves, with Take
+  beside each. Playing one doesn't take it. If only some answers are recordings, they come first,
+  then the pictures, then those that are only words. They stop with an answer, another card or
+  the end of this one (`restsRecordings`). The call in the thread that put the card up only has
+  their names and sign, as do all places that can't play: widgets, the watch and the car.
 - In a simulator they play without a sound.
 
 ## Diagrams

@@ -7,7 +7,10 @@ import UIKit
 @Observable
 final class RecordingPlayer: Heard {
     struct Piece: Hashable {
-        let threadID, source: String
+        let threadID: String
+        /// What of the thread's card it's on; nil for one in a message.
+        var itemID: String?
+        let source: String
     }
 
     static let shared = RecordingPlayer()
@@ -105,11 +108,15 @@ final class RecordingPlayer: Heard {
         }
     }
 
-    /// The person left the thread. Whoever comes back starts anew.
-    func leave(_ threadID: String) {
-        if awaited?.threadID == threadID { awaited = nil }
-        if playing?.threadID == threadID { rest() }
-        places = places.filter { $0.key.threadID != threadID }
+    /// The person left the thread, or answered or left just one thing on its card. Whoever comes
+    /// back starts anew.
+    func leave(_ threadID: String, itemID: String? = nil) {
+        func isLeft(_ piece: Piece) -> Bool {
+            piece.threadID == threadID && (itemID == nil || piece.itemID == itemID)
+        }
+        if awaited.map(isLeft) == true { awaited = nil }
+        if playing.map(isLeft) == true { rest() }
+        places = places.filter { !isLeft($0.key) }
     }
 
     private func hasEnded(_ ended: ObjectIdentifier) {

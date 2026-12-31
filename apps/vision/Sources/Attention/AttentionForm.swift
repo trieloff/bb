@@ -48,7 +48,12 @@ extension Attention.Entry {
         return pick(reply.selected, text: reply.freeText)
     }
 
-    var hasPictures: Bool { options.contains { $0.image != nil } }
+    var hasPictures: Bool { options.contains(where: \.isPictured) }
+    var hasRecordings: Bool { options.contains(where: \.isRecording) }
+
+    /// The options one looks at, by their places. Those that aren't pictured are among them, unless
+    /// there are recordings: then each kind has a part of its own.
+    var pictured: [Int] { options.indices.filter { !hasRecordings || options[$0].isPictured } }
 }
 
 extension Attention.Entry.Option {
