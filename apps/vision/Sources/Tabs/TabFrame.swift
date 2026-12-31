@@ -97,7 +97,7 @@ struct TabFrame<Items: View, Front: View>: View {
         .navigationSplitViewStyle(.balanced)
         #if os(iOS)
             .background {
-                LaysList(places: places, isOver: places.listPlace == .over, isShown: places.showsList)
+                LaysList(places: places, tab: tab, isOver: places.listPlace == .over, isShown: places.showsList)
             }
             // Up behind a tab bar at the top, or that's white over the list.
             .ignoresSafeArea(.container, edges: .top)

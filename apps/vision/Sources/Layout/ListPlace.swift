@@ -75,9 +75,10 @@ enum ListPlace: Equatable, Sendable {
     /// each, but with another style it makes the list and the page anew.
     struct LaysList: UIViewControllerRepresentable {
         let places: AppPlaces
+        let tab: AppTab
         let isOver, isShown: Bool
 
-        func makeUIViewController(context: Context) -> Layer { Layer(places) }
+        func makeUIViewController(context: Context) -> Layer { Layer(places, tab: tab) }
 
         func updateUIViewController(_ layer: Layer, context: Context) {
             layer.isOver = isOver
@@ -89,13 +90,14 @@ enum ListPlace: Equatable, Sendable {
 
         final class Layer: UIViewController {
             private let places: AppPlaces
+            private let appTab: AppTab
             var isOver = false
             var isShown = false
             private var observation: NSKeyValueObservation?
             private var turns = 0
 
-            init(_ places: AppPlaces) {
-                self.places = places
+            init(_ places: AppPlaces, tab: AppTab) {
+                (self.places, appTab) = (places, tab)
                 super.init(nibName: nil, bundle: nil)
             }
 
@@ -122,6 +124,14 @@ enum ListPlace: Equatable, Sendable {
                 }
                 lay()
                 showOrHide()
+                // While the tab was out of view its list may have got another place, as when a talk
+                // begins below the fold. The system closes it only now, and tells a moment later.
+                Task {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    guard view.window != nil else { return }
+                    showOrHide()
+                    places.settledTab = appTab
+                }
             }
 
             override func viewWillTransition(
