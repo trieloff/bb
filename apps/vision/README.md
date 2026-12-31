@@ -51,6 +51,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 | `bb--git`              | A thread's changes                                          |
 | `bb--github-pr-status` | Pull requests in lists and details                          |
 | `inline-vis`           | Pages in messages                                           |
+| `browser-automation`   | The [browser](#an-agents-browser) an agent uses, live       |
 | `side-chat`            | Side chats                                                  |
 | `secrets`              | The form for keys and passwords                             |
 | `automations`          | A thread's automations, and when they run next              |
@@ -1631,6 +1632,19 @@ fonts, and tells the plugin how wide each sign is that occurs, so that all words
   too (`DiagramNotes`), and goes out as one message through the plugin (`annotate`).
 
 `Tests/Diagrams` has the plugin's answers to its own examples.
+
+## An agent's browser
+
+An agent that opens a browser without a window puts the line `::browser-preview{session="…"}` in
+its message. In its place is a card with what the browser shows, live, and a tap opens it as large
+as the window.
+
+- `BrowserFeed` asks the plugin browser-automation (`preview`) for the next picture, which comes
+  as soon as there is one. It does so only while the card is in view and the app is on the
+  screen. The large one asks for sharper pictures, and the card for none meanwhile.
+- The card begins as only its name, as most in a thread are of browsers long gone. With the first
+  picture it gets its height and keeps that. The last picture stays, paler, once the browser is
+  gone, for as long as the app has it (`BrowserFeeds`).
 
 ## Surfaces that calculate
 

@@ -250,6 +250,10 @@ final class RowRuler {
                     begin(.heading, end == 1 ? fonts.title : fonts.headline)
                     feed(line[(end + 1)...])
                     close()
+                } else if line[0] == 58, line.starts(with: "::browser-preview{".utf8) {
+                    begin(.other)
+                    height += BrowserCard.bar
+                    close()
                 } else if line[0] == 124 {
                     row(line)
                 } else if line.count > 1, line[0] == 33, line[1] == 91 {

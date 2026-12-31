@@ -86,7 +86,12 @@ import {
   projectPictureAnswers,
 } from "./stand-in-project-pictures.mjs";
 import { rexSession, withRex } from "./stand-in-rex.mjs";
-import { detailOf, previews, quietTimeline } from "./stand-in-rows.mjs";
+import {
+  browserAnswers,
+  detailOf,
+  previews,
+  quietTimeline,
+} from "./stand-in-rows.mjs";
 import {
   listIssues,
   restoreSearch,
@@ -204,6 +209,7 @@ const pluginAnswers = {
   "bb--git": { status: gitStatus, ...gitAnswers },
   "bb--github-pr-status": pullRequestAnswers,
   "inline-vis": previews,
+  "browser-automation": browserAnswers,
   "push-notifications": notificationAnswers,
   unfurl: linkAnswers,
   rex: { open: rexSession },
