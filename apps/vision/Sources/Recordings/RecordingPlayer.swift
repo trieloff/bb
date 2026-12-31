@@ -17,6 +17,8 @@ final class RecordingPlayer: Heard {
     private(set) var awaited: Piece?
     /// Where those that were stopped go on.
     private var places: [Piece: Double] = [:]
+    /// Where the one that plays was set to last. For a moment the system may still say less.
+    @ObservationIgnored private var start = 0.0
     @ObservationIgnored private var player: AVAudioPlayer?
     @ObservationIgnored private let end = End()
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
@@ -45,7 +47,7 @@ final class RecordingPlayer: Heard {
 
     /// How far it is, in seconds.
     func time(of piece: Piece) -> Double {
-        if piece == playing, let player { return player.currentTime }
+        if piece == playing, let player { return max(start, player.currentTime) }
         return places[piece] ?? 0
     }
 
@@ -71,7 +73,8 @@ final class RecordingPlayer: Heard {
             next.volume = 0
         #endif
         let place = places[piece] ?? 0
-        next.currentTime = place < next.duration - 0.1 ? place : 0
+        start = place < next.duration - 0.1 ? place : 0
+        next.currentTime = start
         next.delegate = end
         guard next.play() else {
             SoundTurn.leave(self)
@@ -82,8 +85,8 @@ final class RecordingPlayer: Heard {
     }
 
     func pause() {
-        guard let playing, let player else { return }
-        places[playing] = player.currentTime
+        guard let playing else { return }
+        places[playing] = time(of: playing)
         rest()
     }
 
@@ -95,7 +98,8 @@ final class RecordingPlayer: Heard {
     func go(to time: Double, in piece: Piece) {
         let time = max(0, time)
         if piece == playing, let player {
-            player.currentTime = min(time, max(0, player.duration - 0.05))
+            start = min(time, max(0, player.duration - 0.05))
+            player.currentTime = start
         } else {
             places[piece] = time
         }
