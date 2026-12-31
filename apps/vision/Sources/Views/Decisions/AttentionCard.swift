@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What waits, as one card: sign and name, what, what's at stake, and the water.
-/// The answers stand below it.
+/// The answers stand below it. Its links open with `opensLinks` around it.
 struct AttentionCard: View {
     enum Size {
         /// For the inbox on a phone.
@@ -29,7 +29,7 @@ struct AttentionCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 header
                 if let title = stop.title {
-                    Text(title)
+                    LinkedWords(title, stop.links)
                         .font(titleFont)
                         .fixedSize(horizontal: false, vertical: true)
                 }

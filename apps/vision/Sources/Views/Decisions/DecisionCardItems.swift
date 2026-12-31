@@ -66,9 +66,10 @@ struct DecisionCardItems: View {
         if item.state == .open {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(item.text)
+                    LinkedWords(item.text, item.links)
                         .font(.body.bold())
                         .fixedSize(horizontal: false, vertical: true)
+                        .opensLinks(in: card.subject.id, of: card.subject.projectID, shell: shell)
                     DeviceSigns(devices: item.devices ?? [])
                 }
                 if let question = card.questionPictures(of: item) {
@@ -95,7 +96,8 @@ struct DecisionCardItems: View {
             .contextMenu { passing(item) }
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.text).font(.subheadline).foregroundStyle(Shade.softWords)
+                LinkedWords(item.text, item.links).font(.subheadline).foregroundStyle(Shade.softWords)
+                    .opensLinks(in: card.subject.id, of: card.subject.projectID, shell: shell)
                 if let answer = item.answer { SettledLabel(answer) }
             }
         }
@@ -325,7 +327,7 @@ private struct NextStep: View {
             Image(systemName: "arrow.turn.down.right").foregroundStyle(.secondary)
         } content: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                ItemText(item: item)
+                ItemText(item: item, passing: passing)
                 switch item.state {
                 case .open:
                     if isBusy {
@@ -375,7 +377,7 @@ private struct LooseEnd: View {
             Checkbox(item: item, isBusy: isBusy, action: toggle)
         } content: {
             VStack(alignment: .leading, spacing: 2) {
-                ItemText(item: item)
+                ItemText(item: item, passing: passing)
                 if item.state == .handedBack {
                     Text("Handed back").font(.footnote).foregroundStyle(Shade.softWords)
                 }
@@ -423,13 +425,15 @@ private struct ItemRow<Mark: View, Content: View>: View {
 
 private struct ItemText: View {
     let item: DecisionInbox.Card.Item
+    let passing: PassingItems
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(item.text)
+            LinkedWords(item.text, item.links)
                 .foregroundStyle(item.state == .open ? Shade.words : .softWords)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .opensLinks(in: passing.parcel.threadID, of: passing.parcel.projectID, shell: passing.shell)
             DeviceSigns(devices: item.devices ?? [])
         }
     }

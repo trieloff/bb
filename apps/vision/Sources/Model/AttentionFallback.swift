@@ -134,7 +134,9 @@ extension DecisionInbox.Card {
             projectID: subject.projectID, projectName: subject.projectName, title: subject.title,
             since: subject.date, text: item.text)
         open.source = .card(itemID: item.id)
+        open.links = item.links ?? CardLinks()
         open.detail = summary
+        open.detailLinks = summaryLinks ?? CardLinks()
         open.devices = item.devices ?? []
         open.contextImages = item.contextImages ?? []
         open.recommended = item.recommended

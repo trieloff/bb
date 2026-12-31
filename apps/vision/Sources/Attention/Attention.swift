@@ -125,11 +125,13 @@ struct Attention: Equatable, Sendable {
         var coordinator: Coordinator?
         let since: Date
         let text: String
+        var links = CardLinks()
         /// Where it can be done; anywhere if there are none.
         var devices: [Device] = []
         /// For small places; nil if there are no few words for it.
         var short: String?
         var detail: String?
+        var detailLinks = CardLinks()
         /// To see before one answers. Their places in here are what the server knows them by.
         var contextImages: [ContextImage] = []
         var options: [Option] = []
@@ -363,8 +365,8 @@ extension Attention.HeldAnswer: Decodable {
 
 extension Attention.Entry: Decodable {
     private enum Key: CodingKey {
-        case id, kind, threadId, projectId, projectName, title, coordinator, since, text, short, devices
-        case detail, contextImages, options, recommended, multiSelect, allowsText, waiting, questions, source
+        case id, kind, threadId, projectId, projectName, title, coordinator, since, text, links, short, devices
+        case detail, detailLinks, contextImages, options, recommended, multiSelect, allowsText, waiting, questions, source
     }
 
     init(from decoder: any Decoder) throws {
@@ -378,9 +380,11 @@ extension Attention.Entry: Decodable {
         coordinator = try values.decodeIfPresent(Coordinator.self, forKey: .coordinator)
         since = Date(timeIntervalSince1970: try values.decode(Double.self, forKey: .since) / 1000)
         text = try values.decode(String.self, forKey: .text)
+        links = try values.decodeIfPresent(CardLinks.self, forKey: .links) ?? CardLinks()
         short = try values.decodeIfPresent(String.self, forKey: .short)
         devices = try values.decodeIfPresent([Device].self, forKey: .devices) ?? []
         detail = try values.decodeIfPresent(String.self, forKey: .detail)
+        detailLinks = try values.decodeIfPresent(CardLinks.self, forKey: .detailLinks) ?? CardLinks()
         // An older server has none.
         contextImages = try values.decodeIfPresent([ContextImage].self, forKey: .contextImages) ?? []
         options = try values.decode([Option].self, forKey: .options)

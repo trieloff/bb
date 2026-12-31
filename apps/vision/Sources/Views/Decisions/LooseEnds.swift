@@ -112,7 +112,7 @@ struct LooseEndRow: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Button { act() } label: {
-                    Text(entry.text)
+                    LinkedWords(entry.text, entry.links)
                         .strikethrough(isTicked)
                         .foregroundStyle(isTicked ? Shade.softWords : .words)
                         .fixedSize(horizontal: false, vertical: true)
@@ -122,6 +122,7 @@ struct LooseEndRow: View {
                 .accessibilityAddTraits(canTick ? .isToggle : [])
                 .accessibilityValue(canTick ? isTicked ? "1" : "0" : "")
                 .accessibilityIdentifier("loose-end")
+                .opensLinks(of: entry, shell: focus.shell)
                 threadLine
             }
             DeviceSigns(devices: devices)

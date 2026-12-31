@@ -74,6 +74,7 @@ struct DecisionInbox: Equatable, Sendable {
             let id: String
             let kind: Kind
             let text: String
+            var links: CardLinks?
             var options: [String]?
             var recommended: String?
             /// One per option: addresses, or files on the thread's machine.
@@ -96,6 +97,7 @@ struct DecisionInbox: Equatable, Sendable {
 
         let subject: Subject
         let summary: String
+        var summaryLinks: CardLinks?
         let items: [Item]
 
         func items(_ kind: Item.Kind) -> [Item] { items.filter { $0.kind == kind } }
@@ -210,12 +212,13 @@ extension DecisionInbox.Approval: Decodable {
 }
 
 extension DecisionInbox.Card: Decodable {
-    private enum Key: CodingKey { case summary, items }
+    private enum Key: CodingKey { case summary, summaryLinks, items }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
         subject = try .init(from: decoder)
         summary = try values.decode(String.self, forKey: .summary)
+        summaryLinks = try values.decodeIfPresent(CardLinks.self, forKey: .summaryLinks)
         items = try values.decode(KnownElements<Item>.self, forKey: .items).elements
             .filter { !$0.isPutOff }
     }
@@ -227,6 +230,7 @@ extension DecisionInbox.Card {
         struct Card: Decodable {
             let postedAt: Double
             let summary: String
+            let summaryLinks: CardLinks?
             let items: KnownElements<Item>
         }
         let decisionCard: Card?
@@ -242,6 +246,7 @@ extension DecisionInbox.Card {
             projectName: nil, title: title,
             date: Date(timeIntervalSince1970: card.postedAt / 1000))
         summary = card.summary
+        summaryLinks = card.summaryLinks
         items = card.items.elements.filter { !$0.isPutOff }
     }
 }

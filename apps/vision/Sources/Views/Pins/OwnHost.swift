@@ -4,7 +4,8 @@ import UniformTypeIdentifiers
 /// Views in a list that keep their own menus, drags and drops. A list takes those from all
 /// it has and gives them to its rows as a whole, so a row with several cards would have the
 /// menu of the first one, and nothing could be dropped between them. What they need of the
-/// environment has to be handed over; only the system's settings are there anyway.
+/// environment has to be handed over; only the system's settings are there anyway. Light or
+/// dark is handed over here: once shown, the host would stay as it was when that changes.
 ///
 /// SwiftUI opens no menus in here, so they're UIKit's. That one is the host's own and not
 /// its content's, so it stays open when what's below it changes.
@@ -19,8 +20,11 @@ struct OwnHost<Content: View>: UIViewControllerRepresentable {
     /// with it what a finger is over.
     struct Kept: View {
         let content: Content
+        let scheme: ColorScheme
 
-        var body: some View { content.frame(minHeight: 0, alignment: .top) }
+        var body: some View {
+            content.frame(minHeight: 0, alignment: .top).environment(\.colorScheme, scheme)
+        }
     }
 
     @MainActor
@@ -31,12 +35,14 @@ struct OwnHost<Content: View>: UIViewControllerRepresentable {
         init(menus: HoldMenus) { self.menus = menus }
     }
 
-    private var kept: Kept { Kept(content: content) }
+    private func kept(in context: Context) -> Kept {
+        Kept(content: content, scheme: context.environment.colorScheme)
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator(menus: HoldMenus(held: held)) }
 
     func makeUIViewController(context: Context) -> UIHostingController<Kept> {
-        let host = UIHostingController(rootView: kept)
+        let host = UIHostingController(rootView: kept(in: context))
         host.view.backgroundColor = .clear
         // The list hears of it when the cards need another row.
         host.sizingOptions = .intrinsicContentSize
@@ -50,7 +56,7 @@ struct OwnHost<Content: View>: UIViewControllerRepresentable {
     func updateUIViewController(_ host: UIHostingController<Kept>, context: Context) {
         context.coordinator.menus.held = held
         context.coordinator.drops.carried = carried
-        host.rootView = kept
+        host.rootView = kept(in: context)
     }
 
     func sizeThatFits(

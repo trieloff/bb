@@ -85,6 +85,9 @@ extension Attention.Stop {
         }
     }
 
+    /// Those in its title.
+    var links: CardLinks? { if case .one(let entry) = self { entry.links } else { nil } }
+
     func brief(at now: Date = .now) -> String {
         switch self {
         case .one(let entry): entry.brief(at: now)

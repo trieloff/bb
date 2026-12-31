@@ -14,9 +14,10 @@ struct ThreadDecisionPanel: View {
             ScrollViewReader { list in
                 List {
                     Group {
-                        Text(card.summary)
+                        LinkedWords(card.summary, card.summaryLinks)
                             .font(.subheadline)
                             .foregroundStyle(Shade.softWords)
+                            .opensLinks(in: card.subject.id, of: card.subject.projectID, shell: shell)
                             .listRowSeparator(.hidden)
                             .listRowInsets(.top, 0)
                         DecisionCardItems(
