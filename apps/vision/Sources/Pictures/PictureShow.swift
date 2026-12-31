@@ -284,7 +284,7 @@ extension MessageText.Block {
         case .list(let items): items.flatMap { $0.blocks.flatMap(\.shown) }
         case .table(let table): table.rows.joined().flatMap(Self.linked)
         case .code, .recordings, .page, .unfinishedPage, .surface, .unfinishedSurface, .diagram,
-            .unfinishedDiagram, .rule:
+            .unfinishedDiagram, .browser, .rule:
             []
         }
     }

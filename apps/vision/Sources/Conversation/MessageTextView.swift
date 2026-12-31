@@ -157,6 +157,8 @@ private struct MessageBlock: View {
             DiagramInMessage(dot: dot)
         case .unfinishedDiagram(let dot):
             DiagramBeingWritten(dot: dot)
+        case .browser(let session):
+            BrowserInMessage(session: session)
         case .rule:
             Divider().padding(.vertical, 4)
         }

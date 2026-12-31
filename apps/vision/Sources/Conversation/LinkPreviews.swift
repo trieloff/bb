@@ -405,7 +405,7 @@ extension MessageText {
                 case .list(let items): items.forEach { walk($0.blocks, isInside: true) }
                 case .table(let table): table.rows.joined().forEach { add($0) }
                 case .code, .pictures, .recordings, .page, .unfinishedPage, .surface, .unfinishedSurface, .diagram,
-                    .unfinishedDiagram, .rule:
+                    .unfinishedDiagram, .browser, .rule:
                     break
                 }
             }
