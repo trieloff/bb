@@ -134,7 +134,7 @@ extension CodeRun.Kind {
 
 extension String {
     /// More than this in one piece is for no one to read.
-    private static let mostColoured = 20_000
+    static let mostColoured = 20_000
 
     /// With its pieces in their colours, as far as they're known.
     func coloured(_ runs: [CodeRun]) -> AttributedString {

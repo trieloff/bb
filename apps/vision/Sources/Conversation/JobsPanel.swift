@@ -95,7 +95,7 @@ private struct JobTerminal: View {
     /// What to pass on of it.
     private var end: String { TerminalText((all?.lines ?? []).suffix(40)).plain }
 
-    /// A script comes with its own.
+    /// What it printed. A script comes with the end of that, and never with its source.
     private var all: TerminalText? {
         if case .code(let text)? = job.bodies.first { TerminalText(output: text) } else { read }
     }
