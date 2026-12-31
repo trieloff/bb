@@ -287,7 +287,8 @@ final class AppPlaces {
     func putList(_ place: ListPlace) {
         guard place != listPlace else { return }
         listPlace = place
-        opensList = place == .over && thread == nil
+        // A talk that begins leaves the Inbox's card in view.
+        opensList = place == .over && thread == nil && !(hasTalkBelow && tab == .inbox)
     }
 
     /// Something was chosen, or the person is done with them.

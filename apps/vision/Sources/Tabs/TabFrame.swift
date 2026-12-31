@@ -151,8 +151,8 @@ struct TabFrame<Items: View, Front: View>: View {
         }
 
         /// Standing like a laptop, the list has the flat half and needs no
-        /// column.
-        private var isDesk: Bool { fold?.direction == .across }
+        /// column, unless a talk is there.
+        private var isDesk: Bool { fold?.direction == .across && !places.hasTalkBelow }
 
         /// A fold down the middle suits a list on one side and the thread on the
         /// other.

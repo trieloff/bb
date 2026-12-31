@@ -3,7 +3,8 @@ import SwiftUI
 /// Where a tab's list is on an open iPhone Duo, whose page stays the same view in all of
 /// them.
 enum ListPlace: Equatable, Sendable {
-    /// Upright: over the page, which keeps all of its width, for as long as it's needed.
+    /// Upright, or above a talk: over the page, which keeps all of its width, for as long as it's
+    /// needed.
     case over
     /// Lying down: beside the page, which keeps its width once the list is away.
     case beside
@@ -14,8 +15,9 @@ enum ListPlace: Equatable, Sendable {
     static let leastWidth = 200.0
 
     /// - Parameter window: with the room below the bars and the keyboard, which turn nothing.
-    init(in window: CGSize, fold: Fold.Direction?) {
-        self = fold != nil ? .folded : window.height > window.width ? .over : .beside
+    init(in window: CGSize, fold: Fold.Direction?, hasTalkBelow: Bool = false) {
+        // Above a talk there's half of the height, and no flat half for the list.
+        self = hasTalkBelow ? .over : fold != nil ? .folded : window.height > window.width ? .over : .beside
     }
 
     /// What to keep free at each side of the page. All that lies beside its lines is then as
@@ -28,7 +30,6 @@ enum ListPlace: Equatable, Sendable {
     struct FindsListPlace: ViewModifier {
         @Environment(AppPlaces.self) private var places
         @State private var size = CGSize.zero
-        @State private var fold: Fold.Direction?
 
         func body(content: Content) -> some View {
             content
@@ -36,14 +37,14 @@ enum ListPlace: Equatable, Sendable {
                     Color.clear.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
                         .ignoresSafeArea()
                 }
-                .onFoldChange { fold = $0?.direction }
                 .onChange(of: place, initial: true) { _, place in
                     if let place { places.putList(place) }
                 }
         }
 
         private var place: ListPlace? {
-            places.isStacked || size == .zero ? nil : ListPlace(in: size, fold: fold)
+            places.isStacked || size == .zero
+                ? nil : ListPlace(in: size, fold: places.pose, hasTalkBelow: places.hasTalkBelow)
         }
     }
 

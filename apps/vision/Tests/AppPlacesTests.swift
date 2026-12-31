@@ -317,6 +317,23 @@ struct AppPlacesFrameTests {
         #expect(places.listPlace == nil && !places.coversThread)
     }
 
+    /// The flat half has the talk, so the list comes over the upper one.
+    @Test func laysTheListOverThePageAboveATalk() {
+        let places = AppPlaces(tab: .inbox)
+        places.isStacked = false
+        places.putList(.folded)
+        places.keepsList = false
+        places.hasTalkBelow = true
+        places.putList(.over)
+        #expect(!places.showsList, "It covers the card")
+        places.showsList = true
+        places.open(thread("a"))
+        #expect(!places.showsList)
+        places.hasTalkBelow = false
+        places.putList(.folded)
+        #expect(!places.showsList && !places.coversThread)
+    }
+
     /// As the window turns, the system hides lists that have room, and shows others.
     @Test func hidesAListOnlyIfThePersonDoes() {
         let places = AppPlaces(tab: .work)

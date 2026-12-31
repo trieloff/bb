@@ -14,6 +14,10 @@ struct ListPlaceTests {
         #expect(ListPlace(in: window, fold: fold) == place)
     }
 
+    @Test func liesOverThePageAboveATalk() {
+        #expect(ListPlace(in: CGSize(width: 669, height: 455), fold: .across, hasTalkBelow: true) == .over)
+    }
+
     /// Also while the list is on its way, and with the camera on that side.
     @Test(arguments: [0.0, 62, 180, 320])
     func leavesThePageAsWideAsBesideTheList(inset: Double) {

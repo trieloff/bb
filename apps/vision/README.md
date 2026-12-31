@@ -552,7 +552,7 @@ Settings → Mobile, or `bb connect machine-code`.
   threads, so the page and the message box stay in view.
 - A talk has the flat half in that pose, with the orb in the middle and its buttons in
   the corners. The app has the upper one to itself, with nothing dividing it, so
-  the list and the tabs come from the button in its bar. What the talk asks isn't in the
+  the list and the tabs come over the page from the button in its bar. What the talk asks isn't in the
   message box meanwhile, and what the Inbox has in front isn't in the talk.
 
 `Sources/Layout/Fold.swift` finds the fold. The simulator for it needs the iOS
