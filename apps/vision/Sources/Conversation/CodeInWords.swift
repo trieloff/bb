@@ -119,7 +119,7 @@ private struct CodeLayer: View {
                 spot.contextMenu {
                     CodeMenuItems(code: pieces[place.piece].text) { copy(place.piece) }
                 } preview: {
-                    CodePreview(code: pieces[place.piece].text, sky: sky).colours(of: sky)
+                    WordsPreview(words: pieces[place.piece].text, font: .code(.body), sky: sky).colours(of: sky)
                 }
             } else {
                 spot
@@ -277,13 +277,14 @@ struct CodeMenuItems: View {
     }
 }
 
-/// The code by itself, as it's lifted.
-private struct CodePreview: View {
-    let code: String
+/// Code or a link by itself, as it's lifted.
+struct WordsPreview: View {
+    let words: String
+    let font: Font
     let sky: SkyColours?
 
     var body: some View {
-        NoWider(than: 300) { Text(code).font(.code(.body)).foregroundStyle(Shade.inWords).lineLimit(6) }
+        NoWider(than: 300) { Text(words).font(font).foregroundStyle(Shade.inWords).lineLimit(6) }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
             .background(Shade.linkGround)

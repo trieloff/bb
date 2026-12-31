@@ -62,6 +62,51 @@ struct PassingTests {
         #expect(words(entry(.stuck, "Stopped halfway")) == "Harbor lamps: Stopped halfway" + Self.place)
     }
 
+    private func linked(_ text: String, _ links: (String, String)...) -> CardLinks {
+        CardLinks(
+            links: links.map { words, url in
+                let range = NSRange(text.range(of: words)!, in: text)
+                return .init(at: range.location, length: range.length, url: url)
+            })
+    }
+
+    @Test func keepsTheLinksInAMessage() {
+        let text = #"👩‍👩‍👧 Compare lamps [a\b] with the list"#
+        var task = entry(.loose, text)
+        task.links = linked(text, (#"lamps [a\b]"#, "https://example.com/a"), ("list", "https://example.com/b_(c)"))
+        let message = #"👩‍👩‍👧 Compare [lamps \[a\\b\]](https://example.com/a) with the [list](<https://example.com/b_(c)>)"#
+        #expect(parcel(task).quote == message)
+        #expect(parcel(task).matter.text == message)
+        // As the app itself reads it.
+        guard case .paragraph(let read)? = MessageText(message).blocks.first else { return #expect(Bool(false)) }
+        #expect(String(read.characters) == text)
+        #expect(read.runs.compactMap { $0.link?.absoluteString } == ["https://example.com/a", "https://example.com/b_(c)"])
+    }
+
+    @Test func sharesTheAddressesOfLinks() {
+        var question = entry(.question, "Is the lamp list right?")
+        question.links = linked(question.text, ("lamp list", "https://example.com/a"))
+        question.options = [.init(value: "yes", label: "Yes")]
+        #expect(words(question) == "Is the lamp list right?\n\n- Yes\nhttps://example.com/a" + Self.place)
+        #expect(parcel(question).quote == "Is the [lamp list](https://example.com/a) right?\n\n- Yes")
+
+        var stuck = entry(.stuck, "Main fails", detail: "\nSee #8")
+        stuck.links = linked(stuck.text, ("Main", "https://example.com/a"))
+        stuck.detailLinks = linked("\nSee #8", ("#8", "https://example.com/8"))
+        #expect(
+            words(stuck) == "Harbor lamps: Main (https://example.com/a) fails\n\nSee #8 (https://example.com/8)" + Self.place)
+        #expect(parcel(stuck).quote == "Harbor lamps: [Main](https://example.com/a) fails\n\nSee [#8](https://example.com/8)")
+    }
+
+    @Test func leavesAnAddressAloneAndAKeyOut() {
+        var task = entry(.loose, "Try https://example.com/a")
+        task.links = linked(task.text, ("https://example.com/a", "https://example.com/a"))
+        #expect(words(task) == task.text + Self.place && parcel(task).quote == task.text)
+        task = entry(.loose, "Try the lamp")
+        task.links = linked(task.text, ("lamp", "https://example.com/?token=abc123"))
+        #expect(words(task) == task.text + Self.place && parcel(task).quote == task.text)
+    }
+
     @Test func sharesNothingOfARequestForASecret() {
         let secret = parcel(entry(.secret, "The key for the lamps"))
         #expect(secret.shared(from: Self.address) == nil)

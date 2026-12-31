@@ -1,5 +1,5 @@
 import { answerPending, hear, setPending } from "./stand-in-pending.mjs";
-import { itemsOf } from "./stand-in-decisions.mjs";
+import { itemsOf, linkIn } from "./stand-in-decisions.mjs";
 import { contextImage } from "./stand-in-pictures.mjs";
 import { setFlock } from "./stand-in-threads.mjs";
 
@@ -133,6 +133,11 @@ const everything = () => {
     entry("Orchard", "stuck", 48, "Main fails, 4 workers have stopped", {
       short: "Main fails",
       detail: "The type check fails since #87. I'll look at the imports next.",
+      detailLinks: linkIn(
+        "The type check fails since #87.",
+        "#87",
+        "https://github.com/example/demo-app/pull/87",
+      ),
     }),
     entry("Harbor", "question", 31, "Which teal for the dark theme?", {
       ...onCard("q1"),
@@ -212,6 +217,11 @@ const everything = () => {
     entry("Cedar", "loose", 80, "Tell the support team about the new fees", {
       ...onCard("l2"),
       id: "loose:fees",
+      links: linkIn(
+        "Tell the support team about the new fees",
+        "new fees",
+        "https://example.com/fees",
+      ),
     }),
     entry("Lantern", "loose", 70, "Take the old handbook off the shelf", {
       ...onCard("l3"),

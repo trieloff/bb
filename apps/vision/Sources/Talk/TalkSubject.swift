@@ -31,7 +31,9 @@ struct TalkSubject: View {
             if let entry = talk.staged?.entry(in: attention) {
                 AttentionCard(
                     stop: .one(entry), water: board.water(of: .one(entry)), size: size,
-                    open: { open(entry.threadID) })
+                    open: { open(entry.threadID) }
+                )
+                .opensLinks(of: entry, shell: shell)
                 if size != .compact {
                     if showsPictures, let question = entry.questionPictures {
                         WideQuestionGallery(board: board, question: question, most: picturesHeight)

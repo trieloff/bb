@@ -24,6 +24,15 @@ const MOST_PAGES = 8;
 const textsOf = (value: JsonValue | undefined) =>
   Array.isArray(value) ? value.flatMap((entry) => textOf(entry) ?? []) : [];
 
+const LINK =
+  /\[((?:[^[\]\\]|\\.)+)\]\(\s*<?https?:\/\/(?:[^\s()<>]|\([^\s()<>]*\))+>?(?:\s+"[^"]*")?\s*\)/giu;
+
+const wordsOf = (text: string) =>
+  text.replace(LINK, (_, words: string) => words.replace(/\\([[\]])/gu, "$1"));
+
+const spokenTexts = (value: JsonValue | undefined) =>
+  textsOf(value).map(wordsOf);
+
 function devicesOf(value: JsonValue | undefined, text: string): string[] {
   const entries = Array.isArray(value) ? value : [];
   const found = entries.find(
@@ -31,7 +40,7 @@ function devicesOf(value: JsonValue | undefined, text: string): string[] {
       entry !== null &&
       typeof entry === "object" &&
       !Array.isArray(entry) &&
-      textOf(entry.item) === text,
+      wordsOf(textOf(entry.item) ?? "") === text,
   );
   return textsOf((found as Arguments | undefined)?.devices);
 }
@@ -45,7 +54,7 @@ function answered(
     next: [`Go ahead: ${item.text}`, "sent"] as const,
     loose: [`Please take care of this: ${item.text}`, "handedBack"] as const,
   }[item.kind];
-  for (const message of messages) {
+  for (const message of messages.map(wordsOf)) {
     const start = message.indexOf(lead);
     if (start < 0) continue;
     const [answer = ""] = message.slice(start + lead.length).split("\n");
@@ -76,7 +85,7 @@ function itemsOf(args: Arguments): DisplayCardItem[] {
             {
               ...blank,
               kind: "question",
-              text,
+              text: wordsOf(text),
               options: textsOf(question.options),
               recommended: textOf(question.recommended),
               images: textsOf(question.images),
@@ -84,12 +93,12 @@ function itemsOf(args: Arguments): DisplayCardItem[] {
             },
           ];
     }),
-    ...textsOf(args.nextSteps).map((text): DisplayCardItem => ({
+    ...spokenTexts(args.nextSteps).map((text): DisplayCardItem => ({
       ...blank,
       kind: "next",
       text,
     })),
-    ...textsOf(args.looseEnds).map((text): DisplayCardItem => ({
+    ...spokenTexts(args.looseEnds).map((text): DisplayCardItem => ({
       ...blank,
       kind: "loose",
       text,
@@ -107,7 +116,7 @@ function decision(
   if (summary === null || !/^(?:Posted|Cleared)\b/u.test(output)) return null;
   const { messages, isReplaced } = later();
   const items = itemsOf(args).map((item) => answered(item, messages));
-  return { kind: "decision", summary, items, isReplaced };
+  return { kind: "decision", summary: wordsOf(summary), items, isReplaced };
 }
 
 function search(args: Arguments, output: string): DisplayLook | null {
