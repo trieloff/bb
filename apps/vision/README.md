@@ -528,8 +528,16 @@ Settings → Mobile, or `bb connect machine-code`.
 ### iPhone Duo
 
 - Closed, it's an iPhone, with the toolbar in the column under the camera. Open,
-  the list and the page show side by side, and the toolbar stays beside the
-  camera, whichever way it's held.
+  the toolbar stays beside the camera, whichever way it's held.
+- Open and upright, the list lies over the page, until you choose something or tap beside
+  it. Lying down it's beside the page. With the list away the page's lines stay as long as
+  they were and only move to the middle, so none is broken anew.
+- The page is the same view in every way it's held open (`ListPlace`). SwiftUI has a style for
+  a list over the page and one for a list beside it, but another style makes both anew. So
+  `LaysList` asks the system's own controller for one or the other, and also leaves out what
+  that does to the list by itself while the window turns.
+- Opening and closing it does make a thread's view anew. `Conversation.keepPlace` has the next
+  one begin where the person was.
 - With the toolbar there, a thread has no bar at the top. Its title, which opens
   its header, floats over the messages instead (`SideTitle` in
   `Sources/Tabs/ThreadPane.swift`).

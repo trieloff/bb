@@ -158,8 +158,9 @@ struct ThreadList<Content: View>: View {
     }
 
     private func open(_ id: String) {
-        guard places.threads[tab]?.threadID != id || places.isStacked,
-            let thread = family(id)?.thread, let reference = reference(to: thread)
+        // Whoever takes the one that's open wants to see it.
+        guard places.threads[tab]?.threadID != id || places.isStacked else { return places.uncoverThread() }
+        guard let thread = family(id)?.thread, let reference = reference(to: thread)
         else { return }
         places.open(reference)
     }
