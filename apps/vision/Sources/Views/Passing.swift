@@ -7,6 +7,8 @@ struct Parcel {
 
     /// As it was said. A menu is made long before it's opened, so it's only gone through then.
     private let words: String
+    /// The same as a message, with its links as Markdown.
+    private let message: String
     /// Where it's from.
     var threadID: String?
     var projectID: String?
@@ -18,21 +20,26 @@ struct Parcel {
     /// Whether it may leave bb.
     var isForOthers = true
 
-    init(_ text: String, page: URL? = nil, threadID: String?, projectID: String?, projectName: String? = nil) {
+    /// - Parameter message: the same with its links as Markdown, if it has any.
+    init(
+        _ text: String, message: String? = nil, page: URL? = nil, threadID: String?, projectID: String?,
+        projectName: String? = nil
+    ) {
         words = text
+        self.message = message ?? text
         (self.page, self.threadID, self.projectID, self.projectName) = (page, threadID, projectID, projectName)
     }
 
     /// Without anything secret.
-    private var text: String { Veil.over(words.trimmed ?? "") }
+    private func veiled(_ words: String) -> String { Veil.over(words.trimmed ?? "") }
 
     /// For a quote in the message box.
-    var quote: String { [text.trimmed, page?.absoluteString].compactMap(\.self).joined(separator: "\n") }
+    var quote: String { [veiled(message).trimmed, page?.absoluteString].compactMap(\.self).joined(separator: "\n") }
 
     /// For another thread, with where it's from.
     var matter: SharedMatter {
         SharedMatter(
-            text: text, links: [page].compactMap(\.self), origin: threadID.map { .init(threadID: $0) })
+            text: veiled(message), links: [page].compactMap(\.self), origin: threadID.map { .init(threadID: $0) })
     }
 
     /// For somebody who can't open it in bb. Nil for what's nobody else's business.
@@ -42,7 +49,7 @@ struct Parcel {
         if let page { return .link(page) }
         let project = projectID == ThreadReference.personalProjectID ? nil : projectName?.trimmed
         let place = [project, address?.absoluteString].compactMap(\.self).joined(separator: "\n")
-        return .words([tell(text).trimmed, place.trimmed].compactMap(\.self).joined(separator: "\n\n"))
+        return .words([tell(veiled(words)).trimmed, place.trimmed].compactMap(\.self).joined(separator: "\n\n"))
     }
 
     /// The pictures that can be had soon. One that can't mustn't hold up the words.
@@ -69,14 +76,34 @@ struct Parcel {
 // MARK: - What waits
 
 extension Attention.Entry {
-    /// All it says, with its answers as a list.
-    var passage: String {
+    /// All it says for a thread, with its links as Markdown.
+    var message: String { passage(CardLinks.markdown) }
+
+    /// The same for any other app: a single address comes at the end, and several each after its words.
+    var letter: String {
+        var addresses: [String] = []
+        let words = passage {
+            addresses.append($1)
+            return $0
+        }
+        guard addresses.count > 1 else { return ([words] + addresses).joined(separator: "\n") }
+        return passage { "\($0) (\($1))" }
+    }
+
+    /// With its answers as a list.
+    private func passage(_ write: (String, String) -> String) -> String {
+        // A key would be taken out of the address, and then that leads nowhere.
+        func written(_ text: String, _ links: CardLinks) -> String {
+            links.written(in: text) { Veil.over($1) == $1 ? write($0, $1) : $0 }
+        }
+        let text = written(text, links)
         if let questions, questions.count > 1 {
             return questions.map { Self.asked($0.prompt, $0.options) }.joined(separator: "\n\n")
         }
         if kind == .question { return Self.asked(text, options, recommended) }
         // What's on a card has the words of all the card there.
-        let more = isOnCard || kind == .secret || detail == text ? nil : detail?.trimmed
+        let more = isOnCard || kind == .secret || detail == self.text
+            ? nil : detail.flatMap(detailLinks.trimming).map { written($0.text, $0.links) }
         let isOwn = kind == .stuck || kind == .failed
         return [isOwn ? "\(title): \(text)" : text, more].compactMap(\.self).joined(separator: "\n\n")
     }
@@ -95,7 +122,8 @@ extension Attention.Entry {
 extension Parcel {
     init(_ entry: Attention.Entry, on board: ThreadBoard) {
         self.init(
-            entry.passage, threadID: entry.threadID, projectID: entry.projectID, projectName: entry.projectName)
+            entry.letter, message: entry.message, threadID: entry.threadID, projectID: entry.projectID,
+            projectName: entry.projectName)
         isForOthers = entry.kind != .secret
         if let question = entry.questionPictures {
             pictures += question.images.indices.map { index in { await board.file(of: ThreadBoard.item(index, of: question)) } }

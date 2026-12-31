@@ -444,7 +444,7 @@ With the [Decisions](#plugins) plugin on the server:
   Hold any of it to pass it on, which doesn't settle it: Reply quotes it in its thread, "Send to
   thread…" gives it to another one, and "Share…" to somebody without bb, with its answers as a
   list, its pictures and its project. What looks like a password, key or token is taken out
-  first (`Veil.swift`), and a request for one can't be shared at all. Pull requests, commits,
+  first (`Veil.swift`), links stay links in a message and are addresses elsewhere, and a request for one can't be shared at all. Pull requests, commits,
   servers, links, errors and jobs have the same three (`Passing.swift`).
   "Snooze" puts off the one thing alone, which then waits in Up next, or behind a line below the
   list; what concerns all of its thread is under "Whole thread". On an iPad and

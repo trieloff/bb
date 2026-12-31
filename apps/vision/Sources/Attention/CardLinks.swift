@@ -42,6 +42,28 @@ struct CardLinks: Equatable, Sendable {
         return (words, Self(links: moved))
     }
 
+    /// The text with the links in it that `write` makes of their words. An address that's written
+    /// out stays as it is: it's one already.
+    func written(in text: String, _ write: (_ words: String, _ address: String) -> String) -> String {
+        var written = ""
+        var end = text.startIndex
+        for place in places(in: text) {
+            let (words, address) = (String(text[place.range]), place.url.absoluteString)
+            guard words != address else { continue }
+            written += text[end..<place.range.lowerBound] + write(words, address)
+            end = place.range.upperBound
+        }
+        return written + text[end...]
+    }
+
+    /// As a message has a link.
+    static func markdown(_ words: String, _ address: String) -> String {
+        let escaped = words.replacing(/[\\\[\]]/) { "\\\($0.output)" }
+        // One of its own would end it.
+        let hasBrackets = address.contains { "()".contains($0) }
+        return "[\(escaped)](\(hasBrackets ? "<\(address)>" : address))"
+    }
+
     private static func page(_ address: String) -> URL? {
         guard let url = URL(string: address), ["http", "https"].contains(url.scheme?.lowercased()),
             url.host()?.isEmpty == false
