@@ -200,10 +200,7 @@ const SIMULATORS = {
   },
 };
 
-const LEFT_OUT_IN_CI = {
-  "ConversationViewTests/letsGoOfWhatIsFar(apart:)":
-    "it wants a row drawn within 60 ms, and GitHub's Macs are too slow for that",
-};
+const LEFT_OUT_IN_CI = {};
 
 const PLATFORMS = {
   ...Object.fromEntries(

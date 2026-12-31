@@ -37,7 +37,7 @@ struct AgentPageTests {
                 onTouch: { heard.isTouched = true }
             ).environment(\.dynamicTypeSize, size))
         window.isHidden = false
-        for _ in 0..<1500 where heard.height == nil { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(await soon { heard.height != nil })
         var views: [UIView] = [window]
         while let view = views.popLast() {
             if let web = view as? WKWebView { return web }
@@ -63,11 +63,7 @@ struct AgentPageTests {
         _ = try await show(width, size: size)
         // It may tell its height once before it has its width.
         let expected = 1000 + 400 / scale
-        for _ in 0..<1500 where abs((heard.height ?? 0) - expected) >= 3 {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        let height = try #require(heard.height)
-        #expect(abs(height - expected) < 3)
+        #expect(await soon { abs((heard.height ?? 0) - expected) < 3 }, "\(heard.height ?? 0)")
     }
 
     /// Long out of sight, it's only let go of if nobody put anything into it.
@@ -85,12 +81,11 @@ struct AgentPageTests {
             """
         }
         _ = try await show(page(false))
-        for _ in 0..<1500 where (heard.height ?? 0) < 700 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(await soon { (heard.height ?? 0) >= 700 })
         #expect(!heard.isTouched)
         heard.height = nil
         _ = try await show(page(true))
-        for _ in 0..<1500 where !heard.isTouched { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(heard.isTouched)
+        #expect(await soon { heard.isTouched })
     }
 
     /// What it finds out it can only tell by its height, 40 points and more for
@@ -168,7 +163,7 @@ struct AgentPageTests {
         let page = try #require(await CodeReader.shared.page(html, base: files.base, .init(isDark: true)))
         #expect(page.theme == "null" && files.base == "bb-file://here/docs/a%20b/")
         _ = try await show(page.document, page.theme, files)
-        for _ in 0..<1500 where (heard.height ?? 0) < 1000 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(await soon { (heard.height ?? 0) >= 1000 })
         #expect(heard.height == 1070, "\(asked)")
     }
 
@@ -186,7 +181,7 @@ struct AgentPageTests {
             """
         let page = try #require(await CodeReader.shared.page(html, base: files.base, .init(isDark: true)))
         _ = try await show(page.document, page.theme, files)
-        for _ in 0..<1500 where (heard.height ?? 0) < 700 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(await soon { (heard.height ?? 0) >= 700 })
         #expect(heard.height == 700)
     }
 

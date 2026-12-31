@@ -31,10 +31,6 @@ struct InboxFocusTests {
         focus.tickTime = .milliseconds(50)
     }
 
-    private func until(_ isSo: () -> Bool) async {
-        for _ in 0..<2000 where !isSo() { try? await Task.sleep(for: .milliseconds(10)) }
-    }
-
     /// They're no stop, so the Inbox is empty with only them. One that's ticked off stays there.
     @Test func keepsWhatIsForOthersApart() async throws {
         var mac = entry("m", .loose)
@@ -60,10 +56,9 @@ struct InboxFocusTests {
         #expect(focus.shown?.id == "b")
         focus.follow(Attention(entries: [all[0], all[2]]), first: nil)
         #expect(focus.shown?.id == "b", "It goes from under the finger")
-        await until { focus.shown?.id == "c" }
-        #expect(focus.shown?.id == "c")
+        #expect(await soon { focus.shown?.id == "c" })
         focus.follow(Attention(), first: nil)
-        await until { focus.shown == nil }
+        #expect(await soon { focus.shown == nil })
         #expect(focus.shown == nil && focus.stops.isEmpty)
     }
 
@@ -77,14 +72,14 @@ struct InboxFocusTests {
 
         // One that's answered leaves its place to the next.
         focus.follow(Attention(entries: [all[0], all[2]]), first: nil)
-        await until { focus.shown?.id == "c" }
+        #expect(await soon { focus.shown?.id == "c" })
         #expect(focus.arrival?.side == .after)
         // After the last one it's the first again.
         focus.follow(Attention(entries: [all[0]]), first: nil)
-        await until { focus.shown?.id == "a" }
+        #expect(await soon { focus.shown?.id == "a" })
         #expect(focus.arrival?.side == .before)
         focus.follow(Attention(), first: nil)
-        await until { focus.shown == nil }
+        #expect(await soon { focus.shown == nil })
         #expect(focus.arrival != nil && focus.arrival?.side == nil)
     }
 
@@ -140,7 +135,7 @@ struct InboxFocusTests {
         #expect(focus.unfolded?.entryID == "b" && focus.unfolded?.threadID == "thread-b")
         focus.follow(Attention(entries: [all[0], all[2]]), first: nil)
         #expect(focus.front(of: [])?.id == "b", "It goes from under the finger")
-        await until { focus.shown?.id == "c" }
+        #expect(await soon { focus.shown?.id == "c" })
         #expect(focus.unfolded?.entryID == "c")
         focus.isInFront = false
         #expect(focus.unfolded == nil)
@@ -226,7 +221,7 @@ struct InboxFocusTests {
         focus.tick(ends[0], on: board)
         focus.follow(Attention(entries: [ends[1]]), first: nil)
         #expect(focus.shown?.entries.map(\.id) == ["x", "y"], "It jumps out of view")
-        await until { focus.shown?.entries.count == 1 }
+        #expect(await soon { focus.shown?.entries.count == 1 })
         #expect(focus.shown?.entries.map(\.id) == ["y"] && focus.ticks.isEmpty)
     }
 

@@ -173,7 +173,7 @@ struct MessageTextTests {
         let staged = try StagedWindow(size: CGSize(width: 300, height: 400))
         staged.window.rootViewController = UIHostingController(rootView: view)
         staged.window.isHidden = false
-        for _ in 0..<50 where places.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(await soon { !places.isEmpty })
         #expect(Set(places.map(\.piece)) == [0, 1, 2, 3])
         #expect(places.map(\.piece) == places.map(\.piece).sorted())
         #expect(places.count { $0.piece == 1 } > 1 && places.count { $0.piece != 1 } == 3)

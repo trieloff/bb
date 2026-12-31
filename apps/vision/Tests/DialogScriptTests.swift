@@ -101,6 +101,7 @@ struct DialogScriptTests {
         let page = try await ScriptedPage(
             Self.page(levels), scripts: "menus", "toolbar", "dialogs")
         try await page.run("rise();")
+        #expect(try await soon { try await page.run(Self.opacity) == "0" })
         try await Task.sleep(for: .milliseconds(500))
         #expect(page.messages.isEmpty)
         #expect(try await page.run(Self.opacity) == "0")
