@@ -85,7 +85,8 @@ struct PutOffList: View {
                         .signed(in: thing.entry.kind.shade)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(thing.entry.text)
+                        LinkedWords(thing.entry.text, thing.entry.links)
+                            .opensLinks(of: thing.entry, shell: focus.shell) { dismiss() }
                         Text("\(thing.entry.name), \(thing.until.when(from: .now, in: .sentence))")
                             .font(.subheadline)
                             .foregroundStyle(Shade.softWords)

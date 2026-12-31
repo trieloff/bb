@@ -146,7 +146,8 @@ struct RecordingTests {
             #expect(player.playing == one && player.awaited == two)
             return file
         }
-        #expect(player.playing == two && player.awaited == nil && player.time(of: one) >= 1)
+        #expect(player.playing == two && player.awaited == nil)
+        #expect(player.time(of: one) >= 1)
         // A film stops it, and it stops a film.
         let film = Film()
         SoundTurn.take(for: film, .moviePlayback, isSilent: true)

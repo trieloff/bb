@@ -463,6 +463,34 @@ describe("decision cards", () => {
     ).toEqual([["mac"], []]);
   });
 
+  it("has only the words of a link, as the card does", () => {
+    const linked = tool(
+      "mcp__bb__post_decision_card",
+      {
+        summary: "Paint is at [the shop](https://example.test/shop_(old)).",
+        questions: [
+          { question: "Is [this blue](https://example.test/b) fine?" },
+        ],
+        nextSteps: ["Order at https://example.test/order"],
+        looseEnds: ["Try [the app](http://example.test) [today](later)"],
+        looseEndDevices: [
+          { item: "Try the app [today](later)", devices: ["mac"] },
+        ],
+      },
+      "Posted. …",
+      10,
+    );
+    const answer = said(12, "Answer to “Is this blue fine?”: Yes");
+    expect(lookOf(linked, [linked, answer])).toMatchObject({
+      summary: "Paint is at the shop.",
+      items: [
+        { text: "Is this blue fine?", state: "answered", answer: "Yes" },
+        { text: "Order at https://example.test/order" },
+        { text: "Try the app [today](later)", devices: ["mac"] },
+      ],
+    });
+  });
+
   it("shows question, options and steps", () => {
     expect(lookOf(card, [card])).toMatchObject({
       kind: "decision",

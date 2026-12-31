@@ -155,13 +155,14 @@ private struct StopView: View {
         if entry.kind == .approval, let command = entry.detail {
             WholeCommand(command: command) { focus.sheet = .command(entry) }
         }
-        if entry.kind == .stuck || entry.kind == .failed, let detail = entry.detail?.trimmed {
-            Text(detail)
+        if entry.kind == .stuck || entry.kind == .failed, let detail = entry.detail.flatMap(entry.detailLinks.trimming) {
+            LinkedWords(detail.text, detail.links)
                 .foregroundStyle(Shade.softWords)
                 .lineLimit(6)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .opensLinks(of: entry, shell: focus.shell)
         }
         if let explanation = entry.wayElsewhere {
             Text(explanation).foregroundStyle(Shade.softWords).padding(.horizontal, 16)
@@ -266,7 +267,10 @@ struct CardView: View {
             if let next = focus.neighbour(1) { Button("Next: \(next.name)") { focus.move(by: 1) } }
             if let last = focus.neighbour(-1) { Button("Back: \(last.name)") { focus.move(by: -1) } }
         }
+        .opensLinks(in: thread?.threadID, of: thread?.projectID, shell: focus.shell)
     }
+
+    private var thread: Attention.Entry? { if case .one(let entry) = stop { entry } else { nil } }
 
     private var opening: (() -> Void)? {
         guard case .one(let entry) = stop else { return nil }

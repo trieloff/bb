@@ -211,13 +211,24 @@ struct SurfaceCallTests {
         #expect(try part("root", of: surface).string(for: "text") == "fine")
     }
 
+    @MainActor
+    private final class Seen {
+        var text: String?
+    }
+
     @Test func saysThatItTakesAWhile() async throws {
         let surface = try surface(Self.source(Self.text("root", "(n) => { for (; n > 1;); return 'fine'; }")))
         // The very first call can be a slow one, too.
         #expect(try await soon { try !surface.calls.isSlow && part("root", of: surface).string(for: "text") == "fine" })
+        // It's stopped a second later, and on a busy Mac nobody may have looked by then.
+        let (root, seen) = (try part("root", of: surface), Seen())
+        withObservationTracking {
+            _ = surface.calls.isSlow
+        } onChange: {
+            MainActor.assumeIsolated { seen.text = root.string(for: "text") }
+        }
         set("/n", 2, in: surface)
-        #expect(await soon { surface.calls.isSlow })
-        #expect(try part("root", of: surface).string(for: "text") == "fine")
+        #expect(await soon { seen.text == "fine" }, "\(seen.text ?? "It says nothing")")
         set("/n", 0, in: surface)
         #expect(await soon { !surface.calls.isSlow && !surface.calls.isWaiting })
     }
