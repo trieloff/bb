@@ -952,13 +952,14 @@ the talk goes on whatever the app shows.
   card and what's said get their room first (`TalkRoom`): the orb takes what they leave, and
   without enough for it, it's small beside the time. [Orb](Orb/README.md) has its shapes, times
   and colours for every surface.
-- The button to talk has the app's icon as its sign (`TalkSign`, a picture from `orb sign`). A tap
+- The button to talk has the app's icon as its sign (`TalkSign`, a picture from `orb sign`), whose
+  drops do what the thread in view does ([ThreadSign](Orb/README.md#what-the-thread-does)). A tap
   opens the full view: the talk's ground grows out of the button, with the orb that opens in it,
   and hanging up there shrinks it again. `OrbFlight` has the way. Bars, sheets and covers can't
   grow into each other, so ground and orb go over all of them (`OrbSky`), and the full view comes
   and goes behind the ground (`PageTalk.showsFull`). From the bar the orb goes back alone. The
   orb's places are free meanwhile. It turns round wherever it is, and is gone after 2.5 s whatever
-  happens. The system says where the button is (`frame(ofBarButton:)`), and on a Mac the click.
+  happens. The sign says where the button is, and on a Mac the click.
   With Reduce Motion it becomes the orb where it's shown.
 - Opened for a talk by Siri, Shortcuts or the Action button, the app shows the talk right away
   (`PageTalk.expect`), with the icon over it that becomes the orb. The page starts the call as soon

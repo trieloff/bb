@@ -188,6 +188,16 @@ final class Composer {
         noteText()
     }
 
+    /// How often a key was pressed, for the sign on the button to talk. It never learns which.
+    @MainActor
+    @Observable
+    final class Keys {
+        private(set) var count = 0
+        func press() { count += 1 }
+    }
+
+    @ObservationIgnored let keys = Keys()
+
     /// The person wrote.
     func edit(_ parts: [MessageDraft.Part], from: Int, to: Int) {
         written = Shown(version: shown.version, parts: parts, from: from, to: to)

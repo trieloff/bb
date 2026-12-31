@@ -139,6 +139,7 @@ struct ComposerText: UIViewRepresentable {
                 keeper.changed(view)
             #endif
             view.updatePlaceholder()
+            composer.keys.press()
             // Half-written characters are none yet.
             guard view.markedTextRange == nil else { return }
             view.paintIssues()

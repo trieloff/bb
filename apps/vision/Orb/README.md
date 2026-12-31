@@ -109,6 +109,33 @@ Where there's no shader, `orb maps . <dir>` writes for each of CarPlay's 120 mov
 and which place of the picture every pixel has. `OrbPaint.frame` puts a subject in, on any thread and without
 the GPU.
 
+## What the thread does
+
+On the button to talk the icon's two drops do what the thread in view does, talk or no talk: they stand
+apart and the green one knocks with each key you press, turn about each other while the agent
+thinks, are one round drop for each call that runs, up to four, and run together while it writes. At
+rest it's `TalkSign`, and nothing is drawn. `Sources/Talk/ThreadSign.swift` shows it.
+
+| File               | Has                                                                          |
+| ------------------ | ---------------------------------------------------------------------------- |
+| `SignCourse.swift` | What it shows and for how long. It's told what's new and what time it is     |
+| `SignDrops.swift`  | Where the drops are on their way there                                       |
+| `SignPlay.swift`   | Both together: another thread, a talk that needs the icon, how often to draw |
+| `Sign.metal`       | Draws them, with the colours of `orb.json`                                   |
+
+- A state stays for 0.6 s at least. Calls wait 0.5 s for the next one, an answer 0.9 s for more words, and
+  typing ends 1.2 s after the last key. The agent's work goes before typing. While it waits for the
+  person it doesn't work, so the sign rests.
+- The view listens by itself. Never have a key or a word go through SwiftUI for it: the bar and the
+  message box would be made anew.
+- It's drawn 15 times a second while the agent thinks and 30 times on the way from one state to another,
+  while it writes and with each key. A call that just runs takes one picture.
+- A bar makes a picture and a title of a button, on the Mac as on an iPhone, and leaves out all that
+  moves. A button with a style of its own and without a `Label` is shown as it is, on the same glass, if it's
+  as large as one with a picture (`SignView.room`). New pictures would do, too, but on a Mac 30 a
+  second take 12 % of a core, for the toolbar is laid out with each, rather than 3 %.
+- With Reduce Motion each state is a still.
+
 ## From the app's icon and back
 
 `way` goes from 0, the icon's sign without its tile, to 1, the drop as it then is, with its state and subject.

@@ -49,6 +49,8 @@ final class OrbFlight {
     @ObservationIgnored private var pressed: ContinuousClock.Instant?
     @ObservationIgnored private var limit: Task<Void, Never>?
     @ObservationIgnored private let isCalm: () -> Bool
+    private struct Sign { weak var view: SignView? }
+    @ObservationIgnored private var signs: [Sign] = []
 
     /// On a Mac only a click tells where it is.
     private func findAgain() -> CGRect? {
@@ -86,6 +88,15 @@ final class OrbFlight {
     func press(at time: ContinuousClock.Instant = .now) {
         pressed = time
         button = find() ?? button
+        for sign in signs { sign.view?.goHome() }
+    }
+
+    /// A sign on a button to talk, wherever there is one.
+    func meet(_ sign: SignView) { signs = signs.filter { $0.view != nil } + [.init(view: sign)] }
+
+    /// Where the button to talk is in a window: the last one there, as another may be on its way out.
+    func button(in window: UIWindow) -> CGRect? {
+        signs.last { $0.view?.window === window }?.view.map { $0.convert($0.bounds, to: nil) }
     }
 
     /// Whether the button was pressed for the talk that begins now.
@@ -400,8 +411,13 @@ struct OrbSky: View {
 
         func updateUIView(_ anchor: Anchor, context: Context) {
             shell.talk.flight.find = { [weak anchor, weak shell] in
-                let button = shell?.toolbar.items.first(where: \.beginsTalk)
-                return button.flatMap { anchor?.window?.frame(ofBarButton: $0.title) }
+                guard let window = anchor?.window, let shell else { return nil }
+                #if targetEnvironment(macCatalyst)
+                    // There it's in the window's own toolbar, and only the pointer tells.
+                    return shell.toolbar.items.contains(where: \.beginsTalk) ? window.clickInToolbar() : nil
+                #else
+                    return shell.talk.flight.button(in: window)
+                #endif
             }
             anchor.covers = covers
             anchor.talk = isOn ? shell.talk : nil
@@ -500,41 +516,15 @@ extension PageToolbar.Item {
     var beginsTalk: Bool { id == "voice" && !isOn }
 }
 
-extension UIWindow {
-    /// Where a button of the bars is, by its name. SwiftUI makes one of the system's of it, and
-    /// only the system knows where that lies.
-    func frame(ofBarButton name: String) -> CGRect? {
-        #if targetEnvironment(macCatalyst)
-            // There it's in the window's own toolbar, and only the pointer tells.
-            clickInToolbar()
-        #else
-            frame(ofItem: name)
-        #endif
-    }
-
-    #if targetEnvironment(macCatalyst)
+#if targetEnvironment(macCatalyst)
+    extension UIWindow {
         /// Where the pointer is, if it's in the toolbar. All of its buttons are at one height.
-        private func clickInToolbar() -> CGRect? {
+        fileprivate func clickInToolbar() -> CGRect? {
             guard let click = CGEvent(source: nil)?.location, let place = windowScene?.effectiveGeometry.systemFrame
             else { return nil }
             let x = click.x - place.minX, height = max(safeAreaInsets.top, 40)
             guard (0...bounds.width).contains(x), (0...height).contains(click.y - place.minY) else { return nil }
             return CGRect(x: x - 18, y: height / 2 - 18, width: 36, height: 36)
         }
-    #endif
-
-    private func frame(ofItem name: String) -> CGRect? {
-        for bar in bars(in: self) {
-            guard let top = bar.topItem else { continue }
-            let items = top.trailingItemGroups.flatMap(\.barButtonItems) + (top.rightBarButtonItems ?? [])
-            guard let item = items.first(where: { $0.accessibilityLabel == name || $0.title == name }) else { continue }
-            if let frame = item.frame(in: self), !frame.isEmpty { return frame }
-        }
-        return nil
     }
-
-    private func bars(in view: UIView) -> [UINavigationBar] {
-        guard !view.isHidden else { return [] }
-        return view.subviews.flatMap { ($0 as? UINavigationBar).map { [$0] } ?? bars(in: $0) }
-    }
-}
+#endif
