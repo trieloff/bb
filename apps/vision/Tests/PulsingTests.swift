@@ -44,8 +44,9 @@ struct PulsingTests {
         (row.above, row.side) = (240, 60)
         var places: [Range<Int>] = []
         var shades: Set<UInt8> = []
-        let end = ContinuousClock.now + .milliseconds(1500)
-        while ContinuousClock.now < end {
+        // A busy Mac takes half a second for one look.
+        let start = ContinuousClock.now
+        while ContinuousClock.now < start + .milliseconds(1500) || shades.count < 4 && ContinuousClock.now < start + .seconds(30) {
             try await Task.sleep(for: .milliseconds(30))
             guard let look = Self.look(at: staged.window) else { continue }
             places.append(look.red)

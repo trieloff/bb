@@ -36,6 +36,9 @@ enum SoundTurn {
         try? audio.setCategory(.soloAmbient)
     }
 
-    /// Has it quiet, for the person to be heard.
-    static func clear() { holder?.giveWay() }
+    /// Has it quiet, for the person to be heard. What's still on its way doesn't play then either.
+    static func clear() {
+        holder?.giveWay()
+        RecordingPlayer.shared.giveWay()
+    }
 }

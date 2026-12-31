@@ -19,6 +19,8 @@ struct OrbRoom: View {
     private var host: OrbHost { model.orb }
     private var shell: WebShell? { host.shell }
     private var state: OrbState { OrbState(shell?.talk.call) }
+    /// Which page's talk it is. Another one has an orb of its own.
+    private var page: ObjectIdentifier? { shell.map { ObjectIdentifier($0) } }
 
     var body: some View {
         RealityView { content, attachments in
@@ -33,7 +35,7 @@ struct OrbRoom: View {
                 // VoiceOver may have looked before, and isn't told of what RealityKit adds.
                 UIAccessibility.post(notification: .screenChanged, argument: nil)
             }
-            stage.onEnd = { [host] in host.end() }
+            stage.onEnd = { [host, weak shell] in if host.shell === shell { host.end() } }
             watches = [
                 content.subscribe(to: SceneEvents.Update.self) { [weak stage] in stage?.tick($0.deltaTime) },
                 content.subscribe(to: ManipulationEvents.WillBegin.self) { [weak stage] in stage?.take($0.entity) },
@@ -51,6 +53,11 @@ struct OrbRoom: View {
             Attachment(id: Part.beside) {
                 if home == .room, let shell { OrbSide(shell: shell) }
             }
+        }
+        .id(page)
+        .onChange(of: page) {
+            stage?.end()
+            (stage, watches, isThere) = (nil, [], false)
         }
         .gesture(touching.simultaneously(with: growing))
         // Also when the system takes the hands away.

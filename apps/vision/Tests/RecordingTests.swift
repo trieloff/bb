@@ -172,6 +172,13 @@ struct RecordingTests {
             return file
         }
         #expect(player.playing == nil && player.awaited == nil)
+        // Somebody dictates while it's still on its way.
+        let shared = RecordingPlayer.shared
+        await shared.play(piece) {
+            SoundTurn.clear()
+            return file
+        }
+        #expect(shared.playing == nil && shared.awaited == nil)
     }
 
     @Test(arguments: [DynamicTypeSize.large, .accessibility5]) func guessesItsHeight(_ size: DynamicTypeSize) throws {
