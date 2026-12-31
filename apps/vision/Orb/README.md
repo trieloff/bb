@@ -81,7 +81,7 @@ With `alive` 1 it isn't a picture any more; at 0, as for the watch and the car, 
 - `heardAt` and `touchedAt` have the heights for a place on the ball, all around, for whoever draws it as a body.
 - `OrbVoice` makes the heights: wide high rings for a low voice, fine ones for a whistle, a single one for a "p".
   Without a wave it makes some of the level.
-- `OrbSound` works out the sound of a touch. `orb sounds . <dir>` writes the three there are to choose from.
+- `OrbSound` works out the sound of a touch. `orb sound . <file>` writes it, to listen to.
 
 ## Where the level comes from
 

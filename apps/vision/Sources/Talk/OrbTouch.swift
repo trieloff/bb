@@ -168,8 +168,22 @@ extension AVAudioSession {
         }
 
         private func sound(_ strength: Double, isSpeaking: Bool) {
+<<<<<<< origin/merge/after
             guard AVAudioSession.sharedInstance().allowsTouch() else { return }
             let samples = OrbSound.drop.samples(
+||||||| feat/orb-alive
+            let audio = AVAudioSession.sharedInstance()
+            // Something else in the app listens or plays, and keeps it as it has it.
+            guard [.ambient, .soloAmbient].contains(audio.category) else { return }
+            if audio.category != .ambient { try? audio.setCategory(.ambient) }
+            let samples = OrbSound.drop.samples(
+=======
+            let audio = AVAudioSession.sharedInstance()
+            // Something else in the app listens or plays, and keeps it as it has it.
+            guard [.ambient, .soloAmbient].contains(audio.category) else { return }
+            if audio.category != .ambient { try? audio.setCategory(.ambient) }
+            let samples = OrbSound.samples(
+>>>>>>> local
                 strength: strength, chance: (.random(in: 0...1), .random(in: 0...1)))
             player = try? AVAudioPlayer(data: OrbSound.wave(samples))
             player?.volume = isSpeaking ? 0.5 : 1

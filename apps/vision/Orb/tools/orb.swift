@@ -3,7 +3,7 @@
 //   orb frames . <dir>   writes CarPlay's frames as HEIC with alpha, 300 px
 //   orb watch . <dir>    writes the watch's pictures (watch.swift)
 //   orb sign . <dir>     writes the sign of the button to talk (sign.swift)
-//   orb sounds . <dir>   writes what a touch may sound like: light, middling and hard, twice each
+//   orb sound . <file>   writes what a touch sounds like: light, middling and hard, twice each
 //   orb maps . <dir>     writes what OrbPaint needs to put a subject into those frames without the GPU
 //   orb check .          seams, steps, edges, sizes and times
 import CoreGraphics
@@ -22,17 +22,12 @@ struct Tool {
             }
             return
         }
-        if words[1] == "sounds" {
-            let folder = URL(fileURLWithPath: words[3])
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            for sound in OrbSound.allCases {
-                let pause = [Double](repeating: 0, count: Int(0.45 * OrbSound.rate))
-                let all = [(0.1, 0.2), (0.5, 0.5), (0.95, 0.8), (0.1, 0.9), (0.5, 0.1), (0.95, 0.4)].flatMap {
-                    sound.samples(strength: $0.0, chance: ($0.1, 1 - $0.1)) + pause
-                }
-                try OrbSound.wave(all).write(to: folder.appending(path: "\(sound.rawValue).wav"))
+        if words[1] == "sound" {
+            let pause = [Double](repeating: 0, count: Int(0.45 * OrbSound.rate))
+            let all = [(0.1, 0.2), (0.5, 0.5), (0.95, 0.8), (0.1, 0.9), (0.5, 0.1), (0.95, 0.4)].flatMap {
+                OrbSound.samples(strength: $0.0, chance: ($0.1, 1 - $0.1)) + pause
             }
-            return
+            return try OrbSound.wave(all).write(to: URL(fileURLWithPath: words[3]))
         }
         let shader = try String(contentsOf: code.appending(path: "orb.shader"), encoding: .utf8)
         let renderer = try OrbRenderer(spec: spec, shader: shader)
