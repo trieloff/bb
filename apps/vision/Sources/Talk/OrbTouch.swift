@@ -169,7 +169,7 @@ extension AVAudioSession {
 
         private func sound(_ strength: Double, isSpeaking: Bool) {
             guard AVAudioSession.sharedInstance().allowsTouch() else { return }
-            let samples = OrbSound.drop.samples(
+            let samples = OrbSound.samples(
                 strength: strength, chance: (.random(in: 0...1), .random(in: 0...1)))
             player = try? AVAudioPlayer(data: OrbSound.wave(samples))
             player?.volume = isSpeaking ? 0.5 : 1
