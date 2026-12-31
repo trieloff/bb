@@ -315,7 +315,7 @@ final class ThreadBoard {
     /// What the thread's agent put before the person.
     func card(of threadID: String) -> DecisionInbox.Card? {
         let card = (inbox?.card(of: threadID) ?? otherCards[threadID])?
-            .after(cardCalls.underWay[threadID] ?? [], ticks: desk.ticks)
+            .after(cardCalls.underWay(in: threadID), ticks: desk.ticks)
         guard let attention = desk.attention else { return card }
         return card?.telling(attention.entries + attention.elsewhere + (attention.later ?? []).map(\.entry))
     }
@@ -459,18 +459,19 @@ final class ThreadBoard {
     func decide(_ call: DecisionCall) async -> Bool {
         RecordingPlayer.shared.leave(call.threadID, itemID: call.part)
         guard let session else { return false }
-        return await cardCalls.add(call) { [weak self] in await self?.carryOut(call, session) }
+        return await cardCalls.add(call) {
+            do {
+                return DecisionsAnswer.refusal(try await Self.send(call.request, session))
+            } catch {
+                return error.localizedDescription
+            }
+        } read: { [weak self] in
+            await self?.readCards()
+        }
     }
 
-    /// Answers why it wasn't done.
-    private func carryOut(_ call: DecisionCall, _ session: ServerSession) async -> String? {
-        var refusal: String?
-        do {
-            refusal = DecisionsAnswer.refusal(try await Self.send(call.request, session))
-        } catch {
-            refusal = error.localizedDescription
-        }
-        guard session === self.session else { return refusal }
+    /// Reads what there is to decide, after something was.
+    private func readCards() async {
         // Its coordinator counts the questions left, and a snoozed one moves.
         if viewers > 0 {
             await reload(plugin: true)
@@ -479,7 +480,6 @@ final class ThreadBoard {
             nextDecisions = .now
             await refreshInbox()
         }
-        return refusal
     }
 
     /// What an agent said last, in full. The thread stays unread. Nil if that

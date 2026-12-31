@@ -18,6 +18,8 @@ struct CardCallsTests {
         var asked: [DecisionCall] = []
         var refusals: [String] = []
         var isHeld = true
+        var reads = 0
+        var isSlowToRead = false
     }
 
     private let server = Server()
@@ -29,11 +31,14 @@ struct CardCallsTests {
                 server.asked.append(call)
                 _ = await soon { !server.isHeld }
                 return server.refusals.isEmpty ? nil : server.refusals.removeFirst()
+            } read: {
+                server.reads += 1
+                _ = await soon { !server.isSlowToRead }
             }
         }
     }
 
-    private var states: [Item.State] { card.after(calls.underWay["t"] ?? [], ticks: []).items.map(\.state) }
+    private var states: [Item.State] { card.after(calls.underWay(in: "t"), ticks: []).items.map(\.state) }
 
     @Test func countsASecondTickDuringTheWait() async {
         let first = act(.done, 0)
@@ -44,7 +49,26 @@ struct CardCallsTests {
         server.isHeld = false
         #expect(await first.value)
         #expect(await second.value)
-        #expect(server.asked.count == 2 && calls.underWay.isEmpty)
+        #expect(server.asked.count == 2 && calls.underWay(in: "t").isEmpty)
+    }
+
+    /// To read everything again takes much longer than to say it.
+    @Test func tellsOfTheSecondTickBeforeTheCardsAreReadAgain() async {
+        (server.isHeld, server.isSlowToRead) = (false, true)
+        let first = act(.done, 0)
+        #expect(await soon { server.reads == 1 })
+        let second = act(.done, 1)
+        #expect(await soon { server.asked.count == 2 }, "It waits for the reading")
+        #expect(states == [.done, .done], "The first one comes off until the card tells of it")
+        // A refusal is there as soon as the server has said it.
+        server.refusals = ["This card is gone."]
+        let undone = act(.reopen, 0)
+        #expect(await soon { calls.failures["t"] != nil && states == [.done, .done] })
+        server.isSlowToRead = false
+        #expect(await first.value)
+        #expect(await second.value)
+        #expect(await !undone.value)
+        #expect(calls.underWay(in: "t").isEmpty && server.reads == 3)
     }
 
     @Test func takesTheTickOffAndSaysWhyIfTheServerRefuses() async {
@@ -76,9 +100,9 @@ struct CardCallsTests {
     @Test func givesAnAnswerOnce() async {
         let question = Item(id: "q", kind: .question, text: "Which?", state: .open)
         let call = DecisionCall.act(.answer("Teal"), on: question, of: "t")
-        let first = Task { await calls.add(call) { [server] in _ = await soon { !server.isHeld }; return nil } }
+        let first = Task { await calls.add(call) { [server] in _ = await soon { !server.isHeld }; return nil } read: {} }
         #expect(await soon { calls.deciding(in: "t") == "q" })
-        #expect(await !calls.add(.act(.answer("Blue"), on: question, of: "t")) { nil })
+        #expect(await !calls.add(.act(.answer("Blue"), on: question, of: "t")) { nil } read: {})
         server.isHeld = false
         #expect(await first.value && calls.deciding(in: "t") == nil)
     }
