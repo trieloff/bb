@@ -302,6 +302,46 @@ struct ConversationViewTests {
         #expect(again.allSatisfy { abs($0.height - last.height) < 2 }, "\(last) then \(again)")
     }
 
+    /// What's long folds a step after it was laid out. With the Mac busy just then, the thread
+    /// took it for as high as all of it, and was too long until somebody came by.
+    @Test func waitsForWhatIsLongToFold() async throws {
+        window.frame.size.width = 390
+        lay(footer: 80, apart: true, column: ThreadColumn(in: 390))
+        // Long words of the person, and below them enough to have them far from view.
+        let long = (600..<690).filter { $0 % 3 == 1 && $0 % 5 > 2 }
+        let ids = long.map { "row-\($0)" }
+        let rest = (690..<702).map { "row-\($0)" }
+        let size = DynamicTypeSize(host.traitCollection.preferredContentSizeCategory) ?? .large
+        let setting = RowRuler.Setting(ThreadColumn(in: 390), size)
+        let ruler = RowRuler(setting)
+        func height(_ id: String) -> Double? {
+            conversation.entries.first { $0.id == id }.flatMap {
+                RowHeights.height(
+                    .init(thread: conversation.threadID, entry: id, setting: setting), guess: ruler.height(of: $0.row))
+            }
+        }
+        var heldUp: Set<String> = []
+        var isOver = false
+        /// Runs with each turn of the main thread, which for some of them is between the two steps.
+        func holdUp() {
+            guard !isOver else { return }
+            for id in ids where !heldUp.contains(id) && height(id) ?? 0 > 420 {
+                heldUp.insert(id)
+                Thread.sleep(forTimeInterval: 0.2)
+            }
+            CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+                MainActor.assumeIsolated { holdUp() }
+            }
+            CFRunLoopWakeUp(CFRunLoopGetMain())
+        }
+        defer { isOver = true }
+        holdUp()
+        try await show(ids + rest, long.map(Self.row) + rest.map { Self.answer($0) })
+        #expect(
+            await soon { ids.allSatisfy { height($0) ?? .infinity < 420 } },
+            "\(ids.map(height)), held up at \(heldUp)")
+    }
+
     /// The same for who stopped further up: neither the words nor the bar move.
     @Test func leavesWhoReadsAloneWhileItLearns() async throws {
         window.frame.size.width = 390
