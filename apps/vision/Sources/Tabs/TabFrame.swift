@@ -97,7 +97,7 @@ struct TabFrame<Items: View, Front: View>: View {
             // Up behind a tab bar at the top, or that's white over the list.
             .ignoresSafeArea(.container, edges: .top)
             .onFoldChange { next in withAnimation(.unlessStill()) { fold = next } }
-            .onChange(of: fold?.direction) { before, pose in arrange(for: pose, after: before) }
+            .onChange(of: places.pose, initial: true) { before, pose in arrange(for: pose, after: before) }
             // The system shows the column whenever an iPhone Duo opens, so it
             // takes more than hiding it once.
             .onChange(of: isDesk && places.showsList) { _, isInTheWay in

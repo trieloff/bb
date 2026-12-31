@@ -12,6 +12,14 @@ extension OrbState {
 extension PageTalk {
     /// Of whoever is heard.
     var level: Double { call?.state == .speaking ? levels.output : levels.input }
+
+    /// Goes from the bar to the full view, or back.
+    func show(full isWanted: Bool) {
+        guard isWanted != isFull else { return }
+        if !flight.goes(toFull: isWanted, also: { isFull = isWanted }) {
+            withAnimation(.unlessStill(.snappy)) { isFull = isWanted }
+        }
+    }
 }
 
 /// The orb where a talk is shown. While it's on its way from the button or back, this keeps
@@ -30,9 +38,8 @@ struct TalkSign: View {
             memory: talk.orb
         ) { talk.level }
         .frame(width: side, height: side)
-        .opacity(flight.trip == nil ? 1 : 0)
-        // Both would be seen while one fades.
-        .animation(nil, value: flight.trip == nil)
+        // It takes over at once, whatever moves around it.
+        .transaction { $0.animation = nil } body: { $0.opacity(flight.trip?.hasLanded == false ? 0 : 1) }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
             flight.sit(id, at: .init(frame: $0, isLight: scheme == .light))
         }

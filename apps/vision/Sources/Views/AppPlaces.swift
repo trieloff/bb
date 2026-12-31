@@ -131,6 +131,11 @@ final class AppPlaces {
     private static let detailsKey = "showsDetails"
     /// Whether a list and its thread come one after the other.
     var isStacked = true { didSet { settle() } }
+    /// How the window is folded, on an iPhone Duo.
+    var pose: Fold.Direction?
+    /// Whether a talk has the flat half while it stands like a laptop. All else has the upper
+    /// half then, with nothing dividing that.
+    var hasTalkBelow = false
     /// Where the bar over the thread or the card ends in the window.
     var barEnd = 0.0
     /// Whether the list shows where it's beside the thread, or over it for now.
@@ -197,6 +202,11 @@ final class AppPlaces {
     }
 
     var thread: ThreadReference? { threads[tab] }
+
+    /// Whether something that waits is in front in the Inbox, with all its answers.
+    func shows(_ entry: Attention.Entry.ID) -> Bool {
+        tab == .inbox && thread == nil && entryInInbox == entry
+    }
 
     /// Whether a tab is the one in view, with a thread open in it.
     func isOnShow(in tab: AppTab) -> Bool { self.tab == tab && thread != nil }

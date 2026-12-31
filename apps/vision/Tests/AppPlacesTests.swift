@@ -22,6 +22,18 @@ struct AppPlacesFrameTests {
         #expect(places.wanted == thread("a").path)
     }
 
+    /// A talk leaves out a question the Inbox has in front.
+    @Test func knowsWhichQuestionIsInFront() {
+        let places = AppPlaces(tab: .inbox)
+        places.entryInInbox = "q1"
+        #expect(places.shows("q1") && !places.shows("q2"))
+        places.open(thread("a"))
+        #expect(!places.shows("q1"), "A thread is over it")
+        places.leave()
+        places.choose(.work)
+        #expect(!places.shows("q1"))
+    }
+
     @Test func keepsTheThreadBesideTheListFromTabToTab() {
         let places = AppPlaces(tab: .work)
         places.isStacked = false

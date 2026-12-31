@@ -39,7 +39,7 @@ final class PageTalk {
     @ObservationIgnored let orb = OrbMemory()
     @ObservationIgnored private(set) lazy var flight = OrbFlight(orb)
     /// Whether the person wants all of it in view and not only the bar.
-    var isFull = false
+    var isFull = false { didSet { if !isFull { isTyping = false } } }
     /// Whether that's in view. It comes and goes behind the ground that grows out of the button.
     var showsFull: Bool {
         guard let trip = flight.trip, trip.hasGround else { return isFull }
@@ -47,6 +47,12 @@ final class PageTalk {
     }
     /// Whether the full view shows all that was said in place of the card.
     var showsText = false
+    /// Whether the person writes to it, and what they have so far. Both stay while an iPhone Duo
+    /// folds, which gives the full view another place.
+    var isTyping = false
+    var typed = ""
+    /// What the lower half of a folded iPhone Duo asks, for the thread above to leave out.
+    var askedBelow: Attention.Entry.ID?
     /// Nil until they were asked for, or if the server didn't say.
     private(set) var voices: Voices?
 
@@ -89,9 +95,8 @@ final class PageTalk {
         if next != before { call = next }
         if before?.isLive != true, next.isLive {
             let isPressed = flight.takePress()
-            isFull = Self.beginsFull || wantsFull || isPressed
-            showsText = false
-            flight.begin(isPressed: isPressed)
+            (showsText, typed) = (false, "")
+            flight.begin(isPressed: isPressed) { isFull = Self.beginsFull || wantsFull || isPressed }
         }
         if next.isLive { wantsFull = false }
         if !next.isLive {

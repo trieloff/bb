@@ -5,6 +5,9 @@ import SwiftUI
 /// view. Bars, sheets and what covers the window each have views of their own, which nothing can
 /// grow across, so there's one orb over all of them for that long (`OrbSky`). The others keep
 /// their places free meanwhile (`TalkSign`).
+///
+/// Below the fold of an iPhone Duo the ground grows in its own half only, around the place the orb
+/// flies to. There it also flies from the bar and back.
 @MainActor
 @Observable
 final class OrbFlight {
@@ -15,6 +18,10 @@ final class OrbFlight {
         var hasGround = false
         /// Whether the full view is there behind it.
         var showsFull = false
+        /// Whether it's between the bar and the full view, and the talk goes on.
+        var isOfBar = false
+        /// Whether the orb that stays is to be seen already, below the one that came.
+        var hasLanded = false
     }
 
     /// Where an orb is shown, in the window.
@@ -41,11 +48,15 @@ final class OrbFlight {
     /// Whether the full view has a place beside the app, and where. Else it has all the window.
     @ObservationIgnored var isBeside = false
     @ObservationIgnored var panel: CGRect?
+    /// Whether that's below the fold of an iPhone Duo.
+    @ObservationIgnored var isBelow = false
     #if os(visionOS)
         /// The window the talk begins in, in the room.
         @ObservationIgnored var window: OrbWindow.Place?
         @ObservationIgnored private(set) var isFromButton = false
     #endif
+    /// How far it is from the bar, and when that was so.
+    @ObservationIgnored private var fromBar = (way: 0.0, time: Double?.none)
     @ObservationIgnored private var pressed: ContinuousClock.Instant?
     @ObservationIgnored private var limit: Task<Void, Never>?
     @ObservationIgnored private let isCalm: () -> Bool
@@ -72,6 +83,8 @@ final class OrbFlight {
     private static let patience = Duration.seconds(20)
     /// However it goes, nothing is in the way for longer.
     private static let longest = Duration.seconds(2.5)
+    /// How many seconds it takes between the bar and the full view.
+    private static let barTime = 0.55
 
     /// On Apple Vision Pro it goes through the room, which is `OrbStage`'s.
     #if os(visionOS)
@@ -136,6 +149,7 @@ final class OrbFlight {
         }
         // On its way back it comes from where it was.
         if trip?.isHere == true { path.seat = seats.last?.seat }
+        if trip?.isOfBar == true, trip?.isHere == false { path.home = seats.last?.seat.frame }
     }
 
     func rise(_ id: UUID) { seats.removeAll { $0.id == id } }
@@ -146,21 +160,25 @@ final class OrbFlight {
     func arrive() { go(.meets, hasGround: true, fillsAll: true) }
 
     /// A talk began. Its orb comes out of the button, if that was pressed for it.
-    func begin(isPressed: Bool) {
+    /// - Parameter change: what else is so from then on; see `goes`.
+    func begin(isPressed: Bool, also change: () -> Void = {}) {
         #if os(visionOS)
             isFromButton = isPressed
         #endif
         if isPressed || trip != nil {
-            go(.opens, hasGround: isPressed)
+            go(.opens, hasGround: isPressed, also: change)
         } else {
             memory.stand(isHere: true)
+            change()
         }
     }
 
-    private func go(_ kind: OrbWay, hasGround: Bool, fillsAll: Bool = false) {
+    private func go(_ kind: OrbWay, hasGround: Bool, fillsAll: Bool = false, also change: () -> Void = {}) {
         guard trip == nil else {
+            change()
             // It turns round where it is.
             trip?.isHere = true
+            trip?.hasLanded = false
             if hasGround { trip?.hasGround = true }
             path.seat = seats.last?.seat ?? path.seat
             return hurry()
@@ -168,6 +186,7 @@ final class OrbFlight {
         memory.stand(isHere: false)
         guard Self.flies, !isCalm() else {
             inPlace = OrbArrival(kind: kind, isHere: true, from: Self.sign)
+            change()
             guard isCalm() else { return }
             // Or it would fade in again in each place it's shown in later.
             limit = Task { [weak self] in
@@ -180,8 +199,36 @@ final class OrbFlight {
         path.fillsAll = fillsAll
         if hasGround { path.veil = 1 }
         if hasGround, !fillsAll { keepSign() }
-        set(Trip(kind: kind, hasGround: hasGround, showsFull: fillsAll))
+        set(Trip(kind: kind, hasGround: hasGround, showsFull: fillsAll), also: change)
         hurry()
+    }
+
+    /// The person opens the full view from the bar, or goes back to that. False if the orb doesn't
+    /// fly there.
+    /// - Parameter change: what else is so from then on. In a change of its own SwiftUI may draw what
+    ///   depends on it from before, and leave it at that.
+    func goes(toFull isFull: Bool, also change: () -> Void) -> Bool {
+        if var trip, trip.isOfBar {
+            (trip.isHere, trip.hasLanded) = (isFull, false)
+            set(trip, also: change)
+            hurry()
+            return true
+        }
+        guard trip == nil, isBelow, Self.flies, !isCalm(), let seat = seats.last?.seat else { return false }
+        path = isFull ? OrbPath(home: seat.frame) : OrbPath(seat: seat)
+        path.isFromLight = isFull && seat.isLight
+        if isFull { path.veil = 1 }
+        fromBar = (isFull ? 0 : 1, nil)
+        set(Trip(kind: .opens, isHere: isFull, hasGround: true, showsFull: !isFull, isOfBar: true), also: change)
+        hurry()
+        return true
+    }
+
+    /// How far it is between the two, from 0 to 1.
+    func wayFromBar(_ trip: Trip, at time: Double) -> Double {
+        let past = min(0.1, max(0, time - (fromBar.time ?? time)))
+        fromBar = (min(1, max(0, fromBar.way + (trip.isHere ? past : -past) / Self.barTime)), time)
+        return fromBar.way
     }
 
     /// The talk is over.
@@ -198,6 +245,7 @@ final class OrbFlight {
             set(Trip(kind: .opens, isHere: false, hasGround: isFull, showsFull: isFull))
         } else {
             trip?.isHere = false
+            trip?.hasLanded = false
             path.fillsAll = false
             path.home = button ?? path.home
         }
@@ -205,20 +253,36 @@ final class OrbFlight {
         hurry()
     }
 
+    /// It's there. The orb that stays needs a moment to show, and until then this one does.
+    func land() {
+        guard var next = trip, next.isHere || next.isOfBar else { return settle() }
+        next.hasLanded = true
+        set(next)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.05))
+            // It may have turned round meanwhile.
+            if self?.trip == next { self?.settle() }
+        }
+    }
+
     /// It's where it was to be, or can't get there.
     func settle() {
         limit?.cancel()
         limit = nil
         guard let trip else { return }
-        memory.arrive(isHere: trip.isHere)
+        // To the bar it stays the orb.
+        memory.arrive(isHere: trip.isHere || trip.isOfBar && !seeksButton)
         set(nil)
     }
 
     /// What's behind the ground comes and goes at once.
-    private func set(_ next: Trip?) {
+    private func set(_ next: Trip?, also act: () -> Void = {}) {
         var change = Transaction()
         change.disablesAnimations = true
-        withTransaction(change) { trip = next }
+        withTransaction(change) {
+            trip = next
+            act()
+        }
     }
 
     private func hurry() {
@@ -262,21 +326,24 @@ final class OrbFlight {
         }
         if trip.isHere { width = window.width }
         if trip.hasGround { path.card = isBeside && !path.fillsAll ? panel : all }
+        path.isBelow = isBelow && !path.fillsAll
         let isSeated = !seats.isEmpty
         if trip.hasGround, path.seat == nil, let card = path.card {
             // About there, until it's laid out.
-            let side = min(card.width * 0.55, 220)
+            let side = min(card.width * 0.55, isBelow ? card.height * 0.6 : 220)
             path.seat = Seat(frame: CGRect(
-                x: card.midX - side / 2, y: card.minY + card.height * 0.27 - side / 2, width: side, height: side))
+                x: card.midX - side / 2, y: card.minY + card.height * (isBelow ? 0.34 : 0.27) - side / 2,
+                width: side, height: side))
         }
         let places = path.places(way: way, isHere: trip.isHere, showsFull: trip.showsFull && isSeated, at: time)
         let isThere = way == (trip.isHere ? 1 : 0) && path.isStill
         let appears = path.fillsAll ? 1 : min(1, way / 0.12)
+        let isInBar = trip.isOfBar && way < 0.5
         return Moment(
             frame: places.orb, side: path.seat.map { Double($0.frame.width) } ?? 28,
-            isLight: !trip.hasGround && path.seat?.isLight == true,
+            isLight: isInBar ? path.isFromLight : !trip.hasGround && path.seat?.isLight == true,
             // On the button it takes the place of the button's own sign.
-            opacity: appears, ground: places.ground, corner: corner(way, in: window), veil: path.veil * appears,
+            opacity: trip.isOfBar ? 1 : appears, ground: places.ground, corner: corner(way, in: window), veil: path.veil * appears,
             showsFull: trip.isHere ? trip.showsFull || path.isFilled(way) : trip.showsFull && path.veil < 1,
             isDone: isThere && (!trip.isHere || isSeated && path.veil < 0.01))
     }
@@ -292,7 +359,7 @@ final class OrbFlight {
     private func corner(_ way: Double, in window: CGSize) -> Double {
         let fill = path.fill(way)
         let start = min(path.home?.height ?? 36, 44) / 2
-        guard path.card?.size == window else { return start + (Self.panelCorner - start) * fill }
+        guard path.card?.size == window || path.isBelow else { return start + (Self.panelCorner - start) * fill }
         return path.fillsAll ? 0 : (start + (48 - start) * min(1, fill * 2)) * (1 - max(0, fill - 0.9) * 10)
     }
 }
@@ -308,6 +375,11 @@ struct OrbPath {
     var card: CGRect?
     /// Whether the ground is all over the app from the start.
     var fillsAll = false
+    /// Whether the full view is the lower half of a folded iPhone Duo. The ground grows there, while
+    /// the orb goes its own way.
+    var isBelow = false
+    /// Whether it begins in a bar that's light.
+    var isFromLight = false
     /// How much there is of the ground, from 0 to 1.
     var veil = 0.0
 
@@ -316,6 +388,7 @@ struct OrbPath {
     private struct Ends: Equatable {
         var home, seat, card: CGRect?
         var fillsAll = false
+        var isBelow = false
     }
     private var known: Ends?
     /// How far both still are from where they should be since an end changed.
@@ -340,7 +413,7 @@ struct OrbPath {
         last = max(last ?? time, time)
         slip *= exp(-past / 0.06)
         groundSlip *= exp(-past / 0.06)
-        let ends = Ends(home: home, seat: seat?.frame, card: card, fillsAll: fillsAll)
+        let ends = Ends(home: home, seat: seat?.frame, card: card, fillsAll: fillsAll, isBelow: isBelow)
         let (orb, ground) = (spot(ends, way), groundSpot(ends, way))
         if let known, known != ends {
             slip += spot(known, way) - orb
@@ -364,6 +437,11 @@ struct OrbPath {
     private func groundSpot(_ ends: Ends, _ way: Double) -> Spot? {
         guard let card = ends.card else { return nil }
         if ends.fillsAll { return Self.spot(card) }
+        if ends.isBelow {
+            let middle = ends.seat ?? card
+            let start = Spot(middle.midX, middle.midY, sign, sign)
+            return Self.mix(start, Self.spot(card), Self.smooth(way / Self.filled))
+        }
         // Without a button it grows out of its corner, which is below that.
         let home = ends.home ?? CGRect(x: card.maxX - 60, y: card.minY + 16, width: 44, height: 44)
         return Self.mix(Self.spot(home), Self.spot(card), Self.smooth(way / Self.filled))
@@ -371,7 +449,7 @@ struct OrbPath {
 
     private func spot(_ ends: Ends, _ way: Double) -> Spot {
         let there = ends.seat.map(Self.spot)
-        if let card = ends.card, !ends.fillsAll, let ground = groundSpot(ends, way) {
+        if let card = ends.card, !ends.fillsAll, !ends.isBelow, let ground = groundSpot(ends, way) {
             guard let there, card.width > 0, card.height > 0 else { return Spot(ground.x, ground.y, sign, sign) }
             // It keeps its place in what grows, from the middle of the button on.
             let fill = Self.smooth(way / Self.filled)
@@ -508,8 +586,10 @@ struct OrbSky: View {
         private func frame(_ trip: OrbFlight.Trip, at time: Double, in window: CGSize) -> some View {
             let arrival = OrbArrival(kind: trip.kind, isHere: trip.isHere, from: OrbFlight.sign)
             let state = OrbState(talk.call)
-            let way = talk.orb.way(arrival, state, at: time)
-            let step = talk.orb.step(to: talk.orb.shown(state, arrival), level: talk.level, at: time)
+            let way = trip.isOfBar ? talk.flight.wayFromBar(trip, at: time) : talk.orb.way(arrival, state, at: time)
+            // From the bar it's the orb already.
+            let shown = trip.isOfBar ? state : talk.orb.shown(state, arrival)
+            let step = talk.orb.step(to: shown, level: talk.level, at: time)
             let moment = talk.flight.moment(trip, way: way, at: time, in: window)
             return ZStack {
                 if let ground = moment.ground {
@@ -521,7 +601,8 @@ struct OrbSky: View {
                 }
                 OrbPicture(
                     side: moment.side, step: step, time: time, mirror: talk.orb.mirror(talk.mirrored, at: time),
-                    life: talk.orb.play.life(level: talk.level, at: time), arrival: arrival, way: way
+                    life: talk.orb.play.life(level: talk.level, at: time), arrival: arrival,
+                    way: trip.isOfBar ? 1 : way
                 )
                 .frame(width: moment.frame.width, height: moment.frame.height)
                 .opacity(moment.opacity)
@@ -529,7 +610,7 @@ struct OrbSky: View {
             }
             .environment(\.colorScheme, moment.isLight ? .light : .dark)
             .onChange(of: moment.showsFull) { talk.flight.show(full: moment.showsFull) }
-            .onChange(of: moment.isDone) { if moment.isDone { talk.flight.settle() } }
+            .onChange(of: moment.isDone) { if moment.isDone { talk.flight.land() } }
         }
     }
 #endif
