@@ -50,6 +50,8 @@ final class OrbFlight {
     @ObservationIgnored private var limit: Task<Void, Never>?
     @ObservationIgnored private let isCalm: () -> Bool
     private struct Sign { weak var view: SignView? }
+    /// The window in which the button was pressed.
+    @ObservationIgnored private weak var pressedIn: UIWindow?
     @ObservationIgnored private var signs: [Sign] = []
 
     /// On a Mac only a click tells where it is.
@@ -90,6 +92,7 @@ final class OrbFlight {
     func press(at time: ContinuousClock.Instant = .now) -> Bool {
         pressed = time
         button = find() ?? button
+        pressedIn = signs.last { $0.view?.window != nil }?.view?.window
         return signs.compactMap { $0.view?.goHome() }.contains(true)
     }
 
@@ -99,6 +102,23 @@ final class OrbFlight {
     /// Where the button to talk is in a window: the last one there, as another may be on its way out.
     func button(in window: UIWindow) -> CGRect? {
         signs.last { $0.view?.window === window }?.view.map { $0.convert($0.bounds, to: nil) }
+    }
+
+    /// The bar takes the button away at once, and the orb needs a moment to show. Until then the icon is
+    /// where it was, below the ground that grows over it. On a Mac nobody knows just where that is.
+    private func keepSign() {
+        #if !targetEnvironment(macCatalyst) && !os(visionOS)
+            guard let window = pressedIn, let button else { return }
+            let sign = UIImageView(image: UIImage(named: "TalkSign"))
+            sign.bounds.size = CGSize(width: Self.sign, height: Self.sign)
+            sign.center = CGPoint(x: button.midX, y: button.midY)
+            sign.layer.zPosition = 999
+            window.addSubview(sign)
+            Task {
+                try? await Task.sleep(for: .seconds(0.25))
+                sign.removeFromSuperview()
+            }
+        #endif
     }
 
     /// Whether the button was pressed for the talk that begins now.
@@ -159,6 +179,7 @@ final class OrbFlight {
         path = OrbPath(home: fillsAll ? nil : button, seat: seats.last?.seat)
         path.fillsAll = fillsAll
         if hasGround { path.veil = 1 }
+        if hasGround, !fillsAll { keepSign() }
         set(Trip(kind: kind, hasGround: hasGround, showsFull: fillsAll))
         hurry()
     }

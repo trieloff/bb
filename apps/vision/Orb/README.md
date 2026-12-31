@@ -136,6 +136,8 @@ rest it's `TalkSign`, and nothing is drawn. `Sources/Talk/ThreadSign.swift` show
   second take 12 % of a core, for the toolbar is laid out with each, rather than 3 %.
 - As the button is pressed the drops hurry back to the icon, and the talk begins once they're there,
   0.15 s later. After it they set out from the icon again.
+- The bar takes the button away before the orb shows, so `OrbFlight.keepSign` leaves the icon in its
+  place until the talk's ground lies over it.
 - With Reduce Motion each state is a still.
 
 ## From the app's icon and back
