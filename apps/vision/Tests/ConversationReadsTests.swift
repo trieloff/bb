@@ -154,6 +154,15 @@ final class ConversationReadsTests {
         following?.cancel()
         #expect(await soon { !conversation.isFollowed })
         #expect(conversation.aim == nil)
+
+        // So is who comes long after the view that was to go on never came.
+        follow()
+        #expect(await soon { conversation.isFollowed })
+        conversation.keepPlace(for: .zero)
+        #expect(conversation.aim?.id == "row_100")
+        following?.cancel()
+        #expect(await soon { !conversation.isFollowed })
+        #expect(conversation.aim == nil)
     }
 
     @Test func saysThatItIsCutOffOnlyAfterAWhile() async throws {
