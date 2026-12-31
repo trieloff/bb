@@ -216,10 +216,14 @@ private struct OptionPicture: View {
                     .padding(4)
                 }
             }
+            .lightbox(image)
+            .boxCorners(7)
             .clipShape(Self.shape)
             .overlay {
                 Self.shape.strokeBorder(
-                    isChosen ? Shade.going : Shade.hairline, lineWidth: isChosen ? 2 : 0.5)
+                    isChosen ? Shade.going : Shade.hairline, lineWidth: isChosen ? 2 : 0.5
+                )
+                .inFront(isChosen ? 3 : 0)
             }
             .task {
                 guard let file = await file() else { return }

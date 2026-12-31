@@ -225,6 +225,7 @@ struct ThreadPicture: View {
                     }
                 }
             }
+            .lightbox(hash == nil ? nil : drawn)
             .clipped()
             .task(id: hash) {
                 guard let hash else { return }

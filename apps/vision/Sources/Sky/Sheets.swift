@@ -80,10 +80,12 @@ struct Sheets: Sendable {
 }
 
 extension TextureArt {
-    /// Whether it's a drawing with nothing around it that it goes over into.
-    var hasSheets: Bool {
-        guard texture != nil else { return false }
-        return switch place {
+    /// Whether it's a drawing to cut out of paper.
+    var hasSheets: Bool { texture != nil && isWhole }
+
+    /// Whether it has nothing around it that it goes over into.
+    var isWhole: Bool {
+        switch place {
         case .band, .sky, .open, .tile: true
         case .ground, .foot, .top: false
         }

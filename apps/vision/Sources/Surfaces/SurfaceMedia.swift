@@ -164,7 +164,10 @@ struct SurfacePicture: View {
 
     @ViewBuilder
     private func picture(_ file: URL, _ shape: Double) -> some View {
-        let picture = frame(shape) { SurfaceImage(file: file, side: max(most.width, most.height), image: $look) }
+        let picture = frame(shape) {
+            SurfaceImage(file: file, side: max(most.width, most.height), image: $look).lightbox(isSmall ? nil : look)
+        }
+        .boxCorners(10)
         if isSmall {
             picture
                 .accessibilityElement()
@@ -178,7 +181,7 @@ struct SurfacePicture: View {
             } label: {
                 picture
                     .contentShape(.rect)
-                    .lightsUp(in: outline)
+                    .glowsInFront(in: outline)
             }
             .buttonStyle(.plain)
             .modifier(GrowsIfAny(slide: slide))
@@ -400,14 +403,15 @@ struct SurfaceMoving: View {
             .aspectRatio(shape, contentMode: .fit)
             .overlay {
                 Rectangle().fill(Shade.hollow)
-                if let look { Image(uiImage: look).resizable().scaledToFill() }
-                ShowingSign(showing: showing, seconds: still?.seconds, bytes: bytes, hasStill: look != nil)
+                if let look { Image(uiImage: look).resizable().scaledToFill().lightbox(look) }
+                ShowingSign(showing: showing, seconds: still?.seconds, bytes: bytes, hasStill: look != nil).inFront()
             }
+            .boxCorners(GalleryCard.corner)
             .clipShape(GalleryCard.shape)
             .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
             .frame(idealWidth: width, maxWidth: width)
             .contentShape(GalleryCard.shape)
-            .lightsUp(in: GalleryCard.shape)
+            .glowsInFront(in: GalleryCard.shape)
             .task(id: still?.file) {
                 guard let file = still?.file else { return }
                 look = await PictureReader.image(in: file, fitting: max(width, Self.height) * displayScale)

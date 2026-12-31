@@ -13,6 +13,16 @@ extension View {
         environment(\.boxCorners, .init(topLeading: radius, bottomLeading: radius, bottomTrailing: radius, topTrailing: radius))
     }
 
+    /// Has the picture that this shows flat at the back of a lit box, on Apple Vision Pro.
+    /// - Parameter alignment: the part it keeps where it's higher or wider than its place.
+    func lightbox(_ picture: UIImage?, from alignment: Alignment = .center) -> some View {
+        #if os(visionOS)
+            overlay { if let picture { Lightbox(picture: picture, alignment: alignment) } }
+        #else
+            self
+        #endif
+    }
+
     /// Puts what lies on a picture in front of its box. Elsewhere the order of the views does.
     /// SwiftUI would cut it off if it were padded or moved before.
     func inFront(_ points: Double = 6) -> some View {

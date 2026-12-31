@@ -46,7 +46,11 @@ struct Textured<Plain: View>: View {
                 .transition(.opacity)
             }
             #if os(visionOS)
-                if tiles.isEmpty, need.art.hasSheets { Papercut(art: need.art) }
+                if !tiles.isEmpty {
+                    if need.art.isWhole, let image, image.isWhole { Lightbox(picture: image.image) }
+                } else if need.art.hasSheets {
+                    Papercut(art: need.art)
+                }
             #endif
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)

@@ -609,7 +609,7 @@ struct CoverPicture: View {
     var body: some View {
         Group {
             if let open {
-                Button { open(image) } label: { picture }.buttonStyle(.plain).lightsUp(in: .rect)
+                Button { open(image) } label: { picture.glowsInFront(in: .rect) }.buttonStyle(.plain)
             } else {
                 picture
             }
@@ -628,6 +628,7 @@ struct CoverPicture: View {
             if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) }
         }
         .frame(width: size.width, height: size.height)
+        .lightbox(image)
         .clipped()
         .contentShape(.rect)
     }
