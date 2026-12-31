@@ -53,7 +53,7 @@ struct MessageTable: View {
             } preview: {
                 lifted(fit, look)
             }
-            .grows("table", isOpen: isLarge, in: space)
+            .grows("table", isOpen: isLarge, in: space, corner: nil)
             if look.isPushed || table.body.count > Self.few { enlarge }
         }
         .padding(.vertical, 4)
