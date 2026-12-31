@@ -56,3 +56,23 @@ enum OrbWay: Int, Sendable {
     /// How long the fade takes in its place, with Reduce Motion.
     static let calmFade = 0.25
 }
+
+/// How it shows a voice, and how it gives way under a finger and spins; see `orb.json`.
+enum OrbTimes {
+    static let voiceSteps = 64
+    static let voiceTravel = 0.9
+    static let voiceDelay = 0.1
+    /// How many steps a ring of a low voice and of a whistle has, and how high they are.
+    static let lowRing = 21.0, lowHeight = 0.042
+    static let highRing = 7.0, highHeight = 0.011
+
+    static let touches = 4
+    static let reach = 0.78
+    static let depth = 0.17
+    static let swing = 3.2, damping = 0.24
+    static let wave = 0.045, waveSpeed = 4.2, waveFades = 0.5
+
+    static let runsOn = 0.9
+    static let mostSpin = 14.0
+    static let home = 1.4
+}

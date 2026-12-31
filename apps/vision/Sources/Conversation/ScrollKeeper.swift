@@ -149,8 +149,7 @@ final class ScrollKeeper {
             scroll.observe(\.bounds, options: [.old, .new]) { [weak self] scroll, change in
                 MainActor.assumeIsolated {
                     guard change.newValue?.origin != change.oldValue?.origin else { return }
-                    self?.note(scroll)
-                    self?.sight.moved(scroll)
+                    self?.moved(scroll, from: change.oldValue.map { Double($0.minY) })
                 }
             },
         ]
@@ -160,6 +159,10 @@ final class ScrollKeeper {
     private func contentGrew(by growth: Double, in scroll: UIScrollView) {
         wasAtEnd = isAtEnd
         let place = takeGrowth()
+        let above = sight.takeGrowthAbove()
+        // If it's shorter now, the system may have gone back with its end already.
+        let before = placeBefore ?? scroll.bounds.minY
+        placeBefore = nil
         // Opening something is a move as well.
         if place == .inside { letGo() } else { unfolded = nil }
         switch place {
@@ -169,7 +172,9 @@ final class ScrollKeeper {
             move(scroll, to: scroll.bounds.minY + growth)
         case .inside:
             // Closing something may leave nothing below.
-            move(scroll, to: min(scroll.bounds.minY, Room(scroll).end))
+            move(scroll, to: min(before + above, Room(scroll).end))
+        case _ where above != 0 && !isAtEnd:
+            move(scroll, to: min(before + above, Room(scroll).end))
         default:
             keepEnd(of: scroll)
         }
@@ -292,7 +297,31 @@ final class ScrollKeeper {
 
     /// Setting the offset instead would end a scroll that still runs out.
     private func move(_ scroll: UIScrollView, to place: Double) {
-        if scroll.bounds.minY != place { scroll.bounds.origin.y = place }
+        guard scroll.bounds.minY != place else { return }
+        isMovingItself = true
+        defer { isMovingItself = false }
+        scroll.bounds.origin.y = place
+        // The system's bar is a view in the content. It only finds its place again with an offset
+        // or insets of its own, and until then it would be off by all the way since.
+        isNudged.toggle()
+        scroll.verticalScrollIndicatorInsets.bottom += isNudged ? Self.nudge : -Self.nudge
+    }
+
+    private var isMovingItself = false
+    private var isNudged = false
+    /// Less than one sees.
+    private static let nudge = 0.01
+
+    /// Where it was before the system moved it for another size of the content.
+    private var placeBefore: Double?
+
+    private func moved(_ scroll: UIScrollView, from before: Double?) {
+        let hasSameRoom = room == Room(scroll)
+        let isByPerson = scroll.isTracking || scroll.isDecelerating || !isMovingItself && hasSameRoom
+        placeBefore = isMovingItself || hasSameRoom ? nil : placeBefore ?? before
+        note(scroll)
+        if isByPerson { wasAtEnd = isAtEnd }
+        sight.moved(scroll, byPerson: isByPerson)
     }
 
     private func settle(_ scroll: UIScrollView) {

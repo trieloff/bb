@@ -81,6 +81,21 @@ enum Stills {
         }
     }
 
+    /// How a recording goes, which is kept beside the stills.
+    @concurrent
+    static func wave(_ key: Key) async -> Wave? {
+        guard let data = try? Data(contentsOf: key.place.appending(path: "wave")) else { return nil }
+        return try? JSONDecoder().decode(Wave.self, from: data)
+    }
+
+    @concurrent
+    static func keep(_ wave: Wave, as key: Key) async {
+        guard let data = try? JSONEncoder().encode(wave) else { return }
+        try? FileManager.default.createDirectory(at: key.place, withIntermediateDirectories: true)
+        try? data.write(to: key.place.appending(path: "wave"), options: .atomic)
+        clear(folder(of: key.profileID))
+    }
+
     /// Lets go of the oldest.
     private static func clear(_ folder: URL) {
         let all = try? FileManager.default.contentsOfDirectory(

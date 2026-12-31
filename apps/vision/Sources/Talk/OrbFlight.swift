@@ -41,6 +41,11 @@ final class OrbFlight {
     /// Whether the full view has a place beside the app, and where. Else it has all the window.
     @ObservationIgnored var isBeside = false
     @ObservationIgnored var panel: CGRect?
+    #if os(visionOS)
+        /// The window the talk begins in, in the room.
+        @ObservationIgnored var window: OrbWindow.Place?
+        @ObservationIgnored private(set) var isFromButton = false
+    #endif
     @ObservationIgnored private var pressed: ContinuousClock.Instant?
     @ObservationIgnored private var limit: Task<Void, Never>?
     @ObservationIgnored private let isCalm: () -> Bool
@@ -64,7 +69,7 @@ final class OrbFlight {
     /// However it goes, nothing is in the way for longer.
     private static let longest = Duration.seconds(2.5)
 
-    /// On Apple Vision Pro the talk has a window of its own, and nothing goes across those.
+    /// On Apple Vision Pro it goes through the room, which is `OrbStage`'s.
     #if os(visionOS)
         private static let flies = false
     #else
@@ -109,6 +114,9 @@ final class OrbFlight {
 
     /// A talk began. Its orb comes out of the button, if that was pressed for it.
     func begin(isPressed: Bool) {
+        #if os(visionOS)
+            isFromButton = isPressed
+        #endif
         if isPressed || trip != nil {
             go(.opens, hasGround: isPressed)
         } else {
@@ -474,7 +482,7 @@ struct OrbSky: View {
                 }
                 OrbPicture(
                     side: moment.side, step: step, time: time, mirror: talk.orb.mirror(talk.mirrored, at: time),
-                    arrival: arrival, way: way
+                    life: talk.orb.play.life(level: talk.level, at: time), arrival: arrival, way: way
                 )
                 .frame(width: moment.frame.width, height: moment.frame.height)
                 .opacity(moment.opacity)

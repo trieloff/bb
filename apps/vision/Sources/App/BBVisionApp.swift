@@ -6,6 +6,8 @@ enum WindowID {
     static let eye = "eye"
     static let design = "design"
     static let talk = "talk"
+    /// The room, for the orb of a talk.
+    static let orb = "orb"
 }
 
 @main

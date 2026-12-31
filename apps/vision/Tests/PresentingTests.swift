@@ -49,7 +49,7 @@ struct PresentingTests {
             rootView: opener.environment(model).environment(AppPlaces()).environment(conversation)
                 .environment(PageLook()).environment(PictureShow()))
         staged.window.isHidden = false
-        try await Task.sleep(for: .milliseconds(400))
+        _ = await soon { finds.first != nil }
         #expect(finds.first == ["model", "places", "conversation", "look", "show"])
     }
 

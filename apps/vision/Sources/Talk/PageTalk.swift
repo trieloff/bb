@@ -12,6 +12,9 @@ final class PageTalk {
     struct Levels: Equatable, Sendable {
         var input = 0.0
         var output = 0.0
+        /// What the microphone heard since the last time: from -1 to 1, the oldest first. Empty if the
+        /// page doesn't say.
+        var wave: [Double] = []
     }
 
     struct Voices: Decodable, Equatable, Sendable {
@@ -100,7 +103,9 @@ final class PageTalk {
     }
 
     func hear(_ levels: Levels) {
-        if call?.isLive == true { self.levels = levels }
+        guard call?.isLive == true else { return }
+        orb.play.hear(levels.wave, level: levels.input, at: Date.now.timeIntervalSince(orb.began))
+        self.levels = Levels(input: levels.input, output: levels.output)
     }
 
     /// The page went away, and the call with it.

@@ -21,6 +21,8 @@ final class OrbMemory {
     private var melted = 1.0
     /// All orbs of a talk have the same time, so that one takes over from another unseen.
     let began = Date.now
+    /// What the person's voice and fingers do to it.
+    let play = OrbPlay()
 
     struct Mirror {
         var before: OrbSubject?
@@ -97,7 +99,10 @@ final class OrbMemory {
     /// Before it comes out of the icon, or goes back into it.
     func stand(isHere: Bool) {
         (way, moved) = (isHere ? 1 : 0, nil)
-        if !isHere { (from, to, held) = (nil, nil, .connecting) }
+        if !isHere {
+            (from, to, held) = (nil, nil, .connecting)
+            play.rest()
+        }
     }
 
     /// It's at the end of its way.
@@ -176,14 +181,17 @@ struct OrbView: View {
             let goal = Rest(state: state, isHere: isHere)
             let isAtRest = rested == goal
             let isAway = phase == .background
-            TimelineView(.animation(minimumInterval: 1 / 30, paused: isAtRest || isAway)) { now in
+            // Only as large as this can one touch it, and it answers at once.
+            let isPlayed = side >= 32 && memory.play.isMoving
+            TimelineView(.animation(minimumInterval: isPlayed ? 1 / 60 : 1 / 30, paused: isAtRest && !isPlayed || isAway)) { now in
                 let time = now.date.timeIntervalSince(memory.began)
                 let shown = memory.shown(state, arrival)
                 OrbPicture(
                     side: side,
                     step: isAtRest
                         ? .init(from: shown, to: shown) : memory.step(to: shown, level: isAway ? 0 : level(), at: time),
-                    time: time, mirror: memory.mirror(subject, at: time), arrival: arrival,
+                    time: time, mirror: memory.mirror(subject, at: time),
+                    life: side >= 32 ? memory.play.life(level: isAway ? 0 : level(), at: time) : nil, arrival: arrival,
                     way: isAtRest ? (isHere ? 1 : 0) : memory.way(arrival, state, at: time))
             }
             .task(id: goal) {
@@ -220,6 +228,8 @@ struct OrbPicture: View {
     let step: OrbMemory.Step
     let time: Double
     let mirror: OrbMemory.Mirror
+    /// What it hears and feels; nil for one that only shows the state.
+    var life: OrbLife?
     var arrival: OrbArrival?
     /// How far it is from the app's icon.
     var way = 1.0
@@ -243,6 +253,7 @@ struct OrbPicture: View {
     var body: some View {
         let levels = step.levels
         let look = look
+        let spin = (life ?? .none).spin
         return Rectangle()
             .colorEffect(
                 ShaderLibrary.orbLook(
@@ -253,7 +264,8 @@ struct OrbPicture: View {
                     .float4(levels[4], levels[5], levels[6], levels[7]),
                     .colour(mirror.now?.top), .colour(mirror.now?.bottom),
                     .colour(mirror.before?.top), .colour(mirror.before?.bottom),
-                    .float(mirror.melt), .float2(way, Double(arrival?.kind.rawValue ?? 0)), .image(mirror.pair ?? Self.nothing))
+                    .float(mirror.melt), .float2(way, Double(arrival?.kind.rawValue ?? 0)),
+                    .float(life == nil ? 0 : 1), .numbers(spin), .floatArray((life ?? .none).values), .image(mirror.pair ?? Self.nothing))
             )
             .frame(width: arrival == nil ? side : nil, height: arrival == nil ? side : nil)
             .aspectRatio(1, contentMode: .fit)
@@ -262,6 +274,8 @@ struct OrbPicture: View {
 }
 
 extension Shader.Argument {
+    fileprivate static func numbers(_ all: SIMD4<Float>) -> Self { .float4(all.x, all.y, all.z, all.w) }
+
     fileprivate static func colour(_ colour: SIMD4<Float>?) -> Self {
         let colour = colour ?? .zero
         return .float4(colour.x, colour.y, colour.z, colour.w)

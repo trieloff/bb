@@ -20,6 +20,7 @@ final class Dictation {
         failure = nil
         isLeft = false
         state = .recording
+        SoundTurn.clear()
         do {
             try await recorder.start { [weak self] in self?.level = $0 }
             // The person may have gone on while the system asked them.
