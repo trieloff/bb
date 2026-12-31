@@ -80,6 +80,10 @@ targets:
             OrbPlay.swift,
             OrbSound.swift,
           ]
+      # The same drops on the button to talk, which do what the thread does.
+      - path: Orb
+        includes:
+          [Sign.metal, SignCourse.swift, SignDrops.swift, SignPlay.swift]
       # And as a thing in the room.
       - path: Orb
         includes: [OrbBody.metal, OrbBody.swift, OrbLook.swift]

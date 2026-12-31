@@ -43,6 +43,10 @@ extension ToolbarContent {
 /// Pressing it does what the plugin says; holding it offers its other choices.
 private struct PluginToolbarButton: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppPlaces.self) private var places: AppPlaces?
+    @State private var words = SignWords()
+    /// Whether it was pressed and its sign is on the way to the icon.
+    @State private var isBeginning = false
     let shell: WebShell
     let offered: PageToolbar.Item
     let isOnPicture: (() -> Bool)?
@@ -58,6 +62,18 @@ private struct PluginToolbarButton: View {
     }
 
     var body: some View {
+        if item.beginsTalk {
+            #if os(visionOS)
+                button.says(words)
+            #else
+                button.menuStyle(.button).buttonStyle(SignButtonStyle()).says(words)
+            #endif
+        } else {
+            button
+        }
+    }
+
+    private var button: some View {
         Group {
             if let choices = item.menu, !choices.isEmpty {
                 Menu {
@@ -90,38 +106,48 @@ private struct PluginToolbarButton: View {
     }
 
     private func press() {
+        guard !isBeginning else { return }
         if item.beginsTalk {
             // What's written stays in the box, but the keyboard would lie over the talk.
             shell.composer.requestFocus(false)
             UIApplication.stopWriting()
-            shell.talk.flight.press()
+            if shell.talk.flight.press() {
+                isBeginning = true
+                Task { [item] in
+                    try? await Task.sleep(for: .seconds(SignPlay.wayHome))
+                    isBeginning = false
+                    shell.run(item)
+                }
+                return
+            }
         }
         shell.run(item)
     }
 
+    @ViewBuilder
     private var label: some View {
-        Label {
-            Text(item.title)
-        } icon: {
-            #if targetEnvironment(macCatalyst)
-                if item.isDisabled, !item.beginsTalk {
-                    Image(uiImage: .inBar(item.image, isFaint: true, in: colorScheme))
-                } else {
-                    sign
-                }
+        if item.beginsTalk {
+            // The app's icon, which opens into the talk's orb.
+            let sign = ThreadSign(shell: shell, places: places, words: words).opacity(item.isDisabled ? 0.4 : 1)
+            #if os(visionOS)
+                Label { Text(item.title) } icon: { sign }
             #else
                 sign
             #endif
-        }
-    }
-
-    @ViewBuilder
-    private var sign: some View {
-        if item.beginsTalk {
-            // The app's icon, which opens into the talk's orb.
-            Image("TalkSign").renderingMode(.original).opacity(item.isDisabled ? 0.4 : 1)
         } else {
-            symbol
+            Label {
+                Text(item.title)
+            } icon: {
+                #if targetEnvironment(macCatalyst)
+                    if item.isDisabled {
+                        Image(uiImage: .inBar(item.image, isFaint: true, in: colorScheme))
+                    } else {
+                        symbol
+                    }
+                #else
+                    symbol
+                #endif
+            }
         }
     }
 
