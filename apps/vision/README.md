@@ -185,9 +185,10 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   edits, searches and the other tools, all of one size. The sign of each tells what
   kind of program it was: git, a pull request, Python, a search, tests. Of several in
   one line it's the one that does something (`packages/vision-timeline/src/signs.ts`,
-  made from what agents call most). One that runs shows its
-  output and its time as it goes, one that failed its exit code. Touch one to read,
-  select and copy all of it, with what the agent thought before.
+  made from what agents call most). JSON has colours wherever it stands in the output, or in
+  what a tool was given, unless the program coloured it itself (`PrintedJSON.swift`).
+  One that runs shows its output and its time as it goes, one that failed its exit code.
+  Touch one to read, select and copy all of it, with what the agent thought before.
 - **What came of it** shows instead of the output where the app can tell: the threads a
   call started, told or put away, a decision with its options or pictures and what
   you answered, a snooze with what ended it, pull requests and issues as they stand now

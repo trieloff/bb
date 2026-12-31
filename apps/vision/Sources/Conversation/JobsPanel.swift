@@ -107,7 +107,8 @@ private struct JobTerminal: View {
             all.lines.filter { line in
                 line.pieces.contains { !$0.text.allSatisfy(\.isWhitespace) }
             }
-            .suffix(lines))
+            .suffix(lines)
+        ).colouringJSON
     }
 
     private var title: String { job.title.map(model.board.told) ?? "" }
