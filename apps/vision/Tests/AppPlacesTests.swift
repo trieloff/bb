@@ -349,6 +349,20 @@ struct AppPlacesFrameTests {
         #expect(!places.showsList)
     }
 
+    /// Above a talk, the system closed the list of each tab one went to.
+    @Test func leavesTheListOfATabThatHasJustComeIntoView() {
+        let places = AppPlaces(tab: .work)
+        places.isStacked = false
+        places.putList(.over)
+        places.settledTab = .work
+        places.choose(.projects)
+        places.systemShows(false, in: .projects)
+        #expect(places.showsList)
+        places.settledTab = .projects
+        places.systemShows(false, in: .projects)
+        #expect(!places.showsList)
+    }
+
     #if os(visionOS)
         @Test(arguments: [
             (CGSize(width: 1010, height: 1000), true), (CGSize(width: 1366, height: 920), true),

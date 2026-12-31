@@ -275,11 +275,14 @@ final class AppPlaces {
     /// Whether the window is on its way to another size, for which the system shows and hides
     /// the lists as it likes.
     @ObservationIgnored var isTurning = false
+    /// The tab whose list was last put where it belongs. In one that has just come into view, the
+    /// system still shows and hides it as it likes.
+    @ObservationIgnored var settledTab: AppTab?
 
     /// The system showed or hid the list of a tab. Only in the one in view can that be what the
     /// person wanted.
     func systemShows(_ isShown: Bool, in tab: AppTab) {
-        guard !isTurning, tab == self.tab, showsList != isShown else { return }
+        guard !isTurning, tab == self.tab, tab == settledTab ?? tab, showsList != isShown else { return }
         showsList = isShown
     }
 

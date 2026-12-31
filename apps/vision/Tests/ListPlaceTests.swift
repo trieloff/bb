@@ -78,7 +78,7 @@ struct ListPlaceTests {
                 }
                 .navigationSplitViewStyle(.balanced)
                 .background {
-                    LaysList(places: places, isOver: places.listPlace == .over, isShown: places.showsList)
+                    LaysList(places: places, tab: .work, isOver: places.listPlace == .over, isShown: places.showsList)
                 }
             }
         }
