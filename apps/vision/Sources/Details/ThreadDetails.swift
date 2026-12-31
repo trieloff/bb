@@ -92,10 +92,12 @@ struct ThreadDetails: View {
         if !entries.isEmpty {
             DetailsGroup(title: title, count: entries.count) {
                 ForEach(showsAll.wrappedValue ? entries : Array(entries.prefix(Self.most))) { entry in
+                    let isOwn = entry.threadID == shell.thread?.threadID
                     DetailsRow(
                         symbol: entry.kind.symbol, tint: entry.kind.shade,
-                        title: entry.short ?? entry.text,
-                        detail: entry.threadID == shell.thread?.threadID ? nil : entry.title
+                        thread: isOwn ? nil : board.anyThread(entry.threadID),
+                        sign: TileSign(symbol: entry.kind.symbol, shade: entry.kind.shade),
+                        title: entry.short ?? entry.text, detail: isOwn ? nil : entry.title
                     ) {
                         onLeave()
                         shell.show(entry)

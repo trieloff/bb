@@ -285,9 +285,12 @@ private struct MoveSheet: View {
                 }
                 ForEach(targets) { thread in
                     Button { move(under: thread.id) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(thread.title).lineLimit(2)
-                            Text(thread.projectName).font(.subheadline).foregroundStyle(Shade.softWords)
+                        HStack(spacing: 12) {
+                            ThreadTile(id: thread.id, name: thread.title, side: 30)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(thread.title).lineLimit(2)
+                                Text(thread.projectName).font(.subheadline).foregroundStyle(Shade.softWords)
+                            }
                         }
                         .frame(minHeight: RowSize.least)
                     }

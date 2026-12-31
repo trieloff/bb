@@ -113,6 +113,7 @@ struct LooseEndRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Button { act() } label: {
                     LinkedWords(entry.text, entry.links)
+                        .colours(of: entry)
                         .strikethrough(isTicked)
                         .foregroundStyle(isTicked ? Shade.softWords : .words)
                         .fixedSize(horizontal: false, vertical: true)
@@ -158,13 +159,16 @@ struct LooseEndRow: View {
     /// Where it comes from, which leads there.
     private var threadLine: some View {
         Button { open(entry) } label: {
-            Text(entry.isWorkers ? "\(entry.name), \(entry.title)" : entry.name)
+            HStack(spacing: 8) {
+                ThreadTile(id: entry.paceID, name: entry.name, side: 20)
+                Text(entry.isWorkers ? "\(entry.name), \(entry.title)" : entry.name)
+            }
                 .font(.subheadline)
                 .foregroundStyle(Shade.softWords)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Easier to hit than the line is high, without moving anything.
-                .padding(.top, 2)
+                .padding(.top, 4)
                 .padding(.bottom, 14)
                 .contentShape(.rect)
         }

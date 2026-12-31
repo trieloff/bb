@@ -124,9 +124,15 @@ struct SideAutomationView: View {
 
     @ViewBuilder
     private func reader(of one: Automation) -> some View {
-        let words = LabeledContent("Writes to", value: board.reader(of: one))
-        if let id = one.threadID, let thread = board.anyThread(id) {
-            Button { go(to: id, in: thread.projectID) } label: { leading(words) }.buttonStyle(.plain)
+        let thread = one.threadID.flatMap(board.anyThread)
+        let words = LabeledContent("Writes to") {
+            HStack(spacing: 8) {
+                if let thread { ThreadTile(id: thread.id, name: thread.title, side: 20) }
+                Text(board.reader(of: one))
+            }
+        }
+        if let thread {
+            Button { go(to: thread.id, in: thread.projectID) } label: { leading(words) }.buttonStyle(.plain)
         } else if !one.isScript, one.problem != .isUnreadable {
             words
         }

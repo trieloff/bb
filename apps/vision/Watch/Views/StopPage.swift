@@ -21,11 +21,18 @@ struct StopPage: View {
                         NavigationLink {
                             LoosePage(entry: entry)
                         } label: {
-                            Text(entry.text)
-                                .wristFont(.body)
-                                .lineLimit(3)
-                                .multilineTextAlignment(.leading)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(entry.text)
+                                    .wristFont(.body)
+                                    .lineLimit(3)
+                                    .multilineTextAlignment(.leading)
+                                HStack(spacing: 6) {
+                                    LookTile(look: entry.shown, side: 16)
+                                    Text(entry.name).wristFont(.small).foregroundStyle(Shade.softWords)
+                                        .lineLimit(1)
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .wristButton()
                     }
@@ -290,7 +297,13 @@ private struct LoosePage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
-                WristCard { Text(entry.text).wristFont(.question) }
+                WristCard {
+                    VStack(spacing: 6) {
+                        Text(entry.text).wristFont(.question)
+                        // The title has its name.
+                        LookTile(look: entry.shown, side: 20)
+                    }
+                }
                 Choices(entry: entry, hasWords: true) { dismiss() }
             }
         }

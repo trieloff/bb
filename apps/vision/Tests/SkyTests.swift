@@ -56,6 +56,17 @@ struct SkyTests {
         }
     }
 
+    /// As the thread another one belongs to is, in that one's header.
+    @Test("A thread's name is legible on the ground of any other") func isLegibleElsewhere() {
+        for scheme in [ColorScheme.light, .dark] {
+            for (own, other) in Self.hues.flatMap({ own in stride(from: 0, to: 360, by: 30).map { (own, $0) } }) {
+                let (ink, tint) = (SkyColours(hue: own).ink, SkyColours(hue: other).tint)
+                let contrast = ToneTests.contrast(ink.color(in: scheme), tint.color(in: scheme))
+                #expect(contrast >= 4.5, "\(own) on \(other), \(scheme): \(contrast)")
+            }
+        }
+    }
+
     /// One that's partly clear on another.
     private static func over(_ top: Color, _ bottom: Color) -> Color {
         let (top, bottom) = (top.resolve(in: EnvironmentValues()), bottom.resolve(in: EnvironmentValues()))

@@ -150,12 +150,14 @@ struct FirstToken: View {
                 withAnimation(.unlessStill()) { places.inboxFirst = nil }
             } label: {
                 HStack(spacing: 8) {
+                    ThreadTile(id: first.threadID, name: name, side: 20)
                     Text("\(name) first").lineLimit(1)
                     Image(systemName: "xmark").font(.footnote.bold())
                 }
                 .font(.subheadline.bold())
                 .foregroundStyle(Shade.link)
-                .padding(.horizontal, 14)
+                .padding(.leading, 10)
+                .padding(.trailing, 14)
                 .frame(minHeight: 36)
                 .background(Shade.linkGround, in: .capsule)
                 .contentShape(.rect.inset(by: (36 - InboxSize.target) / 2))

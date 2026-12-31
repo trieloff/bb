@@ -45,6 +45,7 @@ struct SharingScreen: View {
         }
         .interactiveDismissDisabled(desk.isSending)
         .task { if desk.phase != .ready { await desk.load() } }
+        .task(id: desk.phase) { await desk.readLooks() }
         .alert(
             "Couldn’t send it",
             isPresented: Binding { desk.problem != nil } set: { if !$0 { desk.problem = nil } }
@@ -91,12 +92,15 @@ struct SharingScreen: View {
         Section {
             ForEach(desk.found) { thread in
                 TargetButton(desk: desk, target: .thread(thread.id)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(thread.title).lineLimit(1)
-                        Text(thread.projectName)
-                            .font(.subheadline)
-                            .foregroundStyle(Shade.softWords)
-                            .lineLimit(1)
+                    HStack(spacing: 12) {
+                        SharingTile(desk: desk, look: desk.look(of: thread))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(thread.title).lineLimit(1)
+                            Text(thread.projectName)
+                                .font(.subheadline)
+                                .foregroundStyle(Shade.softWords)
+                                .lineLimit(1)
+                        }
                     }
                 }
                 .buttonStyle(.borderless)
@@ -122,6 +126,25 @@ struct SharingScreen: View {
                 ContentUnavailableView.search(text: desk.search)
             }
         }
+    }
+}
+
+/// A thread's picture, or the room for it until it's known what it looks like.
+private struct SharingTile: View {
+    let desk: SharingDesk
+    let look: ThreadLook?
+
+    var body: some View {
+        Group {
+            if let look {
+                // It looks for the picture only as it's made.
+                LookTile(look: look, side: 30).id(desk.hasPicture(look))
+            } else {
+                Color.clear
+            }
+        }
+        .frame(width: 30, height: 30)
+        .task(id: look?.picture) { await desk.readPicture(of: look) }
     }
 }
 

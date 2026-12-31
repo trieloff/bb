@@ -52,6 +52,8 @@ struct DetailsRow<Trailing: View>: View {
     var tint = Shade.softWords
     /// The thread it stands for, with its picture in the place of the symbol.
     var thread: ThreadSummary?
+    /// What of that thread it is, at the picture's corner. Without it that's how the thread stands.
+    var sign: TileSign?
     /// A site's own, in the place of the symbol.
     var icon: UIImage?
     /// Whether there's something new in it.
@@ -79,7 +81,7 @@ struct DetailsRow<Trailing: View>: View {
         }
     }
 
-    private var sign: some View { Image(sign: symbol).signed(in: tint) }
+    private var bareSign: some View { Image(sign: symbol).signed(in: tint) }
 
     private var words: some View {
         HStack(spacing: 12) {
@@ -87,10 +89,16 @@ struct DetailsRow<Trailing: View>: View {
                 if let icon {
                     SiteIcon(image: icon).frame(width: 22)
                 } else if let thread {
-                    StandingTile(thread: thread)
-                        .padding(.horizontal, -4)
+                    Group {
+                        if let sign {
+                            ThreadTile(id: thread.id, name: thread.title, side: 30, sign: sign)
+                        } else {
+                            StandingTile(thread: thread)
+                        }
+                    }
+                    .padding(.horizontal, -4)
                 } else {
-                    sign.frame(width: 22)
+                    bareSign.frame(width: 22)
                 }
             }
             .accessibilityHidden(true)
@@ -154,12 +162,13 @@ extension ButtonStyle where Self == AttentionButtonStyle {
 extension DetailsRow where Trailing == DetailsChevron {
     /// One that leads somewhere.
     init(
-        symbol: String = "", tint: Shade = .softWords, thread: ThreadSummary? = nil, isNew: Bool = false,
-        title: String, detail: String? = nil, spoken: String? = nil, action: @escaping () -> Void
+        symbol: String = "", tint: Shade = .softWords, thread: ThreadSummary? = nil,
+        sign: TileSign? = nil, isNew: Bool = false, title: String, detail: String? = nil, spoken: String? = nil,
+        action: @escaping () -> Void
     ) {
         self.init(
-            symbol: symbol, tint: tint, thread: thread, isNew: isNew, title: title, detail: detail, spoken: spoken,
-            action: action
+            symbol: symbol, tint: tint, thread: thread, sign: sign, isNew: isNew, title: title, detail: detail,
+            spoken: spoken, action: action
         ) {
             DetailsChevron()
         }
