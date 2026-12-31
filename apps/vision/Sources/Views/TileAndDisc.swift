@@ -55,7 +55,8 @@ struct ThreadTile: View {
         let shape = RoundedRectangle(cornerRadius: side * TileSign.corner, style: .continuous)
         // The one from before stays until there's the next one.
         let made = made?.id == id ? made : nil
-        let image = model.board.covers.known(need) ?? made?.image
+        let known = model.board.covers.known(need)
+        let image = known ?? made?.image
         ZStack {
             Rectangle().fill(colours.tile)
             if let image {
@@ -76,7 +77,7 @@ struct ThreadTile: View {
             }
         }
         .accessibilityHidden(true)
-        .tells(sight)
+        .tells(sight, while: known == nil && made?.need != need)
         .task(id: need) { await make(need, cover, side) }
     }
 

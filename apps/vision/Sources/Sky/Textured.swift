@@ -50,7 +50,7 @@ struct Textured<Plain: View>: View {
         .clipped()
         .animation(.easeOut(duration: 0.15), value: image == nil)
         .accessibilityHidden(true)
-        .tells(sight)
+        .tells(sight, while: image?.isWhole != true)
         .task(id: need) {
             // Before the window is laid out it's not known how much the bars take.
             guard size.width >= 1, size.height >= 1 else { return }

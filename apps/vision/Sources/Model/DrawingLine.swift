@@ -134,15 +134,21 @@ final class DrawingLine: Sendable {
 
 extension View {
     /// Has what's drawn for this wait for others while it's out of view.
-    func tells(_ sight: DrawingLine.Sight) -> some View {
-        onGeometryChange(for: Bool.self) { proxy in
-            // What lies behind a bar shows through it, though a scroll view ends before that.
-            let place = CGRect(origin: .zero, size: proxy.size).insetBy(dx: -100, dy: -100)
-            return [Axis.horizontal, .vertical].allSatisfy {
-                proxy.bounds(of: .scrollView(axis: $0))?.intersects(place) ?? true
+    /// - Parameter isWaiting: whether it isn't there yet. After that nothing is worked out as one
+    ///   scrolls.
+    func tells(_ sight: DrawingLine.Sight, while isWaiting: Bool) -> some View {
+        background {
+            if isWaiting {
+                Color.clear.onGeometryChange(for: Bool.self) { proxy in
+                    // What lies behind a bar shows through it, though a scroll view ends before that.
+                    let place = CGRect(origin: .zero, size: proxy.size).insetBy(dx: -100, dy: -100)
+                    return [Axis.horizontal, .vertical].allSatisfy {
+                        proxy.bounds(of: .scrollView(axis: $0))?.intersects(place) ?? true
+                    }
+                } action: {
+                    sight.isIn = $0
+                }
             }
-        } action: {
-            sight.isIn = $0
         }
     }
 }
