@@ -184,15 +184,12 @@ struct ThreadsAheadTests {
     }
 
     /// Reading ahead gives way to everything else, and on a small Mac that's all the other tests.
-    private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<3600 where !isSo() { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(isSo())
-    }
+    private let patience = Duration.seconds(180)
 
     @Test func tellsNobodyThatTheThreadsWereRead() async throws {
         let stage = await Stage()
         for id in ["thr_a", "thr_b", "thr_c"] { stage.ahead.see(id, in: .list(.work)) }
-        try await until { ["thr_a", "thr_b", "thr_c"].allSatisfy(stage.isReady) }
+        #expect(await soon(within: patience) { ["thr_a", "thr_b", "thr_c"].allSatisfy(stage.isReady) })
         let about = AheadStub.asked.filter { $0.contains("thr_") }
         let changing = about.filter { !$0.hasPrefix("GET ") }
         #expect(!about.isEmpty && changing.isEmpty, "\(changing)")
@@ -206,7 +203,7 @@ struct ThreadsAheadTests {
     @Test func opensWhatWasReadAheadAtWhatIsNew() async throws {
         let stage = await Stage()
         stage.ahead.see("thr_a", in: .list(.work))
-        try await until { stage.isReady("thr_a") }
+        #expect(await soon(within: patience) { stage.isReady("thr_a") })
         let reading = AheadStub.reads(of: "thr_a")
         stage.conversations.show(stage.reference("thr_a"))
         let conversation = try #require(stage.conversations.current)
@@ -216,7 +213,7 @@ struct ThreadsAheadTests {
 
         let following = Task { await conversation.follow() }
         defer { following.cancel() }
-        try await until { AheadStub.reads(of: "thr_a") > reading }
+        #expect(await soon(within: patience) { AheadStub.reads(of: "thr_a") > reading })
         try await Task.sleep(for: .milliseconds(300))
         #expect(conversation.aim == aim && conversation.entries.count == 6, "It moves once more")
     }
@@ -224,13 +221,13 @@ struct ThreadsAheadTests {
     @Test func readsOnlyWhatHasNewsAgain() async throws {
         let stage = await Stage()
         for id in ["thr_a", "thr_b"] { stage.ahead.see(id, in: .list(.work)) }
-        try await until { stage.isReady("thr_a") && stage.isReady("thr_b") }
+        #expect(await soon(within: patience) { stage.isReady("thr_a") && stage.isReady("thr_b") })
         await stage.board.refresh()
         try await Task.sleep(for: .milliseconds(500))
         #expect(AheadStub.reads(of: "thr_a") == 1 && AheadStub.reads(of: "thr_b") == 1)
         AheadStub.news["thr_b"] = 6
         await stage.board.refresh()
-        try await until { AheadStub.reads(of: "thr_b") > 1 && stage.isReady("thr_b") }
+        #expect(await soon(within: patience) { AheadStub.reads(of: "thr_b") > 1 && stage.isReady("thr_b") })
         #expect(AheadStub.reads(of: "thr_a") == 1)
     }
 
@@ -238,7 +235,7 @@ struct ThreadsAheadTests {
         let stage = await Stage()
         AheadStub.refuses = true
         stage.ahead.see("thr_a", in: .list(.work))
-        try await until { AheadStub.reads(of: "thr_a") > 0 }
+        #expect(await soon(within: patience) { AheadStub.reads(of: "thr_a") > 0 })
         try await Task.sleep(for: .milliseconds(800))
         #expect(AheadStub.reads(of: "thr_a") == 1)
         #expect(stage.conversations.readied("thr_a")?.phase == .loading, "It's given up for good")
@@ -247,7 +244,7 @@ struct ThreadsAheadTests {
     @Test func givesTheMemoryBack() async throws {
         let stage = await Stage()
         stage.ahead.see("thr_a", in: .list(.work))
-        try await until { stage.isReady("thr_a") }
+        #expect(await soon(within: patience) { stage.isReady("thr_a") })
         stage.conversations.show(stage.reference("thr_b"))
         stage.ahead.letGo()
         #expect(stage.conversations.readied("thr_a") == nil)
@@ -260,8 +257,8 @@ struct ThreadsAheadTests {
     @Test func letsGoOfWhatIsOutOfSight() async throws {
         let stage = await Stage()
         stage.ahead.see("thr_a", in: .list(.work))
-        try await until { stage.isReady("thr_a") }
+        #expect(await soon(within: patience) { stage.isReady("thr_a") })
         stage.ahead.lose("thr_a", in: .list(.work))
-        try await until { stage.conversations.readied("thr_a") == nil }
+        #expect(await soon(within: patience) { stage.conversations.readied("thr_a") == nil })
     }
 }

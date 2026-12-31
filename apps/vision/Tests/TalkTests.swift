@@ -97,9 +97,9 @@ struct TalkScriptTests {
             __bbVisionTalk.voices().then((voices) => { window.result = log + voices; });
             """)
         var answer: String?
-        for _ in 0..<1500 where answer?.contains("provider") != true {
+        _ = try await soon {
             answer = try await page.run("")
-            try await Task.sleep(for: .milliseconds(20))
+            return answer?.contains("provider") == true
         }
         #expect(answer == #"start ipad,muted true{"provider":"p","chosen":"a","voices":[]}"#)
     }

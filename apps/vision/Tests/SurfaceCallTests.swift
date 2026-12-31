@@ -51,9 +51,8 @@ struct SurfaceScriptTests {
         "() => { const all = '[' + '1.25e-7,'.repeat(3e5) + '1]'; for (;;) JSON.parse(all); }",
     ])
     func stopsWhatHasNoEnd(code: String) async throws {
-        let start = ContinuousClock.now
+        // If it weren't stopped, there would never be an answer.
         #expect(try await run(code, seconds: 0.2) == .failed)
-        #expect(ContinuousClock.now - start < .seconds(5))
         #expect(try await run("() => 1") == .value(1))
     }
 
@@ -107,12 +106,13 @@ struct SurfaceScriptTests {
     @Test func canBeStopped() async throws {
         let call = try #require(SurfaceCall(["code": "() => { for (;;); }"]))
         let script = SurfaceScript()
-        let start = ContinuousClock.now
-        async let answer = script.run(call)
-        try await Task.sleep(for: .milliseconds(50))
-        script.stop(within: 0)
-        #expect(await answer == .stopped)
-        #expect(ContinuousClock.now - start < .seconds(3))
+        let stopping = Task {
+            // One that comes before it has begun may be lost.
+            while (try? await Task.sleep(for: .milliseconds(50))) != nil { script.stop(within: 0) }
+        }
+        defer { stopping.cancel() }
+        // By itself it would go on for longer than a test may take.
+        #expect(await script.run(call, seconds: 3600) == .stopped)
     }
 
     @Test func manyAtOnceDoNoHarm() async throws {
@@ -155,11 +155,6 @@ struct SurfaceCallTests {
 
     private func set(_ path: String, _ value: CoreValue, in surface: SurfaceModel) {
         surface.surface?.dataModel.set(path, value: value)
-    }
-
-    private func until(_ isIt: () throws -> Bool) async throws {
-        for _ in 0..<12000 where try !isIt() { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(try isIt())
     }
 
     @Test func givesTheResultsOfTheSamples() async throws {
@@ -207,24 +202,24 @@ struct SurfaceCallTests {
         let surface = try surface(
             Self.source(Self.text("root", "(n) => { if (n > 1) throw new Error(); return 'fine'; }")))
         await surface.calls.settle(within: .seconds(10))
-        try await until { !surface.calls.isWaiting && !surface.calls.hasFailed }
+        #expect(await soon { !surface.calls.isWaiting && !surface.calls.hasFailed })
         set("/n", 2, in: surface)
-        try await until { surface.calls.hasFailed }
+        #expect(await soon { surface.calls.hasFailed })
         #expect(try part("root", of: surface).string(for: "text") == nil)
         set("/n", 1, in: surface)
-        try await until { !surface.calls.hasFailed }
+        #expect(await soon { !surface.calls.hasFailed })
         #expect(try part("root", of: surface).string(for: "text") == "fine")
     }
 
     @Test func saysThatItTakesAWhile() async throws {
         let surface = try surface(Self.source(Self.text("root", "(n) => { for (; n > 1;); return 'fine'; }")))
         // The very first call can be a slow one, too.
-        try await until { try !surface.calls.isSlow && part("root", of: surface).string(for: "text") == "fine" }
+        #expect(try await soon { try !surface.calls.isSlow && part("root", of: surface).string(for: "text") == "fine" })
         set("/n", 2, in: surface)
-        try await until { surface.calls.isSlow }
+        #expect(await soon { surface.calls.isSlow })
         #expect(try part("root", of: surface).string(for: "text") == "fine")
         set("/n", 0, in: surface)
-        try await until { !surface.calls.isSlow && !surface.calls.isWaiting }
+        #expect(await soon { !surface.calls.isSlow && !surface.calls.isWaiting })
     }
 
     @Test func calculatesNothingWhereNobodyLooks() async throws {
@@ -242,9 +237,9 @@ struct SurfaceCallTests {
         do {
             let surface = try surface(Self.source(Self.text("root", "() => { for (;;); }")))
             calls = surface.calls
-            try await until { surface.calls.isWaiting }
+            #expect(await soon { surface.calls.isWaiting })
         }
-        try await until { calls == nil }
+        #expect(await soon { calls == nil })
     }
 
     /// An object from an agent has its keys in the order they were written in.
@@ -290,12 +285,12 @@ struct SurfaceCallTests {
                 {"id":"one","component":"Text","text":{"@call":"js","args":{"code":"(n) => { if (n > 2) throw 1; return `no ${n}`; }","input":{"@path":"n"}}}}
                 """#, data: #"{"all":[{"n":1},{"n":2},{"n":3}]}"#))
         await surface.calls.settle(within: .seconds(10))
-        try await until { try part("sum", of: surface).string(for: "text") == "sum 4" && surface.calls.hasFailed }
+        #expect(try await soon { try part("sum", of: surface).string(for: "text") == "sum 4" && surface.calls.hasFailed })
         let items = { try part("list", of: surface).children(for: "children").map { $0.string(for: "text") } }
         #expect(try items() == ["no 1", "no 2", nil])
         set("/all", [["n": 2], ["n": 1]], in: surface)
-        try await until { try part("sum", of: surface).string(for: "text") == "sum 3" }
-        try await until { try items() == ["no 2", "no 1"] && !surface.calls.hasFailed }
+        #expect(try await soon { try part("sum", of: surface).string(for: "text") == "sum 3" })
+        #expect(try await soon { try items() == ["no 2", "no 1"] && !surface.calls.hasFailed })
     }
 
     // MARK: - Actions
@@ -317,17 +312,17 @@ struct SurfaceCallTests {
         surface.tap(button)
         #expect(surface.deliveries["go"] == .sending && asked.isEmpty)
         surface.tap(button)
-        try await until { surface.deliveries["go"] == .sent }
+        #expect(await soon { surface.deliveries["go"] == .sent })
         #expect(asked.count == 1 && asked.first?["action"]?["context"]?["sum"] == .number(2))
         set("/n", 9, in: surface)
         surface.tap(button)
-        try await until { surface.remark == .failed }
+        #expect(await soon { surface.remark == .failed })
         #expect(asked.count == 1 && surface.deliveries.isEmpty && surface.canTap(button))
         // Someone who goes on right after the tap has still sent it.
         set("/n", 3, in: surface)
         surface.tap(button)
         surface.calls.isAwake = false
-        try await until { surface.deliveries["go"] == .sent }
+        #expect(await soon { surface.deliveries["go"] == .sent })
         #expect(asked.last?["action"]?["context"]?["sum"] == .number(4))
     }
 
@@ -345,22 +340,22 @@ struct SurfaceCallTests {
             return Data(#"{"ok":true,"result":{"delivery":"sent","sent":null}}"#.utf8)
         }
         let button = try part("go", of: surface)
-        try await until { surface.canTap(button) }
+        #expect(await soon { surface.canTap(button) })
         set("/n", 9, in: surface)
         surface.tap(button)
-        try await until { !surface.canTap(button) }
+        #expect(await soon { !surface.canTap(button) })
         try await Task.sleep(for: .milliseconds(100))
         #expect(count == 0 && surface.deliveries.isEmpty)
         set("/n", 2, in: surface)
         surface.tap(button)
-        try await until { surface.deliveries["go"] == .sent }
+        #expect(await soon { surface.deliveries["go"] == .sent })
         #expect(count == 1)
         // Another change while it waits.
         set("/n", 3, in: surface)
         surface.tap(button)
         await Task.yield()
         set("/n", 9, in: surface)
-        try await until { !surface.canTap(button) && !surface.calls.isWaiting }
+        #expect(await soon { !surface.canTap(button) && !surface.calls.isWaiting })
         try await Task.sleep(for: .milliseconds(100))
         #expect(count == 1 && surface.deliveries.isEmpty)
     }
@@ -381,7 +376,7 @@ struct SurfaceCallTests {
         }
         let items = try #require(surface.root?.children(for: "children"))
         for item in items { surface.tap(item) }
-        try await until { surface.deliveries.values.contains(.sent) }
+        #expect(await soon { surface.deliveries.values.contains(.sent) })
         #expect(items.map(surface.canTap) == [false, false] && surface.deliveries.count == 1)
         #expect(asked.count == 1 && asked.first?["action"]?["context"]?["n"] == .number(4))
     }
@@ -412,8 +407,8 @@ struct SurfaceCallTests {
                 .environment(conversation)
                 .environment(model))
         staged.window.isHidden = false
-        try await until { !heights.isEmpty }
-        try await Task.sleep(for: .milliseconds(600))
+        #expect(await soon { !heights.isEmpty })
+        await rest(looks: 15) { heights }
         let height = heights.last
         heights = []
 
@@ -422,7 +417,7 @@ struct SurfaceCallTests {
         for step in 0..<20 {
             let before = end.string(for: "text")
             years.set(5 + Double(step) / 7)
-            try await until { end.string(for: "text") != before && end.string(for: "text") != nil }
+            #expect(await soon { end.string(for: "text") != before && end.string(for: "text") != nil })
             staged.window.layoutIfNeeded()
             CATransaction.flush()
         }

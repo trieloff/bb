@@ -180,11 +180,7 @@ struct PageMenuTests {
     }
 
     private func wait(_ condition: () async throws -> Bool) async throws {
-        for _ in 0..<1500 {
-            if try await condition() { return }
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        throw TimedOut()
+        guard try await soon(condition) else { throw TimedOut() }
     }
 
     @discardableResult
@@ -247,7 +243,7 @@ struct PageMenuTests {
         try await run("openMenu(html, null)", ["html": html])
         try await Task.sleep(for: .milliseconds(100))
         #expect(inbox.messages.isEmpty)
-        #expect(try await hiddenMenus() == 0)
+        #expect(try await soon { try await hiddenMenus() == 0 })
     }
 
     @Test func passesOnAChoice() async throws {
@@ -485,7 +481,7 @@ struct PageMenuTests {
             ["html": #"<input placeholder="Name"><button role="menuitem">A</button>"#])
         try await Task.sleep(for: .milliseconds(200))
         #expect(inbox.messages.isEmpty)
-        #expect(try await hiddenMenus() == 0)
+        #expect(try await soon { try await hiddenMenus() == 0 })
     }
 
     @Test func placesTheAnchorInAnEnlargedPage() {

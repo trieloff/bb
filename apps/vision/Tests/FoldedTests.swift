@@ -13,7 +13,7 @@ struct FoldedTests {
         var shown = 0.0
     }
 
-    private func heights(of lines: Int) async throws -> Heights {
+    private func heights(of lines: Int, once isSo: (Heights) -> Bool) async throws -> Heights {
         let model = AppModel(
             defaults: UserDefaults(suiteName: "FoldedTests")!,
             credentials: CredentialStore(service: "FoldedTests"))
@@ -36,20 +36,20 @@ struct FoldedTests {
             }
             .environment(conversation))
         staged.window.isHidden = false
-        _ = await soon { !heights.content.isEmpty && heights.shown > 0 }
+        #expect(await soon { isSo(heights) }, "\(heights.content), of which \(heights.shown) shows")
         // It would go on folding and unfolding now.
         try await Task.sleep(for: .milliseconds(400))
         return heights
     }
 
     @Test(arguments: [12, 16, 40]) func foldsSomethingLong(lines: Int) async throws {
-        let heights = try await heights(of: lines)
+        let heights = try await heights(of: lines) { !$0.content.isEmpty && (170...215).contains($0.shown) }
         #expect(heights.content.count == 1 && heights.content[0] > 170 * 1.25)
         #expect((170...215).contains(heights.shown))
     }
 
     @Test func leavesSomethingShortAsItIs() async throws {
-        let heights = try await heights(of: 9)
+        let heights = try await heights(of: 9) { $0.content.last == $0.shown }
         #expect(heights.content == [heights.shown])
     }
 }

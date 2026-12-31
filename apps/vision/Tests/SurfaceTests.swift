@@ -272,10 +272,8 @@ struct SurfaceTapTests {
         try #require(surface.root?.children(for: "children").first { $0.id == id })
     }
 
-    private func settle(_ surface: SurfaceModel) async throws {
-        for _ in 0..<100 where surface.deliveries.values.contains(.sending) {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+    private func settle(_ surface: SurfaceModel) async {
+        #expect(await soon { !surface.deliveries.values.contains(.sending) })
     }
 
     @Test func sendsOnlyWithATap() async throws {
@@ -288,7 +286,7 @@ struct SurfaceTapTests {
 
         surface.tap(button)
         #expect(surface.deliveries["go"] == .sending && !surface.canTap(button))
-        try await settle(surface)
+        await settle(surface)
         #expect(surface.deliveries["go"] == .sent && server.asked.count == 1)
         let body = try #require(server.asked.first?.body)
         #expect(body["label"]?.string == "Send it")
@@ -340,7 +338,7 @@ struct SurfaceTapTests {
         server.answers[Self.sendPath] = #"{"delivery":"queued","sent":null}"#
         let surface = try surface(server)
         surface.tap(try part("go", of: surface))
-        try await settle(surface)
+        await settle(surface)
         #expect(surface.remark == .waits && !surface.isTouched)
         surface.agentIsDone()
         #expect(surface.remark == nil)
@@ -355,11 +353,11 @@ struct SurfaceTapTests {
         let server = Server()
         let surface = try surface(server)
         surface.tap(try part("go", of: surface))
-        try await settle(surface)
+        await settle(surface)
         #expect(surface.remark == .failed && surface.deliveries.isEmpty)
         server.answers[Self.sendPath] = #"{"delivery":"archived","sent":null}"#
         surface.tap(try part("go", of: surface))
-        try await settle(surface)
+        await settle(surface)
         #expect(surface.remark == .isArchived && surface.deliveries.isEmpty)
     }
 
@@ -431,8 +429,8 @@ struct SurfaceHeightTests {
             .environment(model))
         staged.window.isHidden = false
         // The first layout may take a while; what counts is what comes after it.
-        for _ in 0..<300 where heights.all.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
-        try await Task.sleep(for: .milliseconds(600))
+        #expect(await soon { !heights.all.isEmpty })
+        await rest(looks: 15) { heights.all }
         return heights.all
     }
 
@@ -449,8 +447,7 @@ struct SurfaceHeightTests {
                         defaults: UserDefaults(suiteName: "SurfaceTests")!,
                         credentials: CredentialStore(service: "SurfaceTests"))))
         staged.window.isHidden = false
-        for _ in 0..<300 where height <= 20 { try await Task.sleep(for: .milliseconds(100)) }
-        #expect(height > 20)
+        #expect(await soon { height > 20 }, "It's \(height) high")
     }
 
     @Test(arguments: ["report", "form", "options", "compare", "template", "calculator"], [390.0, 820.0])

@@ -28,9 +28,8 @@ struct MessageTableTests {
         host.safeAreaRegions = []
         staged.window.rootViewController = host
         staged.window.isHidden = false
-        var frames: [CGRect] = []
-        for _ in 0..<300 where frames.isEmpty {
-            try await Task.sleep(for: .milliseconds(100))
+        func frames() -> [CGRect] {
+            var frames: [CGRect] = []
             func look(_ layer: CALayer) {
                 if layer.contents != nil, layer.bounds.height > 6 {
                     frames.append(layer.convert(layer.bounds, to: staged.window.layer))
@@ -38,8 +37,11 @@ struct MessageTableTests {
                 (layer.sublayers ?? []).forEach(look)
             }
             look(staged.window.layer)
+            return frames
         }
-        return frames.sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }
+        #expect(await soon { !frames().isEmpty })
+        await rest { frames() }
+        return frames().sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }
     }
 
     private func overlaps(_ frames: [CGRect]) -> Int {

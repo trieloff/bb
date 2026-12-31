@@ -25,10 +25,12 @@ final class RowSight {
         @ObservationIgnored fileprivate(set) var height: Double?
         /// The height it turned out to have, while it still has the room it was given before.
         @ObservationIgnored fileprivate var found: Double? {
-            didSet { if found != nil { lastFound = CACurrentMediaTime() } }
+            didSet { if found != nil { (lastFound, looks) = (CACurrentMediaTime(), 0) } }
         }
         /// When that was. Something long only folds once it's laid out.
         @ObservationIgnored fileprivate var lastFound = 0.0
+        /// How often it was looked at since. On a busy device time goes by with nothing laid out.
+        @ObservationIgnored fileprivate var looks = 0
         /// That room, while it's made but far from view. What's learned there changes the
         /// length of the thread, which one sees by the scroll bar, so it waits for a better
         /// moment.
@@ -104,6 +106,8 @@ final class RowSight {
     private static let opening = 0.15
     /// How long it stands still before it counts as resting.
     private static let calm = 0.15
+    /// How often it's looked at in that time at least, before its height counts.
+    private static let looks = 4
     /// How long after a scroll the system's bar is gone: a second, and its fading.
     private static let barTime = 1.5
 
@@ -394,6 +398,7 @@ final class RowSight {
         var close: [Row] = []
         let rows = rows
         for row in rows {
+            if row.place.found != nil { row.place.looks += 1 }
             let distance = row.distance(from: seen)
             if let before, distance <= now, row.bottom <= before + 1, !row.place.isMade || row.place.room != nil {
                 row.place.growsUpUntil = CACurrentMediaTime() + Self.calm
@@ -403,7 +408,8 @@ final class RowSight {
                 let isKnown =
                     row.place.room == nil
                     ? row.place.height != nil
-                    : row.place.found != nil && CACurrentMediaTime() - row.place.lastFound > Self.calm
+                    : row.place.found != nil && row.place.looks >= Self.looks
+                        && CACurrentMediaTime() - row.place.lastFound > Self.calm
                 if distance > far, distance > farthest?.distance ?? 0, isKnown, !row.place.isHeld {
                     farthest = (distance, row.place)
                 }
@@ -432,7 +438,8 @@ final class RowSight {
             look(in: isIdle ? Self.turn : Self.calm)
         } else if let last = rows.compactMap({ $0.place.found == nil ? nil : $0.place.lastFound }).max() {
             let rest = max(lastScroll + Self.barTime, last + Self.calm) - CACurrentMediaTime()
-            if rest > 0, !isWaiting { look(in: rest) } else { settle(rows, in: seen) }
+            let isEarly = rows.contains { $0.place.found != nil && $0.place.looks < Self.looks }
+            if isWaiting || rest <= 0 && !isEarly { settle(rows, in: seen) } else { look(in: max(rest, Self.turn)) }
         }
     }
 

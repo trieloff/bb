@@ -78,11 +78,6 @@ struct ProjectPicturesTests {
         return #"{"picturePath":"p","projects":[\#(projects.joined(separator: ","))]}"#
     }
 
-    private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<300 where !isSo() { try await Task.sleep(for: .seconds(0.1)) }
-        #expect(isSo())
-    }
-
     @Test func showsTheMiddleAsLargeAsItsPlace() throws {
         let look = try #require(ProjectPictures.look(Self.wide))
         #expect(look.tile.size == CGSize(width: 48, height: 48) && look.tile.scale == 3)
@@ -138,7 +133,7 @@ struct ProjectPicturesTests {
         let later = ProjectPictures()
         later.attach(session)
         await later.readAll()
-        try await until { later.looks.count == 3 }
+        #expect(await soon { later.looks.count == 3 })
         #expect(Set(later.looks.keys) == ["a", "b", "c"])
         #expect(PictureStub.count("cover-picture") == 2)
     }

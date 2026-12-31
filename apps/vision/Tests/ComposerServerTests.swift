@@ -126,12 +126,6 @@ struct ComposerServerTests {
         composer.edit([.text(text)], from: text.utf16.count, to: text.utf16.count)
     }
 
-    private func until(_ isSo: () -> Bool) async throws {
-        // All tests run at once, and the Mac may have other work.
-        for _ in 0..<2000 where !isSo() { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(isSo())
-    }
-
     private func hasAsked(_ what: String) -> Bool {
         PromptStub.requests.contains { $0.what == what }
     }
@@ -150,12 +144,12 @@ struct ComposerServerTests {
         let composer = composer()
         await composer.readOptions()
         composer.choose("small", as: .model)
-        try await until { composer.options?.model == "small" }
+        #expect(await soon { composer.options?.model == "small" })
         composer.edit(
             [.text("See "), .mention(text: "@read.md", resource: Self.file, label: "read.md")],
             from: 5, to: 5)
         composer.submit()
-        try await until { hasAsked("POST threads/thr_1/send") }
+        #expect(await soon { hasAsked("POST threads/thr_1/send") })
         let body = try PromptStub.sent("POST threads/thr_1/send")
         #expect(body["model"] as? String == "small" && body["reasoningLevel"] as? String == "low")
         #expect(body["permissionMode"] as? String == "accept-edits")
@@ -223,7 +217,7 @@ struct ComposerServerTests {
         write("One", in: composer)
         composer.submit()
         composer.submit()
-        try await until { hasAsked("POST threads/thr_1/send") }
+        #expect(await soon { hasAsked("POST threads/thr_1/send") })
         try await Task.sleep(for: .milliseconds(200))
         #expect(PromptStub.requests.filter { $0.what == "POST threads/thr_1/send" }.count == 1)
         #expect(composer.problem == nil)
@@ -234,7 +228,7 @@ struct ComposerServerTests {
         let composer = composer()
         var sent: [String] = []
         func hasSettled(_ count: Int) async throws {
-            try await until { PromptStub.requests.count { $0.what == "POST threads/thr_1/send" } == count }
+            #expect(await soon { PromptStub.requests.count { $0.what == "POST threads/thr_1/send" } == count })
             try await Task.sleep(for: .milliseconds(200))
         }
         write("One", in: composer)
@@ -248,8 +242,7 @@ struct ComposerServerTests {
 
         write("Two", in: composer)
         composer.submit()
-        try await hasSettled(2)
-        #expect(sent == ["a"] && composer.watch == nil)
+        #expect(await soon { sent == ["a"] && composer.watch == nil })
 
         // Forgotten while the third is on its way, for another.
         composer.watch = SendWatch { _ in sent.append("b") }
@@ -270,7 +263,7 @@ struct ComposerServerTests {
         await Task.yield()
         #expect(!composer.hasMessage)
         write("Two", in: composer)
-        try await until { composer.problem != nil }
+        #expect(await soon { composer.problem != nil })
         #expect(composer.problem == "The host is offline")
         #expect(composer.message.words.hasPrefix("One") && composer.message.words.hasSuffix("Two"))
     }
@@ -285,7 +278,7 @@ struct ComposerServerTests {
         #expect(await [first, second] == [nil, nil])
         // The sheet is still on its way out.
         #expect(await composer.send(at: date) == nil)
-        try await until { hasAsked("POST threads/thr_1/send") }
+        #expect(await soon { hasAsked("POST threads/thr_1/send") })
         #expect(PromptStub.requests.filter { $0.what == "POST threads/thr_1/send" }.count == 1)
     }
 
@@ -314,7 +307,7 @@ struct ComposerServerTests {
 
         // It's a message without a word, too.
         composer.submit()
-        try await until { hasAsked("POST threads/thr_1/send") }
+        #expect(await soon { hasAsked("POST threads/thr_1/send") })
         let input = try PromptStub.sent("POST threads/thr_1/send")["input"] as? [[String: Any]]
         #expect(input?.map { $0["type"] as? String } == ["localFile"])
         #expect(input?.first?["path"] as? String == "/a/a.txt")
@@ -348,11 +341,11 @@ struct ComposerServerTests {
         composer.choose(folder.shots[0], in: folder)
         // Marked at once, not once the server has it.
         #expect(composer.chosenShots == [folder.shots[0].id] && !composer.isReady)
-        try await until { composer.uploads.isEmpty }
+        #expect(await soon { composer.uploads.isEmpty })
         #expect(composer.attachments.map(\.name) == ["a.png"] && composer.isReady && composer.tray.isOpen)
         answerUpload("b.png")
         composer.choose(folder.shots[1], in: folder)
-        try await until { composer.uploads.isEmpty }
+        #expect(await soon { composer.uploads.isEmpty })
         #expect(composer.chosenShots == Set(folder.shots.map(\.id)))
         composer.choose(folder.shots[0], in: folder)
         #expect(composer.attachments.map(\.name) == ["b.png"] && composer.chosenShots == [folder.shots[1].id])
@@ -396,7 +389,7 @@ struct ComposerServerTests {
         await composer.tray.arriving?.value
         #expect(composer.attachments.map(\.name) == ["b.mov"] && composer.isReady)
         #expect(composer.problem == nil && composer.message.words == "Look")
-        try await until { hasAsked("POST projects/proj_1/attachments") }
+        #expect(await soon { hasAsked("POST projects/proj_1/attachments") })
         let body = try #require(PromptStub.requests.last { $0.what == "POST projects/proj_1/attachments" }).body
         #expect(body.range(of: Data(#"filename="b.mov""#.utf8)) != nil)
         #expect(body.range(of: Data("Content-Type: video/quicktime".utf8)) != nil)
@@ -449,7 +442,7 @@ struct ComposerServerTests {
         #expect(!composer.tray.isOpen && composer.attachments.count == 1)
         await composer.tray.open()
         composer.submit()
-        try await until { hasAsked("POST threads/thr_1/send") }
+        #expect(await soon { hasAsked("POST threads/thr_1/send") })
         #expect(!composer.tray.isOpen && composer.chosenShots.isEmpty)
     }
 
@@ -467,9 +460,9 @@ struct ComposerServerTests {
         #expect(start.places?.machine == "h1" && start.places?.hasBranch == true && composer.isReady)
         #expect(await start.branches("") == ["main", "dark"])
         start.choose(branch: "dark")
-        try await until { start.places?.environment?.contains("dark") == true }
+        #expect(await soon { start.places?.environment?.contains("dark") == true })
         composer.submit()
-        try await until { begun != nil }
+        #expect(await soon { begun != nil })
         #expect(begun?.threadID == "thr_2" && begun?.projectID == "proj_1")
         #expect(sent == ["thr_2"] && composer.watch == nil)
         let body = try PromptStub.sent("POST threads")
@@ -516,7 +509,7 @@ struct ComposerServerTests {
         let first = await begin("proj_1")
         #expect(first.places?.place == "project-checkout")
         first.choose(place: "git-worktree")
-        try await until { first.places?.place == "git-worktree" }
+        #expect(await soon { first.places?.place == "git-worktree" })
         #expect(await begin("proj_1").places?.place == "git-worktree")
 
         // In another project as well, and in the same window.
@@ -526,7 +519,7 @@ struct ComposerServerTests {
         // Another thread's place is only for once.
         let second = await begin("proj_1")
         second.choose(place: "reuse")
-        try await until { second.places?.place == "reuse" }
+        #expect(await soon { second.places?.place == "reuse" })
         #expect(await begin("proj_1").places?.place == "git-worktree")
 
         // Without a project there's none, which changes nothing for the others.
@@ -545,24 +538,24 @@ struct ComposerServerTests {
         composer.onStart = { _, _ in begun += 1 }
         await start.open("proj_1")
         start.choose(place: "git-worktree")
-        try await until { start.places?.place == "git-worktree" }
+        #expect(await soon { start.places?.place == "git-worktree" })
         start.choose(place: "reuse")
-        try await until { start.places?.place == "reuse" }
-        try await until { composer.options?.selection != nil }
+        #expect(await soon { start.places?.place == "reuse" })
+        #expect(await soon { composer.options?.selection != nil })
         write("One", in: composer)
         composer.submit()
-        try await until { begun == 1 }
+        #expect(await soon { begun == 1 })
         let environment = try PromptStub.sent("POST threads")["environment"] as? [String: Any]
         #expect(environment?["type"] as? String == "reuse")
         await start.open("proj_1")
-        try await until { start.places?.place == "git-worktree" }
+        #expect(await soon { start.places?.place == "git-worktree" })
 
         // Nor is it there again after the page was closed without sending.
         start.choose(place: "reuse")
-        try await until { start.places?.place == "reuse" }
+        #expect(await soon { start.places?.place == "reuse" })
         start.forgetWhatWasForOne()
         await start.open("proj_1")
-        try await until { start.places?.place == "git-worktree" }
+        #expect(await soon { start.places?.place == "git-worktree" })
     }
 
     // MARK: - Who answers a new thread
@@ -608,7 +601,7 @@ struct ComposerServerTests {
         let first = await begin("proj_1")
         first.choose("low", as: .effort)
         first.choose("full", as: .mode)
-        try await until { first.options?.effort == "low" && first.options?.mode == "full" }
+        #expect(await soon { first.options?.effort == "low" && first.options?.mode == "full" })
         // The agent and model beside it as well, but no permission.
         #expect(await answers(begin("proj_1")) == ["demo", "large", "low"])
         #expect(await begin("proj_1").options?.mode == "accept-edits")
@@ -619,7 +612,7 @@ struct ComposerServerTests {
         // The server would take its project's own for what isn't said to be chosen.
         write("One", in: second)
         second.submit()
-        try await until { hasAsked("POST threads") }
+        #expect(await soon { hasAsked("POST threads") })
         let body = try PromptStub.sent("POST threads")
         #expect(body["providerId"] as? String == "demo" && body["model"] as? String == "large")
         #expect(body["reasoningLevel"] as? String == "low")
@@ -633,13 +626,13 @@ struct ComposerServerTests {
         answerWithAgents()
         let composer = await begin("proj_1")
         composer.choose("small", as: .model)
-        try await until { composer.options?.model == "small" }
+        #expect(await soon { composer.options?.model == "small" })
         composer.choose("other", as: .provider)
-        try await until { composer.options?.providerId == "other" }
+        #expect(await soon { composer.options?.providerId == "other" })
         // Its usual model came along, which isn't the one that project has for it.
         #expect(await answers(begin("proj_2")).prefix(2) == ["other", "large"])
         composer.choose("demo", as: .provider)
-        try await until { composer.options?.providerId == "demo" }
+        #expect(await soon { composer.options?.providerId == "demo" })
         #expect(await answers(begin("proj_2")).prefix(2) == ["demo", "small"])
     }
 
@@ -647,7 +640,7 @@ struct ComposerServerTests {
         answerWithAgents()
         let composer = await begin("proj_1")
         composer.choose("low", as: .effort)
-        try await until { composer.options?.effort == "low" }
+        #expect(await soon { composer.options?.effort == "low" })
         let all = PromptStub.answers["GET system/execution-options"]
         PromptStub.answers["GET system/execution-options"] = Self.options
             .replacing(#""id":"demo""#, with: #""id":"other""#)
@@ -661,7 +654,7 @@ struct ComposerServerTests {
         let thread = composer()
         await thread.readOptions()
         thread.choose("small", as: .model)
-        try await until { thread.options?.model == "small" }
+        #expect(await soon { thread.options?.model == "small" })
         #expect(await answers(begin("proj_2")) == ["other", "small", "low"])
 
         PromptStub.answers["POST plugins/decisions/rpc/coordinatorSetup"] =
@@ -671,11 +664,11 @@ struct ComposerServerTests {
         start.wantsCoordinator = true
         composer.choose("small", as: .model)
         start.choose(place: "git-worktree")
-        try await until { composer.options?.model == "small" && start.places?.place == "git-worktree" }
+        #expect(await soon { composer.options?.model == "small" && start.places?.place == "git-worktree" })
         #expect(await answers(begin("proj_2")) == ["other", "small", "low"])
         // Once it isn't to be one, it's as before.
         start.wantsCoordinator = false
-        try await until { composer.options?.model == "large" && start.places?.place == "project-checkout" }
+        #expect(await soon { composer.options?.model == "large" && start.places?.place == "project-checkout" })
     }
 
     /// A new thread for a project whose plugin has this ready for a coordinator.
@@ -701,7 +694,7 @@ struct ComposerServerTests {
         #expect(composer.isReady)
         write("Begin with the docs.", in: composer)
         composer.submit()
-        try await until { end != nil }
+        #expect(await soon { end != nil })
         let body = try PromptStub.sent("POST threads")
         let text = (body["input"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined()
         #expect(text == "Look after Demo.\n\nBegin with the docs.")
@@ -730,7 +723,7 @@ struct ComposerServerTests {
         let composer = composer()
         composer.began()
         #expect(composer.press(.up))
-        try await until { composer.message.words == "Last" }
+        #expect(await soon { composer.message.words == "Last" })
         #expect(composer.press(.up) && composer.message.words == "First")
         #expect(composer.press(.down) && composer.press(.down) && !composer.hasMessage)
     }

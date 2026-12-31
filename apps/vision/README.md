@@ -1106,6 +1106,10 @@ system or bb's page adds. Write one only if its failure would hurt on a normal d
 test can catch it, and add to one that goes the same way first. None may depend on a slow
 part of the system, such as Photos, its pickers or the share sheet.
 
+None waits for a fixed time and then looks: GitHub's Macs are often five times slower.
+`Tests/Waiting.swift` has `soon` for what is to happen, `rest` for what is to stand still, and
+`frames` for what is to be there right away. Only that something does not happen takes a time.
+
 There are about 80 on the iPhone, with one accessibility audit for each screen, and at most
 15 on each other device: what's laid out, touched or opened differently there, listed as
 `differs` in `Scripts/test.mjs`.
@@ -1305,7 +1309,9 @@ takes 14 seconds on one's own, so its tests run here.
   simulators, and waits three times as long before it gives up on one.
 - `LEFT_OUT_IN_CI` in `Scripts/test.mjs` names the tests left out there, with the reasons. Each
   run lists them.
-- The logs and what was on the screen when a test failed stay with the run for a week.
+- The logs (`log-…`) and what was on the screen when a test failed (`pictures-…`) stay with the
+  run for a week. Ten minutes before a job's limit the script ends by itself and says which
+  tests were the last, since GitHub keeps nothing of a job it stops.
 
 `.github/workflows/fork-reviews.yml` has Claude review the pull request, through the pipeline
 of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is `on`. It
