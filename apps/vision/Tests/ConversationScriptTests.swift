@@ -76,14 +76,14 @@ struct ConversationScriptTests {
             Self.page, scripts: "menus", "toolbar", "places", "conversation", "box",
             "dialogs", "notices", "home")
         _ = try await page.report(state) { $0 != nil }
-        try await Task.sleep(for: .seconds(1))
         try await page.run(
             """
             var changes = [];
             new MutationObserver((records) => changes.push(...records)).observe(document, {
               attributes: true, characterData: true, childList: true, subtree: true });
-            document.getElementById("box").title = "Changed";
             """)
+        try await rest(looks: 25) { try await page.run("result = changes.length") }
+        try await page.run(#"changes = []; document.getElementById("box").title = "Changed";"#)
         try await Task.sleep(for: .seconds(1))
         #expect(
             try await page.run(

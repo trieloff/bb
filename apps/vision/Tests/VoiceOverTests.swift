@@ -68,11 +68,11 @@ struct VoiceOverTests {
     /// Those there are once it's so.
     private func stops(_ isSo: ([NSObject]) -> Bool) async throws -> [NSObject] {
         var stops: [NSObject] = []
-        for _ in 0..<300 {
+        let areThere = await soon {
             stops = VoiceOver.stops(in: staged.window)
-            if isSo(stops) { return stops }
-            try await Task.sleep(for: .milliseconds(100))
+            return isSo(stops)
         }
+        if areThere { return stops }
         Issue.record("\(stops.map { "\($0.accessibilityLabel ?? "–") | \($0.accessibilityValue ?? "")" })")
         return stops
     }

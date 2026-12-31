@@ -9,7 +9,8 @@ import UIKit
 struct ArrivingTests {
     private final class Seen { var frames: [CGRect] = [] }
 
-    private func frames(of arrival: InboxFocus.Arrival?) async throws -> [CGRect] {
+    /// Where it is, until it rests: at `place`, if that's known.
+    private func frames(of arrival: InboxFocus.Arrival?, to place: CGRect? = nil) async throws -> [CGRect] {
         let seen = Seen()
         let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
@@ -19,8 +20,8 @@ struct ArrivingTests {
                 .modifier(Arrives(arrival)))
         window.isHidden = false
         window.layoutIfNeeded()
-        for _ in 0..<200 where seen.frames.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
-        try await Task.sleep(for: .milliseconds(500))
+        _ = await soon { place.map { seen.frames.last == $0 } ?? !seen.frames.isEmpty }
+        await rest { seen.frames }
         window.isHidden = true
         return seen.frames
     }
@@ -28,7 +29,7 @@ struct ArrivingTests {
     @Test func endsInItsPlace() async throws {
         let still = try #require(try await frames(of: nil).last)
         for side in [InboxFocus.Arrival.Side.before, .after, nil] {
-            let frames = try await frames(of: .init(side: side))
+            let frames = try await frames(of: .init(side: side), to: still)
             #expect(frames.last == still, "It stays beside its place")
         }
     }
@@ -36,7 +37,6 @@ struct ArrivingTests {
     @Test func doesNotArriveAgain() async throws {
         let arrival = InboxFocus.Arrival(side: .after)
         #expect(arrival.isFresh)
-        try await Task.sleep(for: .milliseconds(550))
-        #expect(!arrival.isFresh)
+        #expect(await soon { !arrival.isFresh })
     }
 }

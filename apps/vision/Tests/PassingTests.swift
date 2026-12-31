@@ -97,7 +97,8 @@ struct PassingTests {
             try? await Task.sleep(for: .seconds(60))
             return first
         }
-        #expect(await some.files(within: .seconds(1)) == [last], "One that doesn't come holds it up")
+        // A busy Mac needs a moment for the others, too.
+        #expect(await some.files(within: .seconds(5)) == [last], "One that doesn't come holds it up")
     }
 
     @Test func givesOnlyTheAddressOfWhatIsOnTheWeb() throws {

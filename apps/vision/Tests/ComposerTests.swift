@@ -51,10 +51,7 @@ struct ComposerTests {
         let button = try #require(self.button(in: staged.window))
         for text in ["", "One", ""] {
             write(text, in: composer)
-            for _ in 0..<2000 where button.isEnabled == text.isEmpty {
-                try await Task.sleep(for: .milliseconds(10))
-            }
-            #expect(button.isEnabled == !text.isEmpty)
+            #expect(await soon { button.isEnabled == !text.isEmpty })
         }
     }
 
@@ -80,7 +77,7 @@ struct ComposerTests {
         }
         write("One", in: composer)
         await composer.meetPage()
-        for _ in 0..<2000 where given.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        _ = await soon { !given.isEmpty }
         #expect(
             given == [
                 #"setDraft bb.promptbox.contents-proj_1-thr_1-3 {"attachments":[],"text":"One"}"#
@@ -256,19 +253,17 @@ struct ComposerTests {
         composer.frame = CGRect(x: 10, y: 600, width: 380, height: 60)
 
         /// Where the list and its first row begin, once they rest.
-        func places() async throws -> [Double] {
-            var last: [Double] = []
-            for _ in 0..<50 {
-                try await Task.sleep(for: .milliseconds(60))
-                let next = scroll(in: staged.window).map { scroll in
+        func places() async -> [Double] {
+            var now: [Double] {
+                scroll(in: staged.window).map { scroll in
                     [scroll.convert(scroll.bounds, to: nil).minY, scroll.convert(CGPoint.zero, to: nil).y].map(Double.init)
                 } ?? []
-                if !next.isEmpty, next == last { break }
-                last = next
             }
-            return last
+            _ = await soon { !now.isEmpty }
+            await rest { now }
+            return now
         }
-        func show(_ count: Int, for query: String, isAll: Bool) async throws -> [Double] {
+        func show(_ count: Int, for query: String, isAll: Bool) async -> [Double] {
             let items = (0..<count).map {
                 PromptSuggestions.Item(
                     id: "\($0)", title: "File \($0)", detail: nil, icon: "File", text: "", resource: "{}",
@@ -277,18 +272,18 @@ struct ComposerTests {
             composer.suggestions = PromptSuggestions(
                 groups: [.init(title: "Files", items: items)], current: "0",
                 about: .init(trigger: "@", query: query, start: 0, end: query.count + 1), isAll: isAll)
-            return try await places()
+            return await places()
         }
 
-        let first = try await show(1, for: "re", isAll: false)
+        let first = await show(1, for: "re", isAll: false)
         try #require(first.count == 2)
         // There's room for two more.
         #expect(first[0] < 600 - 3 * 50)
-        #expect(try await show(2, for: "re", isAll: false) == first)
-        #expect(try await show(8, for: "re", isAll: true) == first)
+        #expect(await show(2, for: "re", isAll: false) == first)
+        #expect(await show(8, for: "re", isAll: true) == first)
         // Another word takes what it needs. On a busy Mac it may rest a while before it moves.
-        #expect(await soon { (try? await show(8, for: "rea", isAll: true))?.first ?? .infinity < first[0] - 50 })
-        #expect(await soon { (try? await show(1, for: "read", isAll: true))?.first ?? 0 > first[0] + 50 })
+        #expect(await soon { await show(8, for: "rea", isAll: true).first ?? .infinity < first[0] - 50 })
+        #expect(await soon { await show(1, for: "read", isAll: true).first ?? 0 > first[0] + 50 })
     }
 
     private func scroll(in view: UIView) -> UIScrollView? {
@@ -371,7 +366,6 @@ struct ComposerTests {
         let composer = composer()
         write("One", in: composer)
         composer.submit()
-        for _ in 0..<2000 where composer.problem == nil { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(composer.problem != nil && composer.message.words == "One")
+        #expect(await soon { composer.problem != nil && composer.message.words == "One" })
     }
 }

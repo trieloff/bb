@@ -68,30 +68,21 @@ struct ConversationViewTests {
         conversation.show(
             try JSONDecoder().decode(TimelineEngine.Update.self, from: Data(json.utf8)),
             isOpening: isOpening)
-        try await settle()
+        try #require(await soon { found != nil }, "Nothing is laid out")
+        await settle()
     }
 
     /// Until nothing has moved for a while, as many tests begin at once and the first ones
     /// are slow.
-    private func settle() async throws {
-        var last: [CGFloat] = []
-        var still = 0
-        for _ in 0..<50 where still < 4 {
-            try await Task.sleep(for: .milliseconds(100))
-            let now = found.map { [$0.contentSize.height, $0.contentOffset.y] } ?? []
-            still = now == last ? still + 1 : 0
-            last = now
-        }
+    private func settle() async {
+        await rest { found.map { [$0.contentSize.height, $0.contentOffset.y] } ?? [] }
     }
 
     private func showFour() async throws {
         try await show(["a", "b", "c", "d"], ["a", "b", "c", "d"].map { Self.answer($0) })
         // Many tests begin at once, and then the first layout takes its time.
-        for _ in 0..<50 {
-            if found != nil, try abs(below) < 2 { break }
-            try await Task.sleep(for: .milliseconds(100))
-        }
-        try await settle()
+        #expect(try await soon { try abs(below) < 2 })
+        await settle()
     }
 
     private var found: UIScrollView? {
@@ -102,6 +93,16 @@ struct ConversationViewTests {
             views += view.subviews
         }
         return found
+    }
+
+    /// Whether a conversation that was there is gone, however long it was.
+    private var isGone: Bool {
+        var views: [UIView] = [window]
+        while let view = views.popLast() {
+            if view is UIScrollView { return false }
+            views += view.subviews
+        }
+        return true
     }
 
     private var scroll: UIScrollView { get throws { try #require(found) } }
@@ -119,7 +120,7 @@ struct ConversationViewTests {
         let scroll = try scroll
         scroll.setContentOffset(
             CGPoint(x: 0, y: scroll.contentOffset.y - distance), animated: false)
-        try await settle()
+        await settle()
     }
 
     /// The button has its place from 460 to 500.
@@ -144,14 +145,14 @@ struct ConversationViewTests {
     @Test func staysAtTheEndWhileTheRoomChanges() async throws {
         try await showFour()
         lay(footer: 200)
-        try await settle()
+        await settle()
         #expect(try abs(below) < 2)
         window.frame.size.height = 400
-        try await settle()
+        await settle()
         #expect(try abs(below) < 2)
         window.frame.size.height = 600
         lay(footer: 80)
-        try await settle()
+        await settle()
         #expect(try abs(below) < 2)
     }
 
@@ -162,7 +163,7 @@ struct ConversationViewTests {
         try await show(order, order.map { Self.answer($0) })
         for footer in [140.0, 98, 156, 142, 186, 60] {
             lay(footer: footer)
-            try await settle()
+            await settle()
             #expect(try abs(below) < 2, "with \(footer) below")
         }
     }
@@ -182,25 +183,36 @@ struct ConversationViewTests {
         #expect(try scroll.contentOffset.y > offset + 100)
     }
 
+    /// Whether it's known of each entry how high it is, if no other test has had it.
+    private func hasLearnedAll() -> Bool {
+        let size = DynamicTypeSize(host.traitCollection.preferredContentSizeCategory) ?? .large
+        let ruler = RowRuler(.init(ThreadColumn(), size))
+        return conversation.entries.allSatisfy {
+            let key = RowHeights.Key(thread: conversation.threadID, entry: $0.id, setting: ruler.setting)
+            return RowHeights.height(key, guess: ruler.height(of: $0.row)) != nil
+        }
+    }
+
     /// Of a long thread only what's near is made, and the rest has the room it needs.
     @Test(arguments: [false, true]) func letsGoOfWhatIsFar(apart: Bool) async throws {
         lay(footer: 80, apart: apart)
-        let order = (0..<40).map { "row-\($0)" }
+        // What one of the two learns, the other knows.
+        let order = (apart ? 540..<580 : 500..<540).map { "row-\($0)" }
         try await show(order, order.map { Self.answer($0) })
-        try await comes { try scroll.contentSize.height > 9000 && abs(below) < 2 && !draws(in: far) }
-        // One after the other is made to learn how high it is.
-        try await settle()
+        // One after the other is made to learn how high it is, and let go of again.
+        #expect(try await soon { try hasLearnedAll() && scroll.contentSize.height > 9000 && !draws(in: far) })
+        // They all get their room at once, up to 1.65 s later.
+        try await rest(looks: 50) { try scroll.contentSize.height }
         let height = try scroll.contentSize.height
-        #expect(try abs(scroll.contentSize.height - height) < 1)
         #expect(try abs(below) < 2)
 
         // Wherever the person goes, it's there right away, and nothing moves.
         for part in [0.6, 0.2, 0, 0.9] {
             let place = CGPoint(x: 0, y: height * part)
             try scroll.setContentOffset(place, animated: false)
-            try await Task.sleep(for: .milliseconds(60))
+            await frames(4)
             #expect(try draws(in: scroll.bounds), "Nothing shows at \(part)")
-            try await settle()
+            await settle()
             #expect(try abs(scroll.contentOffset.y - place.y) < 1, "It moves at \(part)")
             #expect(try abs(scroll.contentSize.height - height) < 1)
         }
@@ -271,7 +283,7 @@ struct ConversationViewTests {
         // What one of the two learns, the other knows.
         let rows = apart ? 200..<260 : 0..<60
         try await show(rows.map { "row-\($0)" }, rows.map(Self.row))
-        try await comes { try abs(below) < 2 }
+        #expect(try await soon { try abs(below) < 2 })
         let first = try await watch()
         let last = try #require(first.last)
         #expect(first.allSatisfy { abs($0.below) < 2 && abs($0.bar - last.bar) < 1.5 }, "\(first)")
@@ -281,10 +293,10 @@ struct ConversationViewTests {
 
         // Whoever comes back finds it as it was, also further up.
         host.rootView = AnyView(EmptyView())
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await soon { isGone })
         lay(footer: 80, apart: apart, column: ThreadColumn(in: 390))
         #expect(await soon { found != nil })
-        try await comes { try abs(below) < 2 }
+        #expect(try await soon { try abs(below) < 2 })
         try await scrollUp(by: 4000)
         let again = try await watch(for: .seconds(2))
         #expect(again.allSatisfy { abs($0.height - last.height) < 2 }, "\(last) then \(again)")
@@ -296,9 +308,9 @@ struct ConversationViewTests {
         lay(footer: 80, column: ThreadColumn(in: 390))
         let ids = (100..<160).map { "row-\($0)" }
         try await show(ids, (100..<160).map(Self.row))
-        try await comes { try abs(below) < 2 }
+        #expect(try await soon { try abs(below) < 2 })
         try scroll.contentOffset.y -= 1500
-        try await Task.sleep(for: .milliseconds(50))
+        await frames(3)
         let glances = try await watch()
         let last = try #require(glances.last)
         #expect(glances.allSatisfy { abs($0.below - last.below) < 2 && abs($0.bar - last.bar) < 2 }, "\(glances)")
@@ -309,16 +321,16 @@ struct ConversationViewTests {
     @Test func isMadeReadyBitByBit() async throws {
         // The view that's there knows already how it began.
         host.rootView = AnyView(EmptyView())
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await soon { isGone })
         conversation.waits = true
         lay(footer: 80, apart: true)
         let order = (0..<40).map { "row-\($0)" }
         try await show(order, order.map { Self.answer($0) })
-        try await comes { try draws(in: scroll.bounds) && abs(below) < 2 }
-        try await settle()
+        #expect(try await soon { try draws(in: scroll.bounds) && abs(below) < 2 })
+        await settle()
         #expect(stands.count < 12, "\(stands.count) are made")
         conversation.waits = false
-        try await Task.sleep(for: .milliseconds(50))
+        await frames(3)
         #expect(try draws(in: scroll.bounds) && abs(below) < 2)
     }
 
@@ -364,12 +376,12 @@ struct ConversationViewTests {
         // What one of the two learns, the other knows.
         let rows = apart ? 407..<467 : 307..<367
         try await show(rows.map { "row-\($0)" }, rows.map(Self.row))
-        try await comes { try abs(below) < 2 }
+        #expect(try await soon { try abs(below) < 2 })
         try scroll.contentOffset.y -= 1000
-        try await Task.sleep(for: .milliseconds(200))
+        await frames(12)
         window.frame.size.width = 700
         lay(footer: 80, apart: apart, column: ThreadColumn(in: 700))
-        try await Task.sleep(for: .milliseconds(150))
+        await frames(9)
 
         let step = 400.0
         var compared = 0
@@ -377,7 +389,7 @@ struct ConversationViewTests {
             let before = try words()
             try scroll.contentOffset.y -= step
             // As much as is learned meanwhile, however slow the Mac is.
-            try await Task.sleep(for: .milliseconds(index % 5 == 4 ? 2000 : 50))
+            if index % 5 == 4 { try await Task.sleep(for: .seconds(2)) } else { await frames(3) }
             for (id, word) in try words() {
                 guard let old = before[id]?.place else { continue }
                 compared += 1
@@ -396,13 +408,15 @@ struct ConversationViewTests {
         lay(footer: 80, apart: true)
         let order = (0..<40).map { "row-\($0)" }
         try await show(order, order.map { Self.answer($0) })
-        try await comes { try stands.count > 8 && abs(below) < 2 }
-        // They stay for a moment after they were made.
-        try await Task.sleep(for: .seconds(1.6))
-        try await scrollUp(by: 10)
+        #expect(try await soon { try stands.count > 8 && abs(below) < 2 })
         let screen = try scroll.bounds.height
-        let near = try scroll.bounds.insetBy(dx: 0, dy: -1.5 * screen - 1)
-        try await comes { try stands.filter(\.isShown).allSatisfy { try frame(of: $0).intersects(near) } }
+        // They stay for a moment after they were made, and go with the next step.
+        #expect(
+            try await soon {
+                try scroll.contentOffset.y -= 1
+                let near = try scroll.bounds.insetBy(dx: 0, dy: -1.5 * screen - 1)
+                return try stands.filter(\.isShown).allSatisfy { try frame(of: $0).intersects(near) }
+            })
         #expect(stands.count > 8)
         #expect(stands.contains { !$0.isShown })
 
@@ -436,12 +450,12 @@ struct ConversationViewTests {
             """
         let row = Self.answer("a", lines: 1).replacing("A line of a.", with: text)
         try await show(["a", "l", "b"], [row, Self.letter("l"), Self.answer("b", lines: 20)])
-        try await comes { try abs(below) < 2 }
-        try await settle()
+        #expect(try await soon { try abs(below) < 2 })
+        await settle()
         let height = try scroll.contentSize.height
         lay(footer: 80, apart: true)
-        try await comes { !stands.isEmpty }
-        try await settle()
+        #expect(await soon { !stands.isEmpty })
+        await settle()
         let apart = try scroll.contentSize.height
         #expect(abs(apart - height) < 1, "\(apart) instead of \(height)")
     }
@@ -480,11 +494,6 @@ struct ConversationViewTests {
         return isDrawn(scroll.layer)
     }
 
-    private func comes(_ isSo: () throws -> Bool) async throws {
-        for _ in 0..<300 where try !isSo() { try await Task.sleep(for: .milliseconds(100)) }
-        #expect(try isSo())
-    }
-
     @Test(arguments: [false, true]) func opensWhereItIs(apart: Bool) async throws {
         lay(footer: 80, apart: apart)
         try await showFour()
@@ -502,7 +511,7 @@ struct ConversationViewTests {
     private func unfold(_ id: String, lines: Int, isWorking: Bool = false) async throws {
         try await show(
             nil, [Self.line(id, lines: lines, isOpen: true)], isOpening: true, isWorking: isWorking)
-        try await settle()
+        await settle()
     }
 
     /// It opens downwards, which at the end is behind the message box.
@@ -510,7 +519,7 @@ struct ConversationViewTests {
         lay(footer: 80, apart: apart)
         let rows = ["a", "b", "c"].map { Self.answer($0) }
         try await show(["a", "b", "c", "n"], rows + [Self.line("n", lines: 6, isOpen: false)])
-        try await comes { try abs(below) < 2 }
+        #expect(try await soon { try abs(below) < 2 })
         let before = try scroll.contentSize.height
         try await unfold("n", lines: 6)
         #expect(try scroll.contentSize.height > before + 100)
@@ -522,7 +531,7 @@ struct ConversationViewTests {
         lay(footer: 80, apart: apart)
         let rows = ["a", "b", "c"].map { Self.answer($0) }
         try await show(["a", "b", "c", "n"], rows + [Self.line("n", lines: 40, isOpen: false)])
-        try await comes { try abs(below) < 2 }
+        #expect(try await soon { try abs(below) < 2 })
         // The line is 34 high, and nothing else comes before the edge.
         let top = try scroll.contentSize.height - RowSight.edge - 34
         try await unfold("n", lines: 40)
@@ -536,7 +545,7 @@ struct ConversationViewTests {
         let rows = ["a", "b", "c"].map { Self.answer($0) }
         try await show(
             ["a", "b", "c", "n"], rows + [Self.line("n", lines: 6, isOpen: false)], isWorking: true)
-        try await comes { try abs(below) < 2 }
+        #expect(try await soon { try abs(below) < 2 })
         try await unfold("n", lines: 6, isWorking: true)
         let hidden = try below
         // The line that says what the agent does comes after it.
@@ -546,7 +555,7 @@ struct ConversationViewTests {
     @Test func staysWhereAllOfItShows() async throws {
         let rows = ["a", "b", "c"].map { Self.answer($0) }
         try await show(["a", "b", "n", "c"], rows + [Self.line("n", lines: 2, isOpen: false)])
-        try await comes { try abs(below) < 2 }
+        #expect(try await soon { try abs(below) < 2 })
         let offset = try scroll.contentOffset.y
         try await unfold("n", lines: 2)
         #expect(try abs(scroll.contentOffset.y - offset) < 1)
@@ -558,7 +567,7 @@ struct ConversationViewTests {
         let rows = ["a", "b", "c", "d"].map { Self.answer($0) }
         try await show(
             ["a", "b", "n", "c", "d"], rows + [Self.line("n", lines: 12, isOpen: false)], isWorking: isWorking)
-        try await comes { try abs(below) < 2 }
+        #expect(try await soon { try abs(below) < 2 })
         try await scrollUp(by: 300)
         let offset = try scroll.contentOffset.y
         try await unfold("n", lines: 12, isWorking: isWorking)

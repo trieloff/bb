@@ -318,13 +318,13 @@ struct AttentionDeskTests {
     private final class Server {
         var asked: [String] = []
         var refusal: String?
-        /// Lets the answer wait on its way.
-        var delay: Duration = .zero
+        /// Has its answers wait on their way.
+        var isHeld = false
 
         func send(_ request: ThreadBoard.Request) async throws -> Data {
             let method = request.path.split(separator: "/").last.map(String.init) ?? ""
             asked.append(method)
-            try await Task.sleep(for: delay)
+            _ = await soon { !isHeld }
             if let refusal { return Data(#"{"result":{"ok":false,"reason":"\#(refusal)"}}"#.utf8) }
             return Data(#"{"result":{"ok":true,"answerId":"h1","sendsAt":1}}"#.utf8)
         }
@@ -359,10 +359,11 @@ struct AttentionDeskTests {
     }
 
     @Test func takesAnAnswerBackThatIsStillOnItsWay() async throws {
-        server.delay = .milliseconds(100)
+        server.isHeld = true
         let answer = Task { await desk.answer(question.pick(["teal"]), saying: "Teal sent") }
-        while desk.undoable == nil { await Task.yield() }
+        #expect(await soon { desk.undoable != nil && server.asked == ["answerQueue"] })
         await desk.undo()
+        server.isHeld = false
         #expect(await !answer.value)
         #expect(server.asked == ["answerQueue", "undoAnswer"])
         #expect(desk.attention?.entries.map(\.id) == ["q", "r"])
@@ -389,10 +390,12 @@ struct AttentionDeskTests {
     @Test func answersOnceHoweverOftenItsPressed() async {
         let request = ThreadBoard.Request(method: "POST", path: "old/actOnCard")
         await desk.answer(entry("r", .ready).act(.done), saying: "Done", without: request)
-        server.delay = .milliseconds(50)
-        async let first = desk.answer(question.pick(["teal"]), saying: "Teal sent")
-        async let second = desk.answer(question.pick(["teal"]), saying: "Teal sent")
-        #expect(await [first, second].filter(\.self).count == 1)
+        server.isHeld = true
+        let first = Task { await desk.answer(question.pick(["teal"]), saying: "Teal sent") }
+        #expect(await soon { server.asked == ["actOnCard"] })
+        #expect(await !desk.answer(question.pick(["teal"]), saying: "Teal sent"))
+        server.isHeld = false
+        #expect(await first.value)
         #expect(server.asked == ["actOnCard", "answerQueue"])
     }
 
@@ -400,10 +403,7 @@ struct AttentionDeskTests {
         desk.holdTime = .milliseconds(20)
         let request = ThreadBoard.Request(method: "POST", path: "old/actOnCard")
         await desk.answer(question.pick(["teal"]), saying: "Teal sent", without: request)
-        for _ in 0..<2000 where desk.undoable != nil || server.asked.isEmpty {
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(server.asked == ["actOnCard"])
+        #expect(await soon { desk.undoable == nil && server.asked == ["actOnCard"] })
         #expect(desk.failure == nil && desk.attention?.entries.map(\.id) == ["r"])
     }
 

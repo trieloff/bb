@@ -164,12 +164,13 @@ struct OrbPlayTests {
         #expect(OrbReach.place(CGPoint(x: 150, y: 50), side: side) == [0.5, 0.5])
     }
 
-    @Test(arguments: OrbSound.allCases) func soundsShortAndQuiet(_ sound: OrbSound) {
-        let light = sound.samples(strength: 0, chance: (0.5, 0.5)), hard = sound.samples(strength: 1, chance: (0.5, 0.5))
+    @Test func soundsShortAndQuiet() {
+        let light = OrbSound.samples(strength: 0, chance: (0.5, 0.5))
+        let hard = OrbSound.samples(strength: 1, chance: (0.5, 0.5))
         #expect(Double(light.count) / OrbSound.rate < 0.2)
         #expect((hard.map(abs).max() ?? 1) <= OrbSound.peak + 0.0001 && hard.last == 0)
         func turns(_ samples: [Double]) -> Int { zip(samples, samples.dropFirst()).count { $0 * $1 < 0 } }
         #expect(turns(light) > turns(hard), "A light touch isn't higher")
-        #expect(sound.samples(strength: 0, chance: (0.1, 0.5)) != light)
+        #expect(OrbSound.samples(strength: 0, chance: (0.1, 0.5)) != light)
     }
 }

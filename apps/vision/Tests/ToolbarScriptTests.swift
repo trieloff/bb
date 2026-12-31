@@ -133,10 +133,7 @@ struct ToolbarScriptTests {
         #expect(try await page.run("result = log.join();") == "")
         try await page.run(#"history.replaceState(null, "", "/threads/thr_two");"#)
         // WebKit is in no hurry with a page nobody sees.
-        for _ in 0..<300 where try await page.run("result = log.join();") != "menu" {
-            try await Task.sleep(for: .milliseconds(100))
-        }
-        #expect(try await page.run("result = log.join();") == "menu")
+        #expect(try await soon { try await page.run("result = log.join();") == "menu" })
     }
 
     /// The app lists the sections itself, so the way up isn't needed.
