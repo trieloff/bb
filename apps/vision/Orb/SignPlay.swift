@@ -18,8 +18,9 @@ struct SignPlay {
     private(set) var drops: SignDrops
     private var told: Told
     private var last: Double
-    /// Going home for a talk, it hurries.
-    private static let haste = 2.5
+    /// Going home for a talk, it hurries, and is there after this time but for what nobody sees.
+    private static let haste = 4.0
+    static let wayHome = 0.15
 
     init(_ told: Told = Told(), at time: Double) {
         self.told = told

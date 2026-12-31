@@ -155,10 +155,62 @@ struct ThreadSignTests {
         play.wake(at: 1)
         let before = play.drops.pose(side: 108, points: 36)
         #expect(!play.isHome, "It jumps")
-        run(&play, from: 1, for: 0.4)
+        run(&play, from: 1, for: SignPlay.wayHome)
+        let icon = SignDrops(at: SignCourse(at: 0)).pose(side: 108, points: 36)
+        for (drop, home) in zip(play.drops.pose(side: 108, points: 36).drops, icon.drops) {
+            #expect(abs(drop.y - home.y) < 0.04 && abs(drop.z - home.z) < 0.04, "The talk begins before it's there")
+        }
+        run(&play, from: 1 + SignPlay.wayHome, for: 0.4)
         #expect(play.isHome && play.drops.pose(side: 108, points: 36) != before)
         play.hear(Told(threadID: "1", news: news), at: 9)
         #expect(play.course.doing == .calling && play.rate == 30, "It has to glide there from the icon")
+    }
+
+    // MARK: - What the conversation says
+
+    private func run(_ id: String, _ calls: [(String, String)]) -> String {
+        let calls = calls.map { id, state in
+            """
+            {"id":"\(id)","title":"ls","isCommand":true,"glyph":"terminal","state":"\(state)","startedAt":1,"added":0,
+             "removed":0,"hasContent":false,"ports":[],"version":"1"}
+            """
+        }
+        return """
+            {"kind":"run","id":"\(id)","startedAt":1,"isLive":true,"calls":[\(calls.joined(separator: ","))],"pictures":[]}
+            """
+    }
+
+    private func answer(_ id: String, _ text: String) -> String {
+        """
+        {"kind":"answer","id":"\(id)","startedAt":1,"text":"\(text)","attachments":{"images":[],"files":[]},
+         "isLive":true,"messageSeq":1,"seqEnd":1}
+        """
+    }
+
+    @Test func readsWhatTheAgentDoesFromTheConversation() throws {
+        let model = AppModel(
+            defaults: UserDefaults(suiteName: "ThreadSignTests")!, credentials: CredentialStore(service: "ThreadSignTests"))
+        let profile = ServerProfile(id: "p", label: "P", serverURL: URL(string: "http://127.0.0.1:9")!, mode: .direct)
+        let conversation = Conversation(threadID: "thr_a", projectID: nil, session: model.session(for: profile))
+        func news(isWorking: Bool, _ order: [String], _ rows: String...) throws -> SignCourse.News {
+            let working = isWorking ? #"{"label":"Working…","details":null,"startedAt":null}"# : "null"
+            let ids = String(decoding: try JSONEncoder().encode(order), as: UTF8.self)
+            let json = """
+                {"order":\(ids),"rows":[\(rows.joined(separator: ","))],"working":\(working),"hasOlder":false,"requests":[]}
+                """
+            conversation.show(try JSONDecoder().decode(TimelineEngine.Update.self, from: Data(json.utf8)))
+            return conversation.signNews
+        }
+        let idle = try news(isWorking: false, ["1"], run("1", [("a", "done")]))
+        var course = SignCourse(idle, at: 0)
+        course.hear(try news(isWorking: true, ["1"]), at: 1)
+        #expect(course.doing == .thinking, "The last turn's call seems to be a new one")
+        course.hear(try news(isWorking: true, ["1", "2"], run("2", [("b", "running"), ("c", "running")])), at: 2)
+        #expect(course.doing == .calling && course.calls == 2)
+        let written = try news(isWorking: true, ["1", "2", "3"], run("2", [("b", "done"), ("c", "done")]), answer("3", "Done"))
+        #expect(written == News(isWorking: true, lastCall: "c", answer: "3", written: 4))
+        // It waits for the person, or was stopped with a call under way.
+        #expect(try news(isWorking: false, ["1", "2"], run("2", [("b", "running")])).running.isEmpty)
     }
 
     /// The icon's picture takes over from the drawing, and may not jump.

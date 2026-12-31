@@ -134,6 +134,8 @@ rest it's `TalkSign`, and nothing is drawn. `Sources/Talk/ThreadSign.swift` show
   moves. A button with a style of its own and without a `Label` is shown as it is, on the same glass, if it's
   as large as one with a picture (`SignView.room`). New pictures would do, too, but on a Mac 30 a
   second take 12 % of a core, for the toolbar is laid out with each, rather than 3 %.
+- As the button is pressed the drops hurry back to the icon, and the talk begins once they're there,
+  0.15 s later. After it they set out from the icon again.
 - With Reduce Motion each state is a still.
 
 ## From the app's icon and back

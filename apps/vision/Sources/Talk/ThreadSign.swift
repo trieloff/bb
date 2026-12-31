@@ -75,21 +75,20 @@ extension Conversation {
     /// What the agent does right now. It doesn't work while it waits for the person.
     var signNews: SignCourse.News {
         var news = SignCourse.News()
-        guard working != nil else { return news }
-        news.isWorking = true
+        news.isWorking = working != nil
         for entry in entries.suffix(Self.rowsBack) {
             switch entry.row {
             case .run(let run):
-                news.running.formUnion(run.calls.lazy.filter { $0.state == .running }.map(\.id))
+                if news.isWorking { news.running.formUnion(run.calls.lazy.filter { $0.state == .running }.map(\.id)) }
                 news.lastCall = run.calls.last?.id ?? news.lastCall
-            case .activity(let activity) where activity.title.segments.contains(where: \.isLive):
+            case .activity(let activity) where news.isWorking && activity.title.segments.contains(where: \.isLive):
                 // Such as work it gave to another.
                 news.running.insert(activity.id)
                 news.lastCall = activity.id
             default: break
             }
         }
-        if case .answer(let answer) = entries.last?.row, answer.isLive {
+        if news.isWorking, case .answer(let answer) = entries.last?.row, answer.isLive {
             (news.answer, news.written) = (answer.id, answer.text.source.utf8.count)
         }
         return news
@@ -187,15 +186,17 @@ final class SignView: UIView {
         rest()
     }
 
-    /// The talk's orb comes out of the icon, so it has to be that by then.
-    func goHome() {
-        guard isOn else { return }
+    /// The talk's orb comes out of the icon, so it has to be that by then. Answers whether it's on its way.
+    func goHome() -> Bool {
+        guard isOn else { return false }
+        let isHome = canvas.isHidden
         pressed = CACurrentMediaTime()
         listen()
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.patience))
             self?.listen()
         }
+        return !isHome && !isCalm
     }
 
     private func listen() {

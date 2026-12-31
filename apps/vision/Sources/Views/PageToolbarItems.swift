@@ -45,6 +45,8 @@ private struct PluginToolbarButton: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppPlaces.self) private var places: AppPlaces?
     @State private var words = SignWords()
+    /// Whether it was pressed and its sign is on the way to the icon.
+    @State private var isBeginning = false
     let shell: WebShell
     let offered: PageToolbar.Item
     let isOnPicture: (() -> Bool)?
@@ -104,11 +106,20 @@ private struct PluginToolbarButton: View {
     }
 
     private func press() {
+        guard !isBeginning else { return }
         if item.beginsTalk {
             // What's written stays in the box, but the keyboard would lie over the talk.
             shell.composer.requestFocus(false)
             UIApplication.stopWriting()
-            shell.talk.flight.press()
+            if shell.talk.flight.press() {
+                isBeginning = true
+                Task { [item] in
+                    try? await Task.sleep(for: .seconds(SignPlay.wayHome))
+                    isBeginning = false
+                    shell.run(item)
+                }
+                return
+            }
         }
         shell.run(item)
     }

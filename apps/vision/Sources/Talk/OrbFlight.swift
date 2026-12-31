@@ -84,11 +84,13 @@ final class OrbFlight {
 
     // MARK: - Where things are
 
-    /// The button is gone as soon as the talk begins.
-    func press(at time: ContinuousClock.Instant = .now) {
+    /// The button is gone as soon as the talk begins. Answers whether its sign shows something else
+    /// and first has to be the icon, which takes `SignPlay.wayHome`.
+    @discardableResult
+    func press(at time: ContinuousClock.Instant = .now) -> Bool {
         pressed = time
         button = find() ?? button
-        for sign in signs { sign.view?.goHome() }
+        return signs.compactMap { $0.view?.goHome() }.contains(true)
     }
 
     /// A sign on a button to talk, wherever there is one.

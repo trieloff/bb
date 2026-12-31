@@ -11,6 +11,7 @@ struct SignCourse: Equatable {
         /// The calls that run.
         var running: Set<String> = []
         /// The last one there is, running or not: a short one may be over before anyone hears of it.
+        /// It's known at rest, too, or the last turn's would seem to be a new one as the next begins.
         var lastCall: String?
         /// The answer being written, and how long it is by now.
         var answer: String?
@@ -64,7 +65,7 @@ struct SignCourse: Equatable {
         guard next != news else { return }
         let before = news
         news = next
-        let isNew = next.lastCall != nil && next.lastCall != before.lastCall
+        let isNew = next.isWorking && next.lastCall != nil && next.lastCall != before.lastCall
         if isNew || !next.running.subtracting(before.running).isEmpty {
             begun += 1
             called = now
