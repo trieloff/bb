@@ -47,7 +47,7 @@ struct ThreadControls: ToolbarContent {
     }
 }
 
-/// Shows the details, and has them where they're neither a column nor a sheet.
+/// Shows the details. On Apple Vision Pro it has them where they're neither a column nor a sheet.
 struct DetailsButton: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
@@ -61,18 +61,21 @@ struct DetailsButton: View {
         }
         .keyboardShortcut("i", modifiers: [.command, .option])
         .accessibilityIdentifier("details")
-        .presentsPopover(isPresented: isOpen) { DetailsPanel(shell: shell) }
+        #if os(visionOS)
+            .presentsPopover(isPresented: isOpen) { DetailsPanel(shell: shell) }
+        #endif
     }
 
-    private var isOpen: Binding<Bool> {
-        Binding {
-            places.showsDetails && !places.isStacked && !places.hasRoomForDetails
-                && !places.hasFloatingSidebars
-                && places.isOnShow(in: tab)
-        } set: { isShown in
-            if !isShown, !places.isStacked, !places.hasRoomForDetails {
-                places.showsDetails = false
+    #if os(visionOS)
+        private var isOpen: Binding<Bool> {
+            Binding {
+                places.showsDetails && !places.isStacked && !places.hasRoomForDetails
+                    && places.isOnShow(in: tab)
+            } set: { isShown in
+                if !isShown, !places.isStacked, !places.hasRoomForDetails {
+                    places.showsDetails = false
+                }
             }
         }
-    }
+    #endif
 }

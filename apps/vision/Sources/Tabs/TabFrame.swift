@@ -58,6 +58,9 @@ struct TabFrame<Items: View, Front: View>: View {
     private var stack: some View {
         NavigationStack(path: path(after: 0)) {
             list
+                #if os(iOS)
+                    .modifier(KeepsEnd(isCovered: !places.path(in: tab).isEmpty))
+                #endif
                 .modifier(ListControls(shell: shell, tab: tab))
                 .navigationDestination(for: ThreadReference.self, destination: pane)
         }

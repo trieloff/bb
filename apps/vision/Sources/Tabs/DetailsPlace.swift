@@ -25,9 +25,10 @@ struct DetailsPlace: ViewModifier {
                 #if os(visionOS)
                     beside(content)
                 #else
-                    // `DetailsButton` has them in a popover. A column would take the
-                    // bar beside the camera of an iPhone Duo from the thread.
-                    content
+                    // A column would take the bar beside the camera of an iPhone Duo from the
+                    // thread. A popover would open beside the camera, and upright that leaves
+                    // it a strip.
+                    content.overlay { DetailsCard(shell: shell, isOnShow: isOnShow) }
                 #endif
             }
         }
@@ -96,6 +97,46 @@ struct DetailsPlace: ViewModifier {
     #endif
 }
 
+#if os(iOS)
+    /// The details over the thread of an open iPhone Duo, as wide as an iPad's. Standing like a
+    /// laptop, they keep to the upper half.
+    private struct DetailsCard: View {
+        @Environment(AppPlaces.self) private var places
+        let shell: WebShell
+        let isOnShow: Bool
+        @State private var fold: Fold?
+
+        var body: some View {
+            let isShown = isOnShow && places.listPlace != nil && places.showsDetails
+            GeometryReader { proxy in
+                ZStack {
+                    if isShown { SidebarVeil { places.showsDetails = false } }
+                    // Below the tabs it would be out of reach.
+                    FloatingCard(
+                        edge: .trailing, isShown: isShown,
+                        width: isMaximized ? proxy.size.width - 2 * FloatingRoom.margin : FloatingRoom.sidebar,
+                        edges: []
+                    ) {
+                        if let thread = places.thread, places.listPlace != nil {
+                            RightSidebar(shell: shell, thread: thread)
+                        } else {
+                            Color.clear
+                        }
+                    }
+                }
+                .frame(height: fold.map { $0.frame.minY })
+            }
+            .allowsHitTesting(isShown)
+            .animation(.unlessStill(.snappy), value: isShown)
+            .onFoldChange { fold = $0?.direction == .across ? $0 : nil }
+        }
+
+        private var isMaximized: Bool {
+            places.thread.map { shell.side.room(for: $0).isMaximized } == true
+        }
+    }
+#endif
+
 /// Has the app show what the page opens in its own panel.
 struct TakesPanel: ViewModifier {
     let shell: WebShell
@@ -116,14 +157,13 @@ struct DetailsPanel: View {
 
     var body: some View {
         if let thread = places.thread {
-            let isMaximized = shell.side.room(for: thread).isMaximized
+            #if os(visionOS)
+                let isMaximized = shell.side.room(for: thread).isMaximized
+            #endif
             RightSidebar(shell: shell, thread: thread)
                 #if os(visionOS)
                     .frame(width: isMaximized ? 1000 : 480, height: isMaximized ? 860 : 780)
                 #else
-                    // The size of a popover, which takes no more than there is. A sheet
-                    // has its own.
-                    .frame(idealWidth: isMaximized ? 1400 : 380, idealHeight: isMaximized ? 1400 : 640)
                     // Its cards are white, and so is a sheet once it's all the way up.
                     .background {
                         Ground()
