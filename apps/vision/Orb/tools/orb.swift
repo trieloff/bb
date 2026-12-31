@@ -4,6 +4,7 @@
 //   orb watch . <dir>    writes the watch's pictures (watch.swift)
 //   orb sign . <dir>     writes the sign of the button to talk (sign.swift)
 //   orb sound . <file>   writes what a touch sounds like: light, middling and hard, twice each
+//   orb song . <file>    writes what a talk sounds like that connects for 4 s, and then one can speak
 //   orb maps . <dir>     writes what OrbPaint needs to put a subject into those frames without the GPU
 //   orb check .          seams, steps, edges, sizes and times
 import CoreGraphics
@@ -28,6 +29,20 @@ struct Tool {
                 OrbSound.samples(strength: $0.0, chance: ($0.1, 1 - $0.1)) + pause
             }
             return try OrbSound.wave(all).write(to: URL(fileURLWithPath: words[3]))
+        }
+        if words[1] == "song" {
+            let tape = OrbSongTape()
+            tape.load(hum: OrbSong.own.hum(), tone: OrbSong.own.tone())
+            func played(_ seconds: Double) -> [Double] {
+                var out = [Float](repeating: 0, count: Int(seconds * OrbSong.rate))
+                out.withUnsafeMutableBufferPointer { tape.play(into: $0) }
+                return out.map(Double.init)
+            }
+            tape.hum()
+            let first = played(4)
+            tape.ring()
+            return try OrbSound.wave(first + played(OrbSong.toneLength + 0.4), rate: OrbSong.rate)
+                .write(to: URL(fileURLWithPath: words[3]))
         }
         let shader = try String(contentsOf: code.appending(path: "orb.shader"), encoding: .utf8)
         let renderer = try OrbRenderer(spec: spec, shader: shader)

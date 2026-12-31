@@ -990,6 +990,13 @@ the talk goes on whatever the app shows.
   it the view scrolls. It draws more often only while it moves. The sound is in the app's own session,
   which mixes and keeps still with the phone on silent, and isn't played in the Simulator. With Reduce
   Motion a touch only changes its light.
+- What connects for more than half a second is heard, and so is the moment the person is (`OrbCues`): on
+  the page that's `listening`, as the plugin opens the microphone before it connects, and the voice service
+  takes what it hears from then on. With the microphone off, the tone waits for it, and once bb speaks
+  there's none. After a break it's the same again. `TalkSinger` plays them beside the page, in a queue of
+  its own, so that nothing waits for it; on Apple Vision Pro they come from the orb (`OrbChime`), and in
+  the car and on the watch from the line itself (`LineSound`), whose microphone doesn't hear them then.
+  The watch also taps the wrist. As bb's voice, they're heard with the phone on silent.
 - `OrbAbout` reads what the talk is about, once for a window, and leaves it in `PageTalk.mirrored`
   for every orb: the metal mirrors the thread's pictures, or its drawing, in its colours. About no
   thread, or one of another server than the one in view, it has the icon's light.

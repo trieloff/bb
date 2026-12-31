@@ -79,6 +79,8 @@ targets:
             OrbSubject.swift,
             OrbPlay.swift,
             OrbSound.swift,
+            OrbSong.swift,
+            OrbCues.swift,
           ]
       # The same drops on the button to talk, which do what the thread does.
       - path: Orb
@@ -89,7 +91,7 @@ targets:
         includes: [OrbBody.metal, OrbBody.swift, OrbLook.swift]
         destinationFilters: [visionOS]
       - path: Orb
-        includes: [OrbPaint.swift]
+        includes: [OrbPaint.swift, OrbSongTape.swift]
         destinationFilters: [iOS]
       # Only for the tests, which can't look into the widgets.
       - path: Widgets
@@ -222,7 +224,14 @@ targets:
       - Watch/Assets.xcassets
       # What the talk's orb says, and its pictures, both made by Orb/tools.
       - path: Orb
-        includes: [OrbState.swift, OrbOrder.swift]
+        includes:
+          [
+            OrbState.swift,
+            OrbOrder.swift,
+            OrbSong.swift,
+            OrbSongTape.swift,
+            OrbCues.swift,
+          ]
       - Watch/Orb
       - Resources/AppIcon.icon
       - path: Sources/Shell/VoiceRecorder.swift

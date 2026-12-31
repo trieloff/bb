@@ -33,10 +33,28 @@ extension AVAudioSession {
     /// that mixes and keeps still with the phone on silent, so it never interrupts nor lowers what's
     /// heard. False if something else in the app listens or plays, which keeps it as it has it.
     func allowsTouch() -> Bool {
+        if isTalks { return true }
         guard [.ambient, .soloAmbient].contains(category) else { return false }
         if category != .ambient { try? setCategory(.ambient) }
         return true
     }
+
+    /// The same for the sounds of a talk (`TalkSinger`). As bb itself, they're heard with the phone on
+    /// silent and while it's locked, too.
+    func allowsTalk() -> Bool {
+        #if os(visionOS)
+            return allowsTouch()
+        #else
+            if isTalks { return true }
+            guard [.ambient, .soloAmbient].contains(category) else { return false }
+            return (try? setCategory(.playback, options: .mixWithOthers)) != nil
+        #endif
+    }
+
+    func leavesTalk() { if isTalks { try? setCategory(.ambient) } }
+
+    /// Whatever else plays doesn't mix.
+    private var isTalks: Bool { category == .playback && categoryOptions.contains(.mixWithOthers) }
 }
 
 #if !os(visionOS)
