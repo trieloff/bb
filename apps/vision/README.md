@@ -959,21 +959,57 @@ the talk goes on whatever the app shows.
   and goes behind the ground (`PageTalk.showsFull`). From the bar the orb goes back alone. The
   orb's places are free meanwhile. It turns round wherever it is, and is gone after 2.5 s whatever
   happens. The system says where the button is (`frame(ofBarButton:)`), and on a Mac the click.
-  With Reduce Motion, and on Apple Vision Pro, it becomes the orb where it's shown.
+  With Reduce Motion it becomes the orb where it's shown.
 - Opened for a talk by Siri, Shortcuts or the Action button, the app shows the talk right away
   (`PageTalk.expect`), with the icon over it that becomes the orb. The page starts the call as soon
   as it can. If it can't within 20 seconds, or you hang up before, the talk is gone again.
+- The orb in the full view shows the person's voice as ripples from the edge to the middle. For that
+  the plugin's `setLevels` may have a `wave`: 32 numbers from -1 to 1, each the strongest of its part
+  of what the microphone heard since the last call, the oldest first. Without it the level has to do.
+- One can touch and spin that orb (`OrbTouch`, `OrbPlay`): what begins on it is the orb's, and beside
+  it the view scrolls. It draws more often only while it moves. The sound is in the app's own session,
+  which mixes and keeps still with the phone on silent, and isn't played in the Simulator. With Reduce
+  Motion a touch only changes its light.
 - `OrbAbout` reads what the talk is about, once for a window, and leaves it in `PageTalk.mirrored`
   for every orb: the metal mirrors the thread's pictures, or its drawing, in its colours. About no
   thread, or one of another server than the one in view, it has the icon's light.
 - `TalkStage` puts the full view, `TalkView`, where the device has room for it. On Apple
-  Vision Pro that's a window of its own (`TalkWindow.swift`), to put anywhere in the room.
-  visionOS forgets that place once the talk is over and the window is gone. What's on its card
-  opens in the main window.
+  Vision Pro that's the orb itself, [in the room](#the-orb-in-the-room). What's on its card opens
+  in the main window.
 - Each talk says which device it's on (`Device.current`, and the car in CarPlay), and the voice
   leaves out what can only be done on others. An older plugin leaves nothing out.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
   answer given there is sent as from the inbox, and the voice is told.
+
+### The orb in the room
+
+On Apple Vision Pro a talk has no window. The orb is a thing in the room, 26 cm across, with the
+room in its metal. `Sources/Vision` has it, and [Orb](Orb/README.md) how it gets its body.
+
+- **In the room, or beside other apps.** An immersive space hides all other apps' windows. So a
+  button puts the orb into a volume beside them, and another one back. The next talk opens where
+  the last one was. The talk goes on in the volume if the space can't open or the system closes it,
+  as with the Digital Crown. `OrbHousing` decides, `OrbHost` opens and closes.
+- **Its place** (`OrbPlace.start`) is beside the window the talk begins in, so that the thread stays
+  readable. A bar below moves it, as under any window, and with both hands on the orb it gets
+  larger or smaller. From then on that's its place, also for the next talk if it's at hand:
+  `OrbWorld` keeps an anchor there, for which visionOS asks no permission. Holding the Digital
+  Crown brings it back beside the window.
+- **Hands on it.** A tap or a finger dents it where it's touched, with a wave and a sound from the
+  orb's own place. A drag spins it, and it finds back. The numbers are `OrbPlay`'s, as on the iPhone.
+  With Reduce Motion a touch only changes its light.
+- **There and back** (`OrbJourney`): the icon's two drops come out of the bar with the button, and
+  meet where it hangs. Only RealityKit says where a window is in the room, and only while the space
+  is open, so `OrbWindow` has an empty scene in it.
+- **Around it** (`OrbParts`) stand what was said last, the buttons, and the card or all that was
+  said. In a volume they're ornaments, so nothing is cut off at its edges.
+- **Its light** falls on tables and walls from visionOS 27 on, in the thread's colour.
+- **Drawn only as needed** (`OrbPace`): at the display's rate while it's quick, less often while it
+  only breathes, coarser from far or when the device is hot, and not at all while it's still or away.
+- **With Reduce Motion** it stands still, and fades from one state to the next.
+- The voice comes from the window that has the page. WebKit puts a page's sound where its window
+  is, whatever the app asks of its own audio session. To hear it from the orb, the page would
+  have to live in the orb's scene.
 
 ## On the Mac
 
@@ -1446,8 +1482,12 @@ half a minute at most. It only ever reads, so a thread stays unread and its "New
 is where it was. Whatever leads to a thread has `readiesThread`.
 
 As a thread opens, only the entries that show are made (`RowSight.first`); the others are as
-much room as they're guessed to take until there's time to make each once and see. Even that takes longer than a
-press may, so on a Mac `ThreadStage` keeps the messages of the two threads left last laid out,
+much room as they're guessed to take until there's time to make each once and see. `RowRuler` guesses from the
+words, the width of the column and the size of the text, and `RowHeights` remembers what each turned out to be.
+What's learned far from view changes the length of the thread, which one sees by the system's scroll bar. So an
+entry keeps the room it was given until all are known and the bar is gone, and then they settle in one step.
+That bar is a view in the content: whoever moves the content by `bounds` has to have it follow
+(`ScrollKeeper.move`). Even to make what shows takes longer than a press may, so on a Mac `ThreadStage` keeps the messages of the two threads left last laid out,
 and lays out up to three more ahead: the one the pointer rests on, then those first in line.
 They're behind the one on show, unseen, and made entry by entry while the person neither
 scrolls nor types. `Conversation.waits` tells what's in them to hold back: no page of an agent's runs
@@ -1511,6 +1551,21 @@ apart, by the ending, the type or the `kind` the Decisions plugin gives.
 
 Where nothing can move, as in the car, there's a film's still or the sign of what it is.
 
+## Recordings
+
+A link to a wav, mp3, m4a, aac, caf, aiff or flac file that stands alone in its paragraph or list
+item is a player (`Sources/Recordings`). One among other words or in a table stays a link, with its
+player below the answer. A message's attachments have the same row. On cards and in surfaces it's
+a link.
+
+- `RecordingPlayer` belongs to no view, so it goes on while its row is let go of. It stops when the
+  person leaves the thread, the app goes to the background or somebody talks with bb.
+- `SoundTurn` has the device's sound: one recording or film at a time. Whatever else is to be heard
+  takes its turn there.
+- They load as films do. `Wave` measures one once, off the main thread, and `Stills` keeps that.
+- `RecordingRow.height` is what `RowRuler` goes by: change a row's paddings only there.
+- In a simulator they play without a sound.
+
 ## Diagrams
 
 Agents write [FMC](http://www.fmc-modeling.org) diagrams in Graphviz's language, in a code block
@@ -1527,6 +1582,9 @@ fonts, and tells the plugin how wide each sign is that occurs, so that all words
   view is painted anew for each size once a finger rests, over a rough one of all. A
   `CATiledLayer` did that at first, but its thread commits what else has changed in the app, and
   UIKit ended the app as the keyboard came.
+- It moves by itself only to bring a part that's picked into what the keyboard leaves in view.
+  Once the person moves it, it stays there until another part is picked, whatever the bars, the
+  window or the next diagram do (`DiagramBoard.taken`).
 - A tap finds the smallest node there, else the nearest line within a finger's reach, else the
   frame around it (`Diagram.part`). What's written on it is kept until it's sent, across launches
   too (`DiagramNotes`), and goes out as one message through the plugin (`annotate`).
@@ -1832,6 +1890,9 @@ What waits has its sign, colour and spoken word from `Attention.Entry.Kind`. A q
 on yellow everywhere. That yellow is a ground and no colour for words, so a sign gets its colour
 with `signed(in:)`, and words beside it have `inWriting`. Checks that run have a darker orange,
 `checksRunning`, and breathe.
+
+What moves on and on is an animation of its layer, never one of SwiftUI's: that takes along all that's laid
+out anew inside of it, and a ring slid to its place. `Pulsing` has what breathes.
 
 A ring is a progress bar and nothing else: checks, test results and snoozes, from
 `ProgressSign`. `NewsSign` is the one dot for news, blue on plain ground and white on a colour.

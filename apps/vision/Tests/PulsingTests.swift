@@ -7,20 +7,23 @@ import UIKit
 @MainActor
 struct PulsingTests {
     @Observable
-    final class Above {
-        var height = 40.0
+    final class Row {
+        /// What's above it, further down than the system blurs the edge.
+        var above = 140.0
+        var side = 20.0
     }
 
     private struct Rows: View {
-        let above: Above
+        let row: Row
 
         var body: some View {
             ScrollView {
                 VStack(spacing: 0) {
-                    Color.white.frame(height: above.height)
-                    Color.red.frame(height: 20).modifier(Pulsing(isOn: true))
+                    Color.white.frame(height: row.above)
+                    Color.red.frame(width: row.side, height: row.side).modifier(Pulsing(isOn: true))
                     Color.white.frame(height: 1000)
                 }
+                .frame(maxWidth: .infinity)
             }
             .background(.white)
             .ignoresSafeArea()
@@ -28,31 +31,39 @@ struct PulsingTests {
     }
 
     /// The rows of a thread learn how high they are bit by bit. What breathes below them
-    /// once drifted all over its card.
+    /// once drifted all over its card, and later still slid and grew if its own size changed, as
+    /// that of a ring does with the words around it.
     @Test(.enabled(if: !UIAccessibility.isReduceMotionEnabled))
     func goesAlongWithItsRowAtOnce() async throws {
         let staged = try StagedWindow(size: CGSize(width: 100, height: 400))
-        let above = Above()
-        staged.window.rootViewController = UIHostingController(rootView: Rows(above: above))
+        let row = Row()
+        staged.window.rootViewController = UIHostingController(rootView: Rows(row: row))
         staged.window.isHidden = false
-        #expect(await soon { Self.top(in: staged.window).map { Self.isNear($0, 40) } == true })
+        #expect(await soon { Self.look(at: staged.window).map { Self.isNear($0.red, 140..<160) } == true })
 
-        above.height = 240
-        var tops: [Int] = []
-        let end = ContinuousClock.now + .milliseconds(700)
-        while ContinuousClock.now < end {
+        (row.above, row.side) = (240, 60)
+        var places: [Range<Int>] = []
+        var shades: Set<UInt8> = []
+        // A busy Mac takes half a second for one look.
+        let start = ContinuousClock.now
+        while ContinuousClock.now < start + .milliseconds(1500) || shades.count < 4 && ContinuousClock.now < start + .seconds(30) {
             try await Task.sleep(for: .milliseconds(30))
-            if let top = Self.top(in: staged.window) { tops.append(top) }
+            guard let look = Self.look(at: staged.window) else { continue }
+            places.append(look.red)
+            shades.insert(look.shade)
         }
-        #expect(tops.last.map { Self.isNear($0, 240) } == true)
-        #expect(tops.allSatisfy { Self.isNear($0, 40) || Self.isNear($0, 240) }, "It glides: \(tops)")
+        #expect(places.last.map { Self.isNear($0, 240..<300) } == true)
+        #expect(places.allSatisfy { Self.isNear($0, 140..<160) || Self.isNear($0, 240..<300) }, "It glides: \(places)")
+        #expect(shades.count > 3, "It doesn't breathe: \(shades)")
     }
 
-    /// The edge may be drawn half a point off.
-    private static func isNear(_ top: Int, _ place: Int) -> Bool { abs(top - place) <= 1 }
+    /// An edge may be drawn half a point off.
+    private static func isNear(_ red: Range<Int>, _ place: Range<Int>) -> Bool {
+        abs(red.lowerBound - place.lowerBound) <= 1 && abs(red.upperBound - place.upperBound) <= 1
+    }
 
-    /// Where the red begins, as it's on the screen right now.
-    private static func top(in window: UIWindow) -> Int? {
+    /// Where the red is, as it's on the screen right now, and how much white shows through it.
+    private static func look(at window: UIWindow) -> (red: Range<Int>, shade: UInt8)? {
         let (width, height) = (Int(window.bounds.width), Int(window.bounds.height))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -71,9 +82,9 @@ struct PulsingTests {
             return true
         }
         guard isDrawn else { return nil }
-        return (0..<height).first { y in
-            let start = (y * width + width / 2) * 4
-            return pixels[start] > 200 && pixels[start + 1] < 200
-        }
+        let green = (0..<height).map { pixels[($0 * width + width / 2) * 4 + 1] }
+        guard let first = green.firstIndex(where: { $0 < 200 }), let last = green.lastIndex(where: { $0 < 200 })
+        else { return nil }
+        return (first..<last + 1, green[(first + last) / 2])
     }
 }

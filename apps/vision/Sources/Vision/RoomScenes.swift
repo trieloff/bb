@@ -39,16 +39,27 @@ struct RoomScenes: Scene {
         // In front of it, the question's answers would be out of reach.
         .opensBesideTheMainWindow()
 
-        WindowGroup("Talk", id: WindowID.talk, for: RoomKey.self) { _ in
-            TalkWindow()
+        // The orb of a talk: in the room by itself, or beside other apps.
+        ImmersiveSpace(id: WindowID.orb) {
+            OrbSpace()
                 #if DEBUG
                     .modifier(Rehearsed())
                 #endif
                 .environment(model)
         }
-        // It has the talk's own ground.
-        .windowStyle(.plain)
-        .defaultSize(width: 430, height: 820)
+        .immersionStyle(selection: .constant(.mixed), in: .mixed)
+        // Whoever has a landscape around them keeps it.
+        .immersiveEnvironmentBehavior(.coexist)
+
+        WindowGroup("Talk", id: WindowID.talk, for: RoomKey.self) { _ in
+            OrbVolume()
+                #if DEBUG
+                    .modifier(Rehearsed())
+                #endif
+                .environment(model)
+        }
+        .windowStyle(.volumetric)
+        .defaultSize(OrbVolume.size, in: .meters)
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
         .opensBesideTheMainWindow()

@@ -11,6 +11,8 @@ struct MessageText: Equatable, Sendable {
         case table(Table)
         /// One, or several next to each other.
         case pictures([Picture])
+        /// One that stands alone, or several below each other.
+        case recordings([Recording])
         /// One to show live.
         case page(AgentPage)
         /// The start of one that isn't all there.
@@ -39,13 +41,18 @@ struct MessageText: Equatable, Sendable {
     let source: String
     let blocks: [Block]
     private(set) var links: [Link] = []
+    /// Those among other words, whose players are below it.
+    private(set) var linkedRecordings: [Recording] = []
 
     /// `keepsBreaks` is for what a person wrote, where a new line means one.
     init(_ source: String, keepsBreaks: Bool = false) {
         self.source = source
-        let parser = MessageTextParser(keepsBreaks: keepsBreaks)
+        let parser = MessageTextParser(keepsBreaks: keepsBreaks, hasPlayers: true)
         blocks = parser.parse(source)
         if source.contains("://") { links = Self.links(in: blocks) }
+        if source.contains("](") || source.contains("://") {
+            linkedRecordings = Self.linkedRecordings(in: blocks)
+        }
     }
 
     /// A whole file, where `picture` says what the address of a picture means.
@@ -96,6 +103,7 @@ struct MessageText: Equatable, Sendable {
                 case .code(_, let code): [code]
                 case .quote(let blocks): words(blocks)
                 case .list(let items): items.flatMap { words($0.blocks) }
+                case .recordings(let recordings): recordings.map(\.name)
                 default: []
                 }
             }
@@ -328,11 +336,13 @@ private struct MessageTextParser {
     let keepsBreaks: Bool
     /// Whether it's only words, with nothing of its own in them.
     var isInSurface = false
+    /// Whether a link to a recording that stands alone is one to play. Elsewhere it's a link.
+    var hasPlayers = false
     /// What Foundation doesn't tell of the tables.
     private var marks: TableMarks?
 
-    init(keepsBreaks: Bool, isInSurface: Bool = false) {
-        (self.keepsBreaks, self.isInSurface) = (keepsBreaks, isInSurface)
+    init(keepsBreaks: Bool, isInSurface: Bool = false, hasPlayers: Bool = false) {
+        (self.keepsBreaks, self.isInSurface, self.hasPlayers) = (keepsBreaks, isInSurface, hasPlayers)
     }
 
     private struct Run {
@@ -440,18 +450,30 @@ private struct MessageTextParser {
             case .thematicBreak: [.rule]
             case .blockQuote: [.quote(blocks(group, depth: depth + 1))]
             case .orderedList: [.list(items(group, depth: depth + 1, isOrdered: true))]
-            case .unorderedList: [.list(items(group, depth: depth + 1, isOrdered: false))]
+            case .unorderedList: [Self.players(items(group, depth: depth + 1, isOrdered: false))]
             case .table(let columns): [.table(table(group, depth: depth + 1, columns))]
             default: paragraph(group)
             }
         })
     }
 
-    /// Has pictures that follow one another stand side by side.
+    /// A list of nothing but recordings needs no marks.
+    private static func players(_ items: [MessageText.Item]) -> Block {
+        let recordings = items.compactMap { item -> [Recording]? in
+            guard item.marker == .bullet, item.blocks.count == 1, case .recordings(let all) = item.blocks[0]
+            else { return nil }
+            return all
+        }
+        return recordings.count == items.count ? .recordings(recordings.flatMap(\.self)) : .list(items)
+    }
+
+    /// Has pictures that follow one another stand side by side, and recordings close together.
     private func joined(_ blocks: [Block]) -> [Block] {
         blocks.reduce(into: []) { blocks, block in
             if case .pictures(let more) = block, case .pictures(let known) = blocks.last {
                 blocks[blocks.count - 1] = .pictures(known + more)
+            } else if case .recordings(let more) = block, case .recordings(let known) = blocks.last {
+                blocks[blocks.count - 1] = .recordings(known + more)
             } else {
                 blocks.append(block)
             }
@@ -525,7 +547,9 @@ private struct MessageTextParser {
                     }
                 }
                 let text = inline(part.element)
-                if text.characters.contains(where: { !$0.isWhitespace }) {
+                if hasPlayers, let recording = Recording(alone: text) {
+                    blocks.append(.recordings([recording]))
+                } else if text.characters.contains(where: { !$0.isWhitespace }) {
                     blocks.append(.paragraph(text))
                 }
             }

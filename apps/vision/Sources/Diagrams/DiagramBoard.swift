@@ -32,7 +32,7 @@ struct DiagramBoardView: UIViewRepresentable {
     let rest, clear: UIEdgeInsets
     let hand: DiagramHand
     let onPick: (DiagramPick?) -> Void
-    /// Whether it's looked at more closely than it fits.
+    /// Whether somebody has gone closer, or elsewhere in it.
     let onZoom: (Bool) -> Void
 
     func makeUIView(context: Context) -> DiagramBoard {
@@ -75,12 +75,32 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
     private var diagram: Diagram?
     private var look: DiagramLook?
     private var pick: DiagramPick?
+    /// What's picked, by its name: in the next diagram the same part may have another number.
+    private var picked: DiagramNotes.Note.ID?
     private var marks: [DiagramMark] = []
     private var (rest, clear) = (UIEdgeInsets.zero, UIEdgeInsets.zero)
     /// The room it was fitted into last.
     private var room = CGRect.zero
-    private var wasCloser = false
+    private var wasAway = false
+    /// Whether all of it shows, and nobody has moved it since.
+    private var isHome = true
+    /// Whether what's picked is kept in view as the keyboard comes. Only until the person moves it.
+    private var follows = false
+    private var needsReveal = false
+    /// What was in the middle before the window began to change, until it's moved again.
+    private var held: Outlook?
+    /// Whether it's moved from here. Any other move is the person's.
+    private var isOwn = false
+    private var animator: UIViewPropertyAnimator?
+    /// Whether all of it is to show once the last finger is off.
+    private var wantsAll = false
     private var painting: Task<Void, Never>?
+
+    /// A point of the diagram's plane in the middle, at that size.
+    private struct Outlook {
+        var point: CGPoint
+        let scale: Double
+    }
 
     /// Free beside it while all of it shows, and for the row below it.
     private static let (margin, row) = (20.0, 64.0)
@@ -100,7 +120,7 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
         scroll.contentInsetAdjustmentBehavior = .never
         scroll.backgroundColor = .clear
         scroll.scrollsToTop = false
-        scroll.isCloser = { [weak self] in self?.isCloser == true }
+        scroll.isAway = { [weak self] in self.map { $0.isAway || $0.pick != nil } ?? false }
         addSubview(scroll)
         scroll.addSubview(sheet)
         sheet.addSubview(rough)
@@ -112,7 +132,9 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
         twice.numberOfTapsRequired = 2
         let once = UITapGestureRecognizer(target: self, action: #selector(tapOnce))
         once.require(toFail: twice)
-        [twice, once].forEach(addGestureRecognizer)
+        let touch = Touch(target: nil, action: nil)
+        touch.act = { [weak self] in self?.touched() }
+        [twice, once, touch].forEach(addGestureRecognizer)
     }
 
     @available(*, unavailable)
@@ -123,16 +145,24 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
     func show(_ diagram: Diagram, _ look: DiagramLook) {
         guard diagram != self.diagram || look != self.look else { return }
         let isSameSize = diagram.box.size == self.diagram?.box.size
+        if !isSameSize { stop() }
+        let last = isHome || room.isEmpty ? nil : held ?? middle
         (self.diagram, self.look) = (diagram, look)
         backgroundColor = UIColor(cgColor: look.ink.colour(.paper))
         if !isSameSize {
-            scroll.zoomScale = 1
-            sheet.frame = CGRect(origin: .zero, size: diagram.box.size)
-            scroll.contentSize = diagram.box.size
-            rough.frame = sheet.bounds
-            (rough.image, sharp.image) = (nil, nil)
-            room = .zero
-            setNeedsLayout()
+            own {
+                (scroll.minimumZoomScale, scroll.maximumZoomScale) = (1, 1)
+                scroll.zoomScale = 1
+                sheet.frame = CGRect(origin: .zero, size: diagram.box.size)
+                scroll.contentSize = diagram.box.size
+            }
+            if let last {
+                fit()
+                lookAgain(as: last)
+            } else {
+                (room, isHome) = (.zero, true)
+                setNeedsLayout()
+            }
         }
         paint()
         refreshElements()
@@ -150,6 +180,8 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
             let picture = await diagram.picture(in: diagram.box.size, scale: scale, look)
             guard !Task.isCancelled, let self else { return }
             rough.image = picture
+            // A picture has whole pixels, which may be a bit more than there's to see.
+            rough.frame = CGRect(origin: .zero, size: picture.size)
             // That of another look, or of another diagram, goes with it.
             if sharpness == nil { sharp.image = nil }
             sharpen()
@@ -168,6 +200,8 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
         if let sharpness, abs(sharpness.scale - scale) < 0.001, sharpness.box.insetBy(dx: -0.5, dy: -0.5).contains(seen) { return }
         var box = seen.insetBy(dx: -seen.width / 3, dy: -seen.height / 3).intersection(sheet.bounds)
         if box.width * box.height * scale * scale > Self.mostPixels { box = seen }
+        // On whole pixels, so that it lies exactly on the rough one.
+        box.origin = CGPoint(x: (box.minX * scale).rounded(.down) / scale, y: (box.minY * scale).rounded(.down) / scale)
         sharpening = Task { [weak self] in
             let picture = await diagram.picture(
                 of: box.offsetBy(dx: diagram.box.minX, dy: diagram.box.minY), scale: scale, look)
@@ -175,17 +209,26 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
             sharpening = nil
             sharpness = (box, scale)
             sharp.image = picture
-            sharp.frame = box
+            sharp.frame = CGRect(origin: box.origin, size: picture.size)
             sharpen()
         }
     }
 
     func light(_ pick: DiagramPick?, _ marks: [DiagramMark]) {
         guard pick != self.pick || marks != self.marks else { return }
-        let isAnother = pick != self.pick
-        (self.pick, self.marks) = (pick, marks)
+        let picked = pick.flatMap { box(of: $0) == nil ? nil : diagram?.id(of: $0) }
+        let isAnother = picked != self.picked
+        (self.pick, self.picked, self.marks) = (pick, picked, marks)
         colour()
-        if isAnother { reveal() }
+        guard isAnother else { return }
+        follows = picked != nil
+        if follows {
+            (needsReveal, held) = (true, nil)
+            setNeedsLayout()
+        } else if isHome, !room.isEmpty {
+            // Back from where the keyboard had it.
+            showAll(animated: true)
+        }
     }
 
     private func colour() {
@@ -278,70 +321,158 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
     // MARK: - Around and closer
 
     private var isCloser: Bool { scroll.zoomScale > scroll.minimumZoomScale * 1.01 }
+    /// Whether a move is for looking around in it.
+    private var isAway: Bool { isCloser || !isHome }
 
     func lay(rest: UIEdgeInsets, clear: UIEdgeInsets) {
-        if rest != self.rest {
-            self.rest = rest
-            setNeedsLayout()
-        }
-        guard clear != self.clear else { return }
-        self.clear = clear
-        reveal()
+        guard rest != self.rest || clear != self.clear else { return }
+        if clear != self.clear { needsReveal = true }
+        (self.rest, self.clear) = (rest, clear)
+        setNeedsLayout()
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard let diagram, bounds.width > 0, bounds.height > 0 else { return }
+        guard diagram != nil, bounds.width > 0, bounds.height > 0 else { return }
         let next = bounds.inset(by: rest).inset(
             by: UIEdgeInsets(top: Self.margin, left: Self.margin, bottom: Self.margin + Self.row, right: Self.margin))
-        guard next != room || scroll.frame != bounds, next.width > 20, next.height > 20 else { return }
-        let wasWhole = room.isEmpty || !isCloser
-        scroll.frame = bounds
-        room = next
-        let fit = min(next.width / diagram.box.width, next.height / diagram.box.height, Self.largest)
+        guard next.width > 20, next.height > 20 else { return }
+        if next != room || scroll.frame != bounds {
+            stop()
+            let isResized = scroll.frame.size != bounds.size
+            let last = isHome || room.isEmpty ? nil : held ?? middle
+            room = next
+            own {
+                scroll.frame = bounds
+                fit()
+                // Whatever is in it can come to the middle.
+                scroll.contentInset = UIEdgeInsets(
+                    top: bounds.height / 2, left: bounds.width / 2, bottom: bounds.height / 2, right: bounds.width / 2)
+            }
+            // A bar that comes or goes isn't a reason to move what somebody looks at.
+            if let last {
+                if isResized {
+                    lookAgain(as: last)
+                    held = last
+                }
+            } else {
+                showAll(animated: false)
+                needsReveal = true
+            }
+            place()
+        }
+        if needsReveal {
+            needsReveal = false
+            if follows { reveal() }
+        }
+    }
+
+    private func fit() {
+        guard let diagram, !room.isEmpty else { return }
+        let fit = min(room.width / diagram.box.width, room.height / diagram.box.height, Self.largest)
         (scroll.minimumZoomScale, scroll.maximumZoomScale) = (fit, max(fit * 6, 5))
-        // Whatever is in it can come to the middle.
-        scroll.contentInset = UIEdgeInsets(
-            top: bounds.height / 2, left: bounds.width / 2, bottom: bounds.height / 2, right: bounds.width / 2)
-        if wasWhole { showAll(animated: false) } else { place() }
+    }
+
+    /// What's in the middle now.
+    private var middle: Outlook? {
+        guard let diagram else { return nil }
+        let point = scroll.convert(scroll.bounds.middle, to: sheet)
+        return Outlook(
+            point: CGPoint(x: point.x + diagram.box.minX, y: point.y + diagram.box.minY), scale: scroll.zoomScale)
+    }
+
+    /// About the same as before, in a window or a diagram of another size.
+    private func lookAgain(as last: Outlook) {
+        guard let diagram else { return }
+        let scale = min(scroll.maximumZoomScale, last.scale)
+        guard scale > scroll.minimumZoomScale * 1.01 else {
+            return put(scroll.minimumZoomScale, sheet.bounds.middle, at: room.middle)
+        }
+        let point = CGPoint(
+            x: min(max(last.point.x - diagram.box.minX, 0), diagram.box.width),
+            y: min(max(last.point.y - diagram.box.minY, 0), diagram.box.height))
+        put(scale, point, at: bounds.middle)
     }
 
     func showAll(animated: Bool) {
+        isHome = true
         move(to: scroll.minimumZoomScale, sheet.bounds.middle, at: room.middle, animated: animated)
     }
 
     func zoom(by factor: Double) {
+        stop()
         let middle = bounds.inset(by: clear).middle
         let scale = min(scroll.maximumZoomScale, scroll.zoomScale * factor)
+        taken()
         guard scale > scroll.minimumZoomScale * 1.01 else { return showAll(animated: true) }
         move(to: scale, convert(middle, to: sheet), at: middle, animated: true)
     }
 
-    /// Has a point of the sheet at one of the screen, at that size.
-    private func move(to scale: Double, _ point: CGPoint, at place: CGPoint, animated: Bool) {
-        let change = { [self] in
-            scroll.zoomScale = scale
-            scroll.contentOffset = CGPoint(x: point.x * scale - place.x, y: point.y * scale - place.y)
-            tellZoom()
-            self.place()
-        }
-        if animated, !UIAccessibility.isReduceMotionEnabled {
-            UIView.animate(withDuration: 0.3, delay: 0, options: [.curveEaseInOut, .allowUserInteraction], animations: change) {
-                [weak self] _ in self?.colour()
-            }
-        } else {
-            change()
-            colour()
-        }
+    /// Whatever isn't the person's own move goes through here.
+    private func own(_ change: () -> Void) {
+        let was = isOwn
+        isOwn = true
+        change()
+        isOwn = was
     }
 
-    /// Brings what a note is about into what the keyboard leaves in view, and all back after it.
-    private func reveal() {
-        guard !room.isEmpty else { return }
-        guard let pick, let box = box(of: pick) else {
-            if !isCloser { showAll(animated: true) }
-            return
+    /// Has a point of the sheet at one of the screen, at that size.
+    private func put(_ scale: Double, _ point: CGPoint, at place: CGPoint) {
+        own {
+            scroll.zoomScale = scale
+            scroll.contentOffset = CGPoint(x: point.x * scale - place.x, y: point.y * scale - place.y)
         }
+        tellZoom()
+        self.place()
+    }
+
+    private func move(to scale: Double, _ point: CGPoint, at place: CGPoint, animated: Bool) {
+        stop()
+        held = nil
+        guard animated, !UIAccessibility.isReduceMotionEnabled else {
+            put(scale, point, at: place)
+            return colour()
+        }
+        let animator = UIViewPropertyAnimator(duration: 0.3, curve: .easeInOut) { [self] in put(scale, point, at: place) }
+        animator.addCompletion { [weak self] _ in
+            self?.animator = nil
+            self?.colour()
+        }
+        self.animator = animator
+        animator.startAnimation()
+    }
+
+    /// Ends a move of its own where it is.
+    private func stop() {
+        guard let animator else { return }
+        self.animator = nil
+        own {
+            animator.stopAnimation(true)
+            // That has gone ahead to where the move was to end.
+            let offset = scroll.contentOffset
+            scroll.contentSize = sheet.frame.size
+            scroll.contentOffset = offset
+        }
+        place()
+        colour()
+    }
+
+    /// The person has it now: nothing moves it until another part is picked.
+    private func taken() {
+        (follows, isHome, held) = (false, false, nil)
+        tellZoom()
+    }
+
+    private func touched() {
+        guard animator != nil else { return }
+        stop()
+        taken()
+    }
+
+    /// Brings what a note is about into what the keyboard leaves in view.
+    private func reveal() {
+        guard !room.isEmpty, let pick, let box = box(of: pick) else { return }
+        stop()
         let (own, free) = (onScreen(box), bounds.inset(by: clear).insetBy(dx: 12, dy: 12))
         guard free.width > 0, free.height > 0, !free.contains(own) else { return }
         func shift(_ from: Double, _ to: Double, _ low: Double, _ high: Double) -> Double {
@@ -349,19 +480,39 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
             if to - from > high - low { return from - low }
             return from < low ? from - low : to > high ? to - high : 0
         }
-        let offset = CGPoint(
-            x: scroll.contentOffset.x + shift(own.minX, own.maxX, free.minX, free.maxX),
-            y: scroll.contentOffset.y + shift(own.minY, own.maxY, free.minY, free.maxY))
-        scroll.setContentOffset(offset, animated: !UIAccessibility.isReduceMotionEnabled)
+        let place = CGPoint(
+            x: own.minX - shift(own.minX, own.maxX, free.minX, free.maxX),
+            y: own.minY - shift(own.minY, own.maxY, free.minY, free.maxY))
+        move(to: scroll.zoomScale, convert(own.origin, to: sheet), at: place, animated: true)
     }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { sheet }
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        stop()
+        taken()
+    }
+
+    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
+        stop()
+        taken()
+        wantsAll = false
+    }
+
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        if !isOwn {
+            stop()
+            taken()
+        }
         place()
         sharpen()
     }
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        if !isOwn {
+            stop()
+            taken()
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         glow.lineWidth = 3 / scroll.zoomScale
@@ -372,14 +523,24 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
         colour()
+        wantsAll = !isCloser
+        showsAllOnceFree()
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { showsAllOnceFree() }
+
+    /// One of two fingers may still be down, and moves it.
+    private func showsAllOnceFree() {
+        guard wantsAll, !scroll.isDragging || scroll.isDecelerating else { return }
+        wantsAll = false
         if !isCloser { showAll(animated: true) }
     }
 
     private func tellZoom() {
-        guard wasCloser != isCloser else { return }
-        wasCloser = isCloser
+        guard wasAway != isAway else { return }
+        wasAway = isAway
         // SwiftUI may be asking for this very change.
-        Task { [onZoom, wasCloser] in onZoom(wasCloser) }
+        Task { [onZoom, wasAway] in onZoom(wasAway) }
     }
 
     // MARK: - Fingers
@@ -400,6 +561,8 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
     @objc private func tapOnce(_ gesture: UITapGestureRecognizer) { onPick(pick(at: gesture.location(in: self))) }
 
     @objc private func tapTwice(_ gesture: UITapGestureRecognizer) {
+        stop()
+        taken()
         guard !isCloser else { return showAll(animated: true) }
         let point = gesture.location(in: self)
         move(
@@ -457,16 +620,26 @@ final class DiagramBoard: UIView, UIScrollViewDelegate {
     }
 }
 
-/// Moves around only when there's more than fits: until then a move is for what's around it, such
+/// Moves around only once somebody has gone closer or writes a note: until then a move is for what's around it, such
 /// as to put it away. On a Mac nothing is put away so.
 private final class Around: UIScrollView {
-    var isCloser: () -> Bool = { true }
+    var isAway: () -> Bool = { true }
 
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         #if !targetEnvironment(macCatalyst)
-            if gesture === panGestureRecognizer, !isCloser() { return false }
+            if gesture === panGestureRecognizer, !isAway() { return false }
         #endif
         return super.gestureRecognizerShouldBegin(gesture)
+    }
+}
+
+/// Says that a finger is down, and leaves it to the others.
+private final class Touch: UIGestureRecognizer {
+    var act: () -> Void = {}
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        act()
+        state = .failed
     }
 }
 

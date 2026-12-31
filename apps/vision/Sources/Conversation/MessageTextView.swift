@@ -141,6 +141,8 @@ private struct MessageBlock: View {
         case .pictures(let pictures):
             PictureStrip(
                 pictures: pictures.enumerated().map { .init(source: $1.source, label: $1.alt, id: "\($0)") })
+        case .recordings(let recordings):
+            RecordingRows(recordings: recordings)
         case .page(let page):
             AgentPageView(page: page).id(page)
         case .unfinishedPage(let source):
@@ -297,7 +299,7 @@ private struct MessageList: View {
                     MessageBlocks(blocks: item.blocks, spacing: Space.within)
                         .environment(\.threadColumn, column.inset(by: hangs ? 0 : indent))
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: item.hasPlayer ? .contain : .combine)
             }
         }
         .padding(.leading, hangs ? -indent : 0)
@@ -313,6 +315,10 @@ private struct MessageList: View {
                 .accessibilityLabel(isDone ? "Done" : "To do")
         }
     }
+}
+
+extension MessageText.Item {
+    fileprivate var hasPlayer: Bool { blocks.contains { if case .recordings = $0 { true } else { false } } }
 }
 
 extension MessageText.Item.Marker {

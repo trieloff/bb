@@ -11,6 +11,10 @@ struct TalkSubject: View {
     let shell: WebShell
     /// The compact one goes without the answers.
     var size = AttentionCard.Size.regular
+    /// Whether it says how things are while it's about nothing.
+    var showsCalm = true
+    /// Whether the pictures of a question are there to be shown.
+    var showsPictures = true
     /// How high the pictures of a question may be.
     var picturesHeight = 150.0
     @State private var request: DecisionRequest?
@@ -29,7 +33,7 @@ struct TalkSubject: View {
                     stop: .one(entry), water: board.water(of: .one(entry)), size: size,
                     open: { open(entry.threadID) })
                 if size != .compact {
-                    if let question = entry.questionPictures {
+                    if showsPictures, let question = entry.questionPictures {
                         WideQuestionGallery(board: board, question: question, most: picturesHeight)
                             .environment(\.soundingShell, shell)
                     }
@@ -43,7 +47,7 @@ struct TalkSubject: View {
                         title: thread.title, detail: board.standing(of: thread).spoken, isLink: true)
                 }
                 .buttonStyle(.plain)
-            } else if let attention {
+            } else if showsCalm, let attention {
                 TalkCalmCard(
                     title: attention.calm,
                     detail: attention.stops.isEmpty

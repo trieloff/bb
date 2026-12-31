@@ -78,9 +78,9 @@ struct TitleLine: View {
     var isQuiet = false
 
     #if os(visionOS)
-        private nonisolated static let height = Reach.hand
+        nonisolated static let height = Reach.hand
     #else
-        private nonisolated static let height = 34.0
+        nonisolated static let height = 34.0
     #endif
 
     /// What's free above and below its words.
@@ -151,24 +151,6 @@ private struct NoteText: View {
                 if removed > 0 { Text(verbatim: "−\(removed)").foregroundStyle(.red) }
             }
             .monospacedDigit()
-        }
-    }
-}
-
-/// Breathes while something goes on.
-struct Pulsing: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    let isOn: Bool
-
-    func body(content: Content) -> some View {
-        if isOn, !reducesMotion {
-            content.phaseAnimator([1, 0.45]) { view, opacity in
-                view.opacity(opacity)
-            } animation: { _ in .easeInOut(duration: 0.9) }
-            // Or it would glide after its row whenever something above that grows.
-            .geometryGroup()
-        } else {
-            content
         }
     }
 }

@@ -45,10 +45,14 @@ struct DiagramCanvas: View {
         .background { Color.clear.onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { clear = $0 } }
         .safeAreaInset(edge: .bottom, spacing: 0) { row }
         .background {
-            Color.clear.ignoresSafeArea(.keyboard)
+            // Read within what ignores the keyboard: around it the keyboard would count.
+            Color.clear
                 .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { rest = $0 }
+                .ignoresSafeArea(.keyboard)
         }
         .background { keys }
+        // The bar goes and comes as one moves around, and all would move with it.
+        .keepsRoomForBar()
         .toolbar { buttons }
         .onChange(of: isClose || pick != nil) { onHold($1) }
         .onChange(of: diagram) { if pick == nil { picked = nil } }
@@ -131,6 +135,7 @@ struct DiagramCanvas: View {
                     .accessibilityIdentifier("note-done")
             }
             .padding(.leading, 16)
+            .floats(in: .rect(cornerRadius: InboxSize.target / 2, style: .continuous))
             WordsField(
                 prompt: "Note",
                 text: Binding { notes.comment(on: id, at: place) } set: { notes.write($0, on: id, at: place) },

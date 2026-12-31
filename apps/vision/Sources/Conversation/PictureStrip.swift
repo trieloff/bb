@@ -74,7 +74,7 @@ extension Conversation {
         return still
     }
 
-    private func stillKey(_ source: String) -> Stills.Key {
+    func stillKey(_ source: String) -> Stills.Key {
         .init(profileID: session.profile.id, name: "\(threadID) \(source)")
     }
 
