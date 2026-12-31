@@ -22,6 +22,7 @@ struct ListHeading<Trailing: View>: View {
                 Text(count, format: .number)
                     .font(.subheadline)
                     .monospacedDigit()
+                    .modifier(Rolls(value: count))
                     .foregroundStyle(Shade.softWords)
                     .accessibilityHidden(true)
             }

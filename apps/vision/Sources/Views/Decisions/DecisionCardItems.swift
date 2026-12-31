@@ -26,7 +26,10 @@ struct DecisionCardItems: View {
                 NextStep(item: item, isBusy: isBusy(item), passing: passing(item)) { act($0, item) }
             }
             let ends = card.items(.loose)
-            if hasHeadings, !ends.isEmpty { heading(Word.forYou(ends.count { $0.state == .open })) }
+            if hasHeadings, !ends.isEmpty {
+                let count = ends.count { $0.state == .open }
+                heading(Word.forYou(count)).modifier(Rolls(value: count))
+            }
             ForEach(ends) { item in
                 LooseEnd(item: item, passing: passing(item)) { act($0, item) }
             }

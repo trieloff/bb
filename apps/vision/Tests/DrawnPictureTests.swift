@@ -17,6 +17,30 @@ struct DrawnPictureTests {
             """.utf8)
     }
 
+    /// One that comes back into view, or with its thread, is there from the first frame, and doesn't fade.
+    @Test func remembersPicturesForTheSizeTheyWereDrawnIn() {
+        let memory = PictureMemory(most: 1 << 20)
+        let file = URL(filePath: "/pictures/home.png")
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { $0.fill(.infinite) }
+        #expect(memory[file, 660] == nil)
+        memory[file, 660] = picture
+        #expect(memory[file, 660] === picture && memory[file, 440] == nil)
+        #expect(memory[URL(filePath: "/pictures/cart.png"), 660] == nil)
+        #expect(PictureCard.fades(knowing: nil))
+        #expect(!PictureCard.fades(knowing: .there(file, shape: 1)) && !PictureCard.fades(knowing: .waits(nil)))
+    }
+
+    @Test func takesOneOfARowAtATime() {
+        var leaving = Leaving()
+        var gone = 0
+        let now = ContinuousClock.now
+        leaving.leave(at: now) { gone += 1 }
+        leaving.leave(at: now + .seconds(0.2)) { gone += 1 }
+        #expect(gone == 1, "The second tap took what had only just got there")
+        leaving.leave(at: now + .seconds(0.5)) { gone += 1 }
+        #expect(gone == 2)
+    }
+
     @Test func drawsOne() async throws {
         let data = svg(#"width="200" height="100""#)
         #expect(DrawnPicture.isDrawing(data))

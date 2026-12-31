@@ -99,6 +99,8 @@ struct MessageBox: View {
                     if !content.isWriting, let news, !news.signs.isEmpty {
                         if content.isThere { hairline }
                         BoxSigns(news: news) { lifted = $0 }
+                            // Another thread has its own numbers, at once.
+                            .id(place)
                             .padding(3)
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
@@ -464,15 +466,17 @@ private struct AttachmentStrip: View {
     /// The one the person looks at.
     @State private var file: URL?
     @State private var show = PictureShow()
+    @State private var leaving = Leaving()
 
     var body: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 2) {
                 ForEach(composer.attachments) { attachment in
                     tile(attachment).modifier(
-                        Removable(name: attachment.name) { composer.remove(attachment) }
+                        Removable(name: attachment.name) { leaving.leave { composer.remove(attachment) } }
                     )
                     .task { await composer.loadPicture(of: attachment) }
+                    .transition(Leaving.fade)
                 }
                 ForEach(composer.uploads) { upload in
                     face(upload.name, upload.picture)
@@ -481,7 +485,8 @@ private struct AttachmentStrip: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Attaching \(upload.name)")
                         .accessibilityIdentifier("incoming")
-                        .modifier(Removable(name: upload.name) { composer.remove(upload) })
+                        .modifier(Removable(name: upload.name) { leaving.leave { composer.remove(upload) } })
+                        .transition(Leaving.fade)
                 }
             }
             .padding(.horizontal, 14)

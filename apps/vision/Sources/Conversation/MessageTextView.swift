@@ -405,7 +405,7 @@ struct CopyButton: View {
         .hoverEffect()
         .sensoryFeedback(.success, trigger: isDone) { _, isDone in isDone }
         .task(id: isDone) {
-            guard isDone, (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
+            guard isDone, (try? await Task.sleep(for: CodeTouches.time)) != nil else { return }
             isDone = false
         }
     }
