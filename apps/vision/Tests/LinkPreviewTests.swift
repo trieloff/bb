@@ -190,11 +190,12 @@ struct PostShotTests {
         let photo = "<div style='overflow: hidden; width: 300px; height: 130px'><div style='margin-top: -20px'>"
         let post = "\(Self.face("mira"))<p>Done.</p>\(photo)\(Self.photo)</div></div>"
         let html = "<!doctype html><head></head><article>\(post)</article>"
+        let turn = await PageTurn()
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 550, height: 1200))
         let staged = try Staged(view)
         view.loadHTMLString(html, baseURL: nil)
         let taken = await PageCamera.postShot(of: view, atMost: .seconds(30))
-        withExtendedLifetime(staged) {}
+        withExtendedLifetime((staged, turn)) {}
         let shot = try #require(taken)
         #expect(abs(shot.photo.size.width - 298) < 2, "\(shot.photo.size)")
         #expect(abs(shot.photo.size.height - 128) < 2, "\(shot.photo.size)")
