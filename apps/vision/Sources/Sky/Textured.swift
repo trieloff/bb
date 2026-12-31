@@ -13,6 +13,7 @@ struct Textured<Plain: View>: View {
     var tiles: [SkyArt.Tile] = []
     @ViewBuilder let plain: Plain
     @State private var drawn: Drawn?
+    @State private var sight = DrawingLine.Sight()
 
     private struct Need: Equatable {
         var art: TextureArt
@@ -49,13 +50,14 @@ struct Textured<Plain: View>: View {
         .clipped()
         .animation(.easeOut(duration: 0.15), value: image == nil)
         .accessibilityHidden(true)
+        .tells(sight)
         .task(id: need) {
             // Before the window is laid out it's not known how much the bars take.
             guard size.width >= 1, size.height >= 1 else { return }
             if drawn?.need.isLike(need) == true, drawn?.need != need {
                 do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
             }
-            guard let image = await model.board.covers.drawn(need.art, need.tiles), !Task.isCancelled
+            guard let image = await model.board.covers.drawn(need.art, need.tiles, for: sight), !Task.isCancelled
             else { return }
             drawn = Drawn(need: need, image: image)
         }
@@ -76,7 +78,7 @@ struct Textured<Plain: View>: View {
         #endif
         var art = TextureArt(
             texture: nil, place: place, hue: colours.hue, isDark: isDark, isOnGlass: isOnGlass, size: size,
-            scale: scale)
+            scale: DrawingLine.scale(scale))
         art.take(drawing, isPlain: contrast == .increased)
         return art
     }

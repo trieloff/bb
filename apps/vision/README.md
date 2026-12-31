@@ -1714,9 +1714,12 @@ the a2ui plugin's, in its `spec/README.md`.
 - A drawing's largest texture is also at the edge of the thread's pictures and, ever weaker, in
   the first 150 points behind the messages (`ThreadGround`). Ask `ThreadBoard.drawing(of:)`, or
   `ThreadLook.drawing` outside of the app. `TextureArt` draws each once at whole pixels, off the
-  main thread, and `Textured` shows it; until then there's the plain colour. Nothing is drawn
-  again while one scrolls. All but the first three leave a picture as it is and only make its lower
-  edge, as in pieces it couldn't be told any more.
+  main thread, and `Textured` shows it; until then there's the plain colour. `DrawingLine` has at
+  most four drawn at a time, what's in view first. They aren't kept over a restart: all of a start
+  take a quarter of a second of one core. A debug build needs 40 times as long, so UI tests have
+  them coarser, unless you pass `--animated`. Nothing is drawn again while one scrolls. All but the
+  first three leave a picture as it is and only make its lower edge, as in pieces it couldn't be
+  told any more.
 - A pattern is a function from a place to its colour (`Paint`). `Brush` has what they're painted
   with, `PatternsOfPieces.swift`, `PatternsOfTiles.swift` and `PatternsOfLines.swift` have the
   patterns, and `Mixture.swift` puts them together. Take the tones from the brush, also the

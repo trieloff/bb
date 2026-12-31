@@ -20,6 +20,7 @@ struct ThreadTile: View {
     /// What goes on in it, small at its corner.
     var sign: TileSign?
     @State private var made: Made?
+    @State private var sight = DrawingLine.Sight()
 
     enum Look: Hashable, Sendable {
         /// By its hash.
@@ -75,6 +76,7 @@ struct ThreadTile: View {
             }
         }
         .accessibilityHidden(true)
+        .tells(sight)
         .task(id: need) { await make(need, cover, side) }
     }
 
@@ -93,15 +95,15 @@ struct ThreadTile: View {
         #endif
         let art = TextureArt.tile(
             model.board.drawing(of: id), isPlain: contrast == .increased, hue: cover.hue, isDark: isDark,
-            side: side, scale: displayScale)
+            side: side, scale: DrawingLine.scale(displayScale))
         return Need(look: .drawing(art), side: side, scale: displayScale)
     }
 
     private func make(_ need: Need, _ cover: Cover, _ side: Double) async {
-        var image = await model.board.covers.thumbnail(need)
+        var image = await model.board.covers.thumbnail(need, for: sight)
         if image == nil, !Task.isCancelled, case .picture = need.look {
             // Its picture may be gone from the server, or out of reach.
-            image = await model.board.covers.thumbnail(drawing(cover, side))
+            image = await model.board.covers.thumbnail(drawing(cover, side), for: sight)
         }
         guard !Task.isCancelled else { return }
         if image == nil {

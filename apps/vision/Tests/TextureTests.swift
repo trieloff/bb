@@ -136,6 +136,60 @@ struct TextureTests {
         }
     }
 
+    /// Whatever makes the drawing quicker has to leave it as it is.
+    @Test("Each texture is the same to the pixel as before", arguments: Texture.allCases)
+    func staysAsItWas(texture: Texture) throws {
+        var hash: UInt64 = 14_695_981_039_346_656_037
+        for (place, isDark) in [(TextureArt.Place.tile, false), (.open, true), (.band(bar: 20), false), (.ground, false)] {
+            var art = art(texture, place, isDark: isDark, CGSize(width: 40, height: 30), scale: 1.5)
+            (art.outline, art.seed) = (.arch, 4711)
+            let bytes = try #require(art.image()?.dataProvider?.data) as Data
+            for byte in bytes { hash = (hash ^ UInt64(byte)) &* 1_099_511_628_211 }
+        }
+        #expect(String(hash, radix: 16) == Self.known[texture])
+    }
+
+    private static let known: [Texture: String] = [
+        .grain: "2e9c2df9bef4af23",
+        .print: "a5d36ffab1a024db",
+        .ribs: "2126c1b9b5c1ada",
+        .paper: "b7d298d5f00a521e",
+        .wash: "d21c62a3ff52db14",
+        .chalk: "75cf0fe7367296bd",
+        .mosaic: "9fc95973b5c91e8e",
+        .facets: "7be159f42aa2ed87",
+        .knit: "e469585b29635840",
+        .cutouts: "3193b3e8662b61cd",
+        .quarters: "f3acb71908a9f27c",
+        .feathers: "2f7c7d5aeb908971",
+        .rust: "c76400133f7cf399",
+        .stones: "6b701dfb34974b92",
+        .scales: "b7fc8b7bdcff9fd0",
+        .scallops: "f5f3cf78ee7a58eb",
+        .punched: "a7d71ab7a0cb1823",
+        .marbled: "b82bd6e0945f4f0a",
+        .boxes: "ba07e43fe8e43cf2",
+        .cubes: "62bc3c14fbb1110e",
+        .craquelure: "3bdd2768e7948389",
+        .flames: "eec4e945eef92bd6",
+        .tartan: "b30b234db7a1a617",
+        .squares: "72e92a24b36fee09",
+        .seeds: "f0fc0f967f74a73d",
+        .bars: "4ce773bf10f89d71",
+        .garnets: "7597b3b8da583eea",
+        .logCabin: "9db3de01d4d665e1",
+        .waves: "e966d436b591468d",
+        .stars: "af1edc4fb568661f",
+        .flowers: "375ea3ac7be3412b",
+        .points: "2971ff87934db28c",
+        .terrazzo: "5d971385686b64df",
+        .marquetry: "b30571cf9aaa6d1f",
+        .discs: "d9adb52c73f75b5c",
+        .pearls: "7d6a5f2d641cabdf",
+        .rubble: "eae82f0c1b79370",
+        .bulge: "b2b8f7eefb07bc80",
+    ]
+
     @Test("Words are legible on every spot of the ground", arguments: Texture.allCases, [false, true])
     func isLegible(texture: Texture, isDark: Bool) throws {
         // The ground's own tones are the same for all patterns.
