@@ -31,7 +31,7 @@ struct NewProjectSheet: View {
                     found
                 }
             }
-            .overlay { if folders.machines.isEmpty, folders.problem == nil { ProgressView() } }
+            .overlay { if folders.machines.isEmpty, folders.problem == nil { PatientProgress() } }
             .navigationTitle("New project")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -122,7 +122,7 @@ private struct FolderPage: View {
                     ContentUnavailableView("No folders", systemImage: "folder")
                 }
             } else {
-                ProgressView()
+                PatientProgress()
             }
         }
         .navigationTitle(title)

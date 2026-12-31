@@ -231,7 +231,7 @@ struct PinGrid: View {
         func move(to place: Int) {
             var order = ids.filter { $0 != id }
             order.insert(id, at: min(place, order.count))
-            withAnimation(.unlessStill(.snappy)) { model.board.pin(id, in: order) }
+            withAnimation(.unlessStill()) { model.board.pin(id, in: order) }
             guard let place = order.firstIndex(of: id) else { return }
             AccessibilityNotification.Announcement("\(place + 1) of \(order.count)").post()
         }
@@ -409,6 +409,6 @@ private struct PinButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         // What's drawn on a card may reach beyond it.
         configuration.label.allowsHitTesting(false).contentShape(CardOutline())
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .givesWay(configuration.isPressed)
     }
 }

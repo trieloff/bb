@@ -232,7 +232,7 @@ struct ProjectChips: View {
             .buttonStyle(.plain)
             // One chosen in the menu may be out of view.
             .onChange(of: start.projectID, initial: true) { _, id in
-                Task { withAnimation(.unlessStill()) { row.scrollTo(id) } }
+                Task { withAnimation(.unlessStill(.large)) { row.scrollTo(id) } }
             }
         }
         // Before the lists are there, none has been used.
@@ -512,7 +512,7 @@ private struct BranchPicker: View {
             }
             .overlay {
                 if branches == nil {
-                    ProgressView()
+                    PatientProgress()
                 } else if branches?.isEmpty == true, !query.isEmpty {
                     ContentUnavailableView.search(text: query)
                 }

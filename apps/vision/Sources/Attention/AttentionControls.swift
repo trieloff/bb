@@ -48,7 +48,7 @@ private struct ChoiceRowStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(isMain ? Shade(.white) : .words)
             .background(isMain ? .suggestion : Shade.paper, in: shape)
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .givesWay(configuration.isPressed)
             #if os(visionOS)
                 .contentShape(.hoverEffect, shape)
                 .hoverEffect()
@@ -87,7 +87,7 @@ struct AttentionButtonStyle: ButtonStyle {
             .padding(.horizontal, 13)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: height)
             .background(ground ?? (isMain ? tone.mainGround : tone.otherGround), in: .capsule)
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .givesWay(configuration.isPressed)
             .contentShape(.rect.inset(by: min(0, (height - reach) / 2)))
             #if os(visionOS)
                 .contentShape(.hoverEffect, .capsule)

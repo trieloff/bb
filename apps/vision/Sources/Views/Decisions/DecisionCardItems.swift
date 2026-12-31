@@ -311,7 +311,7 @@ private struct PictureTile: View {
                 } else if isMissing {
                     Text("Picture unavailable").font(.caption).foregroundStyle(Shade.softWords)
                 } else {
-                    ProgressView()
+                    PatientProgress()
                 }
             }
             .background(.quaternary)

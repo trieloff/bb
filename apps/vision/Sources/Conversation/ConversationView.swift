@@ -249,9 +249,9 @@ struct ConversationView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, 12 + lift)
-                .animation(.unlessStill(.snappy(duration: 0.2)), value: lift > 0)
+                .animation(.unlessStill(), value: lift > 0)
                 // Not further out: the messages would move along, as they do while a thread opens.
-                .animation(.unlessStill(.snappy(duration: 0.2)), value: isAtEnd)
+                .animation(.unlessStill(), value: isAtEnd)
             }
         }
         .overlay {
@@ -314,16 +314,6 @@ private struct Presence: View {
         Color.clear.allowsHitTesting(false)
             .task(id: waits) { if !waits { await action() } }
             .onChange(of: waits) { _, waits in onChange(waits) }
-    }
-}
-
-/// Only shows once it takes long enough to wonder.
-private struct PatientProgress: View {
-    @State private var isLong = false
-
-    var body: some View {
-        ProgressView().opacity(isLong ? 1 : 0)
-            .task { if (try? await Task.sleep(for: .milliseconds(500))) != nil { isLong = true } }
     }
 }
 
@@ -559,7 +549,7 @@ private struct Remark: View {
                     }
             }
         }
-        .animation(.easeOut(duration: 0.2), value: conversation.remark)
+        .animation(.swap, value: conversation.remark)
     }
 }
 

@@ -106,7 +106,7 @@ struct MessageBox: View {
                 .modifier(BoxGround(isSolid: news?.head?.isPanel == true || content.isAsk))
                 .background { BoxMark() }
                 .animation(
-                    isHere && !reducesMotion ? .snappy(duration: 0.25) : nil,
+                    isHere && !reducesMotion ? .place : nil,
                     value: Shape(
                         head: news?.head?.id, ask: content.askID, isWriting: content.isWriting,
                         hasAttached: composer.showsAttached))

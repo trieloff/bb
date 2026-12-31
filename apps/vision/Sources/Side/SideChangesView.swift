@@ -8,7 +8,7 @@ struct SideChangesView: View {
         let changes = room.changes
         Group {
             switch changes.phase {
-            case .loading: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .loading: PatientProgress().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .failed(let detail):
                 ContentUnavailableView(
                     "Can’t read the changes", systemImage: "exclamationmark.triangle",
@@ -124,7 +124,7 @@ struct SideChangeView: View {
                 nothing("Too long to show")
             } else {
                 switch room.changes.patches[file.key] {
-                case nil: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                case nil: PatientProgress().frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .failed(let detail): nothing(detail)
                 case .lines(let lines, _) where lines.isEmpty:
                     nothing(file.previousPath.map { "Renamed from \($0)" } ?? "Empty")

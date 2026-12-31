@@ -535,7 +535,8 @@ struct HeaderButtonStyle: ButtonStyle {
             .frame(maxWidth: isRound ? nil : .infinity)
             .frame(width: isRound ? side : nil, height: side)
             .background(ground, in: .capsule)
-            .opacity(!isEnabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
+            .opacity(isEnabled ? 1 : 0.45)
+            .givesWay(configuration.isPressed)
             .contentShape(.capsule)
             .lightsUp(in: .capsule)
     }
@@ -612,7 +613,7 @@ struct CoverPicture: View {
                 picture
             }
         }
-        .animation(.easeOut(duration: 0.15), value: image == nil)
+        .animation(.quick, value: image == nil)
         .task(id: hash) {
             // The picture's long side is larger than its place's.
             let side = min(900, max(size.width, size.height) * scale * 1.5)

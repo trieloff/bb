@@ -1867,6 +1867,23 @@ once large. The rest is the system's, and what's done all day has none.
 | What the person sent                                                 | The end of the thread glides up with it (`ScrollKeeper.glide`)                    |
 | A thread beside its list, the palette, back and forward              | At once                                                                           |
 
+What moves in place takes one of four times, by what it does (`Tempo.swift`). Name one of them instead
+of a number or one of SwiftUI's own:
+
+| Name       | Takes  | For                                                                                |
+| ---------- | ------ | ---------------------------------------------------------------------------------- |
+| `quick`    | 0.15 s | What leaves, a button let go, a small picture that has come                        |
+| `swap`     | 0.2 s  | One thing in the place of another: signs, words, colours, all that only fades      |
+| `place`    | 0.25 s | What comes in, folds, grows or takes another place; `unlessStill()` without a name |
+| `large`    | 0.35 s | A panel, a column, a header, a list that goes to another place by itself           |
+| `patience` | 0.3 s  | How long anything takes before it says so                                          |
+
+- What follows a finger, the orb and its talk, the water, and what's the system's have times of their own.
+- A button of our own gives way with `givesWay`: at once, and back in `quick`.
+- What takes its time by itself has `PatientProgress`, which only shows after `patience`. What someone
+  tapped answers there instead.
+- The arrow beside what opens in place turns (`Turns`). In a thread only the arrow does: what opens is
+  there at once.
 - What grew goes back to where the small one is by then, or fades if that's out of sight.
 - What comes in place of something else (`ComesIn`) is there for a finger from the start, and only
   drawn on its way. What it replaces is gone at once, so nothing hangs on an animation's end.

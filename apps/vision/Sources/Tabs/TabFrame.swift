@@ -104,12 +104,12 @@ struct TabFrame<Items: View, Front: View>: View {
             }
             // Up behind a tab bar at the top, or that's white over the list.
             .ignoresSafeArea(.container, edges: .top)
-            .onFoldChange { next in withAnimation(.unlessStill()) { fold = next } }
+            .onFoldChange { next in withAnimation(.unlessStill(.large)) { fold = next } }
             .onChange(of: places.pose, initial: true) { before, pose in arrange(for: pose, after: before) }
             // The system shows the column whenever an iPhone Duo opens, so it
             // takes more than hiding it once.
             .onChange(of: isDesk && places.showsList) { _, isInTheWay in
-                if isInTheWay { Task { withAnimation(.unlessStill()) { places.showsList = false } } }
+                if isInTheWay { Task { withAnimation(.unlessStill(.large)) { places.showsList = false } } }
             }
             // The keyboard would lie over it.
             .onChange(of: places.coversThread && places.showsList) { _, isOver in
@@ -160,7 +160,7 @@ struct TabFrame<Items: View, Front: View>: View {
         /// A fold down the middle suits a list on one side and the thread on the
         /// other.
         private func arrange(for pose: Fold.Direction?, after before: Fold.Direction?) {
-            withAnimation(.unlessStill()) {
+            withAnimation(.unlessStill(.large)) {
                 if before == nil { flatList = places.keepsList }
                 switch pose {
                 case .upright: places.keepsList = true

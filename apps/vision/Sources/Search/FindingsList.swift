@@ -87,7 +87,7 @@ struct FindingsList: View {
             } header: {
                 SearchHeading(title: kind.title, count: items.isEmpty ? nil : found?.count) {
                     if part.isLooking {
-                        ProgressView().controlSize(.small)
+                        PatientProgress().controlSize(.small)
                             .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                             .accessibilityLabel("Searching \(kind.title)")
                     }

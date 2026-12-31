@@ -4,7 +4,7 @@ import UIKit
 extension Animation {
     /// For what moves across the screen: with Reduce Motion it's there at once.
     @MainActor
-    static func unlessStill(_ animation: Animation = .default) -> Animation? {
+    static func unlessStill(_ animation: Animation = .place) -> Animation? {
         UIAccessibility.isReduceMotionEnabled ? nil : animation
     }
 }
