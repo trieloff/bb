@@ -107,7 +107,8 @@ struct BoxNews {
                 subjects.append(.entry(entry, count: entries.count, hasFailed: hasFailed))
             }
             if let (thread, until) = shell.snoozed { subjects.append(.asleep(thread, until: until)) }
-            if entries.isEmpty, let card = shell.card, card.isOpen { subjects.append(.card(card)) }
+            let isAskedBelow = shell.waiting.contains { $0.id == shell.talk.askedBelow }
+            if entries.isEmpty, !isAskedBelow, let card = shell.card, card.isOpen { subjects.append(.card(card)) }
         } else if TalkBar.isOn(shell) {
             subjects.append(.talk)
         }
@@ -266,10 +267,11 @@ extension WebShell {
     private var board: ThreadBoard { model.board }
 
     /// What waits here. What the thread's agent asks in the message box's place
-    /// needs no line above it.
+    /// needs no line above it, nor does what the talk asks below the fold.
     fileprivate var shownEntries: [Attention.Entry] {
         let isAsking = ask != nil && askEntry == nil
         return waiting.filter { entry in
+            if entry.id == talk.askedBelow { return false }
             if isAsking, entry.threadID == thread?.threadID, case .interaction = entry.source {
                 return false
             }
@@ -368,7 +370,7 @@ extension BoxNews {
 
     private func openTalk() {
         shell.composer.requestFocus(false)
-        withAnimation(.unlessStill(.snappy)) { shell.talk.isFull = true }
+        shell.talk.show(full: true)
     }
 
     /// How far a snooze is, for a ring in place of its sign.

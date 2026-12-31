@@ -17,6 +17,8 @@ struct TalkSubject: View {
     var showsPictures = true
     /// How high the pictures of a question may be.
     var picturesHeight = 150.0
+    /// Whether the talk has the flat half of a folded iPhone Duo, with the app above it.
+    var isBelow = false
     @State private var request: DecisionRequest?
 
     private var talk: PageTalk { shell.talk }
@@ -68,7 +70,7 @@ struct TalkSubject: View {
                 threadID, at: shell.profile.id, showsCard: showsCard && board.card(of: threadID)?.isOpen == true)
             openWindow(id: WindowID.main)
         #else
-            if !TalkStage.staysOpen { talk.isFull = false }
+            if !TalkStage.staysOpen, !isBelow { talk.isFull = false }
             shell.open(threadID: threadID)
             if showsCard { shell.isShowingCard = shell.hasOpenCard }
         #endif
@@ -91,8 +93,14 @@ struct TalkSubject: View {
                 }
             }
         case .readPlan, .answerQuestions, .write, .openThread:
-            // The thread has the room for it.
-            open(entry.threadID, showsCard: true)
+            // The thread has the room for it, or above the fold the Inbox.
+            if isBelow, let show = shell.onShowInbox {
+                let thread = ThreadReference(
+                    profileID: shell.profile.id, threadID: entry.threadID, projectID: entry.projectID)
+                show(thread, entry.id)
+            } else {
+                open(entry.threadID, showsCard: true)
+            }
         }
     }
 }

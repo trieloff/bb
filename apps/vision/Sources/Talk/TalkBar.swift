@@ -60,7 +60,7 @@ struct TalkBar: View {
         HStack(spacing: 4) {
             Button {
                 shell.composer.requestFocus(false)
-                withAnimation(.unlessStill(.snappy)) { talk.isFull = true }
+                talk.show(full: true)
             } label: {
                 HStack(spacing: 11) {
                     TalkSign(talk: talk, side: Self.orb).modifier(Darkened(isDark: !isInBox))
@@ -163,9 +163,13 @@ extension TalkCall {
         case .reconnecting: return "Reconnecting…"
         default: break
         }
-        if let silence = silence(at: date) { return silence }
-        if OrbState(self) == .muted { return OrbState.muted.title }
-        return lines.last?.text ?? "Say something"
+        if silence(at: date) == nil, OrbState(self) == .muted { return OrbState.muted.title }
+        return words(at: date)
+    }
+
+    /// Beside its state: the last thing said, or that it hangs up.
+    func words(at date: Date) -> String {
+        silence(at: date) ?? lines.last?.text ?? (OrbState(self) == .listening ? "Say something" : "")
     }
 
     /// The same with the state before it, unless it says that itself.
