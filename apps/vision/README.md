@@ -1309,7 +1309,9 @@ takes 14 seconds on one's own, so its tests run here.
   simulators, and waits three times as long before it gives up on one.
 - `LEFT_OUT_IN_CI` in `Scripts/test.mjs` names the tests left out there, with the reasons. Each
   run lists them.
-- The logs and what was on the screen when a test failed stay with the run for a week.
+- The logs (`log-…`) and what was on the screen when a test failed (`pictures-…`) stay with the
+  run for a week. Ten minutes before a job's limit the script ends by itself and says which
+  tests were the last, since GitHub keeps nothing of a job it stops.
 
 `.github/workflows/fork-reviews.yml` has Claude review the pull request, through the pipeline
 of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is `on`. It

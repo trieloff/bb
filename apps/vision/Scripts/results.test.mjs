@@ -5,6 +5,7 @@ import {
   followTests,
   hasLostRunner,
   joined,
+  lastTestsIn,
   restOf,
   retried,
   withLogged,
@@ -287,4 +288,18 @@ test("goes on after a test that hangs, without that one", () => {
     "testPays()": "Failed",
     "testShips()": "Passed",
   });
+});
+
+test("says what a run was at", () => {
+  const log = [
+    "◇ Test run started.",
+    "✔ Test lights() passed after 0.1 seconds.",
+    "[connection] Connection refused",
+    "◇ Test sinks() started.",
+    logOf(["testSails"]),
+  ].join("\n");
+  assert.deepEqual(lastTestsIn(log, 2), [
+    "◇ Test sinks() started.",
+    "Test Case '-[ShopUITests.SmokeTests testSails]' started.",
+  ]);
 });
