@@ -11,7 +11,7 @@ struct RecordingRows: View {
             VStack(alignment: alignment, spacing: RecordingRow.gap) {
                 ForEach(Array(recordings.enumerated()), id: \.offset) { _, recording in
                     if let conversation {
-                        RecordingRow(conversation: conversation, recording: recording)
+                        RecordingRow(from: conversation, recording: recording)
                     } else {
                         InlineText(text: recording.link)
                     }
@@ -26,8 +26,14 @@ struct RecordingRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.groupsForVoiceOver) private var groups
     @Environment(\.messageActions) private var actions
-    let conversation: Conversation
+    @Environment(\.isInPanel) private var isInPanel
+    let source: any RecordingSource
     let recording: Recording
+    /// What else is said of it, below its name.
+    var detail: String?
+    /// For one that's an answer.
+    var taking: Taking?
+    var widest = usualWidest
     @State private var nearness = Nearness.far
     @State private var width = 0.0
     /// Where a finger has it, in seconds.
@@ -35,11 +41,26 @@ struct RecordingRow: View {
     /// Counts how often VoiceOver moved it, to say where it is then.
     @State private var moves = 0
 
+    /// How one takes it as an answer. Playing it doesn't.
+    struct Taking {
+        let choice: AttentionChoice
+        var hasShortcut = true
+        let action: () -> Void
+    }
+
+    init(
+        from source: any RecordingSource, recording: Recording, detail: String? = nil, taking: Taking? = nil,
+        widest: Double = usualWidest
+    ) {
+        (self.source, self.recording, self.detail) = (source, recording, detail)
+        (self.taking, self.widest) = (taking, widest)
+    }
+
     static let gap = 8.0
     private static let margin = 12.0
     private static let above = 10.0
     private static let below = 2.0
-    private static let widest = 420.0
+    private static let usualWidest = 420.0
     /// How far VoiceOver goes at a time.
     private static let step = 5.0
     #if os(visionOS)
@@ -50,10 +71,8 @@ struct RecordingRow: View {
 
     // MARK: - How high it is
 
-    static func lines(_ size: DynamicTypeSize) -> Int { size.isAccessibilitySize ? 3 : 2 }
-
     /// What its name has of the width.
-    static func room(in width: Double) -> Double { min(width, widest) - reach - 3 * margin }
+    static func room(in width: Double) -> Double { min(width, usualWidest) - reach - 3 * margin }
 
     /// - Parameters:
     ///   - name: how high its name is.
@@ -65,39 +84,48 @@ struct RecordingRow: View {
     // MARK: - What's known
 
     private var player: RecordingPlayer { .shared }
-    private var piece: RecordingPlayer.Piece { conversation.piece(recording) }
-    private var wave: Wave? { conversation.recordings.waves[recording.source] }
-    private var fault: Recordings.Fault? { conversation.recordings.faults[recording.source] }
+    private var piece: RecordingPlayer.Piece { source.piece(recording) }
+    private var wave: Wave? { source.recordings.waves[recording.source] }
+    private var fault: Recordings.Fault? { source.recordings.faults[recording.source] }
+    private var seconds: Double? { wave?.seconds ?? recording.seconds }
     private var isPlaying: Bool { player.playing == piece }
     private var time: Double { min(held ?? player.time(of: piece), wave?.seconds ?? .infinity) }
     private var canPlay: Bool { fault != .unplayable && !WebShell.isTalking }
 
     var body: some View {
-        HStack(spacing: Self.margin) {
-            playButton
-            VStack(alignment: .leading, spacing: 0) {
-                Text(recording.name)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(Self.lines(typeSize))
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: Self.margin))
+        layout {
+            HStack(spacing: Self.margin) {
+                playButton
+                VStack(alignment: .leading, spacing: 0) {
+                    Group {
+                        Text(recording.name).font(.subheadline.weight(.medium))
+                        if let detail { Text(detail).font(.subheadline).foregroundStyle(Shade.softWords) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityHidden(true)
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !isPlaying || nearness == .far)) { _ in
-                    progress
+                    TimelineView(.animation(minimumInterval: 1 / 30, paused: !isPlaying || nearness == .far)) { _ in
+                        progress
+                    }
                 }
+                .padding(.top, Self.above)
+                .padding(.bottom, Self.below)
             }
-            .padding(.top, Self.above)
-            .padding(.bottom, Self.below)
+            if let taking { takeButton(taking) }
         }
         .padding(.horizontal, Self.margin)
-        .frame(maxWidth: Self.widest)
-        .background(Shade.paper, in: GalleryCard.shape)
+        .frame(maxWidth: widest)
+        .background(isInPanel ? .hollow : Shade.paper, in: GalleryCard.shape)
         .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
         .contentShape(.contextMenuPreview, GalleryCard.shape)
         .contextMenu { menu }
         .isOneStop(card)
         .tellsNearness { nearness = $0 }
         .task(id: nearness == .far) {
-            if nearness != .far { await conversation.findWave(of: recording.source) }
+            if nearness != .far { await source.findWave(of: recording.source) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recording")
@@ -127,6 +155,27 @@ struct RecordingRow: View {
         .accessibilityIdentifier("play")
     }
 
+    private func takeButton(_ taking: Taking) -> some View {
+        let isMain = taking.choice.isMain
+        return Button(action: taking.action) {
+            Text("Take")
+                .font(.subheadline.bold())
+                .foregroundStyle(isMain ? Shade(.white) : .link)
+                .padding(.horizontal, 15)
+                .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: Self.reach)
+                .background(isMain ? Shade.suggestion : .linkGround, in: .capsule)
+                .contentShape(.capsule)
+                .lightsUp(in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+        .padding(.bottom, typeSize.isAccessibilitySize ? Self.above : 0)
+        .keyboardShortcut(isMain && taking.hasShortcut ? .init(.return, modifiers: .command) : nil)
+        .accessibilityLabel("Take \(recording.name)")
+        .accessibilityHint(isMain ? "Suggested" : "")
+        .accessibilityIdentifier("answer-\(taking.choice.id)")
+    }
+
     private var progress: some View {
         let isLarge = typeSize.isAccessibilitySize
         let layout =
@@ -152,7 +201,7 @@ struct RecordingRow: View {
                 guard let wave, width > 0 else { return }
                 player.go(to: place.x / width * wave.seconds, in: piece)
             }
-            .swipesSideways {
+            .swipesSideways(isInner: true) {
                 guard let wave, width > 0 else { return }
                 held = min(max(0, player.time(of: piece) + $0 / width * wave.seconds), wave.seconds)
             } ended: { _ in
@@ -177,7 +226,7 @@ struct RecordingRow: View {
         }
     }
 
-    private var length: String? { wave.map { ShowingSign.length(Recording.whole($0.seconds)) } }
+    private var length: String? { seconds.map { ShowingSign.length(Recording.whole($0)) } }
 
     private var faultWords: String? {
         guard player.awaited != piece else { return nil }
@@ -196,7 +245,7 @@ struct RecordingRow: View {
         if isPlaying { return player.pause() }
         if player.awaited == piece { return player.giveWay() }
         guard canPlay else { return }
-        Task { await conversation.play(recording) }
+        Task { await source.play(recording) }
     }
 
     private func go(isOn: Bool) {
@@ -207,7 +256,7 @@ struct RecordingRow: View {
 
     private func copy() {
         Task {
-            guard let file = await conversation.file(of: recording.source, isAsked: true),
+            guard let file = await source.recording(recording.source, isAsked: true),
                 let copy = NSItemProvider(contentsOf: file)
             else { return }
             UIPasteboard.general.itemProviders = [copy]
@@ -215,8 +264,8 @@ struct RecordingRow: View {
     }
 
     private var shared: RecordingFile {
-        RecordingFile { [conversation, source = recording.source] in
-            await conversation.file(of: source, isAsked: true)
+        RecordingFile { [source, address = recording.source] in
+            await source.recording(address, isAsked: true)
         }
     }
 
@@ -237,7 +286,7 @@ struct RecordingRow: View {
 
     // MARK: - What's said of it
 
-    private var spoken: String { recording.spoken(seconds: wave?.seconds) }
+    private var spoken: String { recording.spoken(seconds: seconds) }
 
     private var spokenPlace: String {
         _ = moves
@@ -246,9 +295,11 @@ struct RecordingRow: View {
 
     private var card: SpokenCard {
         var others = [SpokenCard.Other(name: isPlaying ? "Pause" : "Play") { toggle() }]
+        if let taking { others.insert(.init(name: "Take", action: taking.action), at: 0) }
         if let reply = actions.reply { others.append(.init(name: "Reply") { reply(quote) }) }
         others.append(.init(name: "Copy") { copy() })
-        var card = SpokenCard(label: spoken, value: spokenPlace, others: others)
+        let value = [detail ?? "", taking?.choice.isMain == true ? "Suggested" : "", spokenPlace]
+        var card = SpokenCard(label: spoken, value: value.filter { !$0.isEmpty }.joined(separator: ", "), others: others)
         card.traits = [.isButton, .startsMediaSession]
         if canPlay { card.open = { toggle() } }
         card.adjust = { go(isOn: $0) }

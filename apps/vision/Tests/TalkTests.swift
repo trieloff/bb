@@ -169,6 +169,8 @@ struct TalkCallTests {
         #expect(try report(#""hangsUpAt":230000"#).call.brief(at: start) == "Hangs up in 4 min")
         #expect(try report(#""hangsUpAt":30000"#).call.brief(at: start) == "Hangs up in 30 s")
         #expect(try report(#""muted":true"#).call.brief(at: start) == "Muted")
+        // The orb says that beside them.
+        #expect(try report(#""muted":true"#).call.words(at: start) == "")
         #expect(try report(#""state":"connecting""#).call.brief(at: start) == "Connecting…")
     }
 

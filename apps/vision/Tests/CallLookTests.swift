@@ -96,6 +96,14 @@ struct CallLookTests {
         return try JSONDecoder().decode(DecisionInbox.Card.self, from: Data(json.utf8))
     }
 
+    @Test func tellsRecordingsFromPictures() {
+        let item = CallLook.Decision.Item(
+            kind: .question, text: "Which sound?", options: ["Two glasses", "Lamp"], recommended: nil,
+            images: ["/a/1.wav", "/a/lamp.png"], context: ["/a/The tide.m4a", "/a/all.png"], devices: [], state: .open)
+        #expect(item.recordings == ["The tide"] && item.pictures == ["/a/all.png"])
+        #expect(item.isRecording(0) && !item.isRecording(1) && item.hasPictures)
+    }
+
     @Test func tellsHowACardStands() {
         let open = decision([(.question, .open), (.next, .sent)])
         #expect(open.standing(isCurrent: true) == .open)

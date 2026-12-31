@@ -130,6 +130,41 @@ final class ConversationReadsTests {
         #expect(new != nil && conversation.aim?.id == new?.id)
     }
 
+    /// Opening or closing an iPhone Duo makes the thread's view anew, which began at the end.
+    @Test func staysWhereThePersonReadsInTheNextView() async throws {
+        defer { following?.cancel() }
+        ReadsStub.hasNews = true
+        follow()
+        #expect(await soon { conversation.phase == .ready })
+        conversation.keepPlace()
+        let new = try #require(conversation.aim)
+        #expect(new.depth == 0, "At the end there's nothing to keep")
+
+        conversation.whereabouts = { ("row_100", 0.25) }
+        conversation.keepPlace()
+        following?.cancel()
+        #expect(await soon { !conversation.isFollowed })
+        let asked = ReadsStub.asked
+        follow()
+        #expect(await soon { ReadsStub.asked > asked })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(conversation.aim?.id == "row_100" && conversation.aim?.depth == 0.25)
+
+        // Who comes another time is led to what's new again.
+        following?.cancel()
+        #expect(await soon { !conversation.isFollowed })
+        #expect(conversation.aim == nil)
+
+        // So is who comes long after the view that was to go on never came.
+        follow()
+        #expect(await soon { conversation.isFollowed })
+        conversation.keepPlace(for: .zero)
+        #expect(conversation.aim?.id == "row_100")
+        following?.cancel()
+        #expect(await soon { !conversation.isFollowed })
+        #expect(conversation.aim == nil)
+    }
+
     @Test func saysThatItIsCutOffOnlyAfterAWhile() async throws {
         defer { following?.cancel() }
         follow(with: Array(repeating: 0, count: 5))

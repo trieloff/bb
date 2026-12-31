@@ -52,7 +52,7 @@ enum OrbSound {
     }
 
     /// As a file that any player takes.
-    static func wave(_ samples: [Double]) -> Data {
+    static func wave(_ samples: [Double], rate: Double = OrbSound.rate) -> Data {
         var data = Data()
         func add(_ text: String) { data.append(contentsOf: text.utf8) }
         func add(_ number: some FixedWidthInteger) { withUnsafeBytes(of: number.littleEndian) { data.append(contentsOf: $0) } }

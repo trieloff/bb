@@ -310,8 +310,7 @@ final class RowRuler {
                 keepsBreaks: false)
             var name = name
             name.withUTF8 { page.read($0) }
-            let most = Double(RecordingRow.lines(fonts.size)) * fonts.small.line
-            return RecordingRow.height(name: min(page.height, most), line: fonts.caption.line, fonts.size)
+            return RecordingRow.height(name: page.height, line: fonts.caption.line, fonts.size)
         }
 
         private mutating func begin(_ part: Part, _ letters: Letters? = nil, room: Double? = nil) {

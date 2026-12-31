@@ -17,6 +17,8 @@ struct TalkSubject: View {
     var showsPictures = true
     /// How high the pictures of a question may be.
     var picturesHeight = 150.0
+    /// Whether the talk has the flat half of a folded iPhone Duo, with the app above it.
+    var isBelow = false
     @State private var request: DecisionRequest?
 
     private var talk: PageTalk { shell.talk }
@@ -34,10 +36,15 @@ struct TalkSubject: View {
                     open: { open(entry.threadID) }
                 )
                 .opensLinks(of: entry, shell: shell)
+                .restsRecordings(of: entry)
                 if size != .compact {
                     if showsPictures, let question = entry.questionPictures {
                         WideQuestionGallery(board: board, question: question, most: picturesHeight)
                             .environment(\.soundingShell, shell)
+                    }
+                    if let question = entry.questionRecordings {
+                        QuestionRecordings(board: board, question: question).environment(\.isInPanel, true)
+                            .colours(of: entry)
                     }
                     TalkChoices(entry: entry, board: board) { act($0, on: entry) }.colours(of: entry)
                 }
@@ -68,7 +75,7 @@ struct TalkSubject: View {
                 threadID, at: shell.profile.id, showsCard: showsCard && board.card(of: threadID)?.isOpen == true)
             openWindow(id: WindowID.main)
         #else
-            if !TalkStage.staysOpen { talk.isFull = false }
+            if !TalkStage.staysOpen, !isBelow { talk.isFull = false }
             shell.open(threadID: threadID)
             if showsCard { shell.isShowingCard = shell.hasOpenCard }
         #endif
@@ -91,8 +98,14 @@ struct TalkSubject: View {
                 }
             }
         case .readPlan, .answerQuestions, .write, .openThread:
-            // The thread has the room for it.
-            open(entry.threadID, showsCard: true)
+            // The thread has the room for it, or above the fold the Inbox.
+            if isBelow, let show = shell.onShowInbox {
+                let thread = ThreadReference(
+                    profileID: shell.profile.id, threadID: entry.threadID, projectID: entry.projectID)
+                show(thread, entry.id)
+            } else {
+                open(entry.threadID, showsCard: true)
+            }
         }
     }
 }
@@ -144,20 +157,34 @@ private struct TalkChoices: View {
         return others.isEmpty ? all : others
     }
 
+    /// Those that aren't recordings.
+    private var unheard: [AttentionChoice] {
+        guard entry.hasRecordings else { return choices }
+        let heard = Set(entry.options.filter(\.isRecording).map(\.id))
+        return choices.filter { !heard.contains($0.id) }
+    }
+
     private var hasPictures: Bool { choices.contains { $0.picture != nil } }
 
     private var columns: Int {
         if textSize.isAccessibilitySize { return 1 }
-        if hasPictures { return min(3, choices.count) }
-        return choices.contains { $0.title.count > 20 } ? 1 : min(2, choices.count)
+        if hasPictures { return min(3, unheard.count) }
+        return unheard.contains { $0.title.count > 20 } ? 1 : min(2, unheard.count)
     }
 
     var body: some View {
+        if entry.hasRecordings {
+            RecordedAnswers(board: board, entry: entry, hasShortcut: false, take: act).environment(\.isInPanel, true)
+        }
+        if !unheard.isEmpty { grid }
+    }
+
+    private var grid: some View {
         LazyVGrid(
             columns: Array(repeating: GridItem(spacing: 8, alignment: .top), count: max(1, columns)),
             spacing: 8
         ) {
-            ForEach(choices) { choice in
+            ForEach(unheard) { choice in
                 Button {
                     act(choice)
                 } label: {
@@ -173,7 +200,7 @@ private struct TalkChoices: View {
                 let card = board.card(of: entry.threadID),
                 let item = card.items.first(where: { $0.id == itemID })
             else { return }
-            for (index, option) in entry.options.enumerated() where option.image != nil {
+            for (index, option) in entry.options.enumerated() where option.isPictured {
                 guard let file = await board.picture(index, of: item, on: card) else { continue }
                 pictures[option.id] = await UIImage(contentsOfFile: file.path)?
                     .byPreparingThumbnail(ofSize: CGSize(width: 480, height: 320))

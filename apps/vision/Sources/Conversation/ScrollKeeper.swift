@@ -66,6 +66,12 @@ final class ScrollKeeper {
         if let scroll, held != nil { keepEnd(of: scroll) }
     }
 
+    /// The entry at the top and how far into it that is. Nil at the end, which goes on.
+    private var whereabouts: (id: Conversation.Entry.ID, depth: Double)? {
+        guard let scroll, !isAtEnd else { return nil }
+        return sight.entry(at: scroll.bounds.minY + scroll.adjustedContentInset.top + sight.room + Self.margin)
+    }
+
     private func letGo() { lastTurn = takeAim()?.turn ?? lastTurn }
     /// What decides where the end is.
     private struct Room: Equatable {
@@ -133,6 +139,7 @@ final class ScrollKeeper {
         observations = []
         self.scroll = scroll
         guard let scroll else { return }
+        sight.conversation?.whereabouts = { [weak self] in self?.whereabouts }
         sight.onGrowthAbove = { [weak self] in self?.grewAbove(by: $0) }
         observations = [
             scroll.observe(\.contentSize, options: [.old, .new]) { [weak self] scroll, change in

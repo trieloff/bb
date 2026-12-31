@@ -131,6 +131,11 @@ final class AppPlaces {
     private static let detailsKey = "showsDetails"
     /// Whether a list and its thread come one after the other.
     var isStacked = true { didSet { settle() } }
+    /// How the window is folded, on an iPhone Duo.
+    var pose: Fold.Direction?
+    /// Whether a talk has the flat half while it stands like a laptop. All else has the upper
+    /// half then, with nothing dividing that.
+    var hasTalkBelow = false
     /// Where the bar over the thread or the card ends in the window.
     var barEnd = 0.0
     /// Whether the list shows where it's beside the thread, or over it for now.
@@ -145,14 +150,17 @@ final class AppPlaces {
             }
         }
     }
-    private var keepsList = true
+    /// The same as it's left where there's room for it beside the thread.
+    var keepsList = true
     private var opensList = false
     /// Whether the list with its tabs and the details float over the window, as on
     /// an iPad.
     private(set) var hasFloatingSidebars = false
+    /// Where the list is on an open iPhone Duo. Nil on all other devices, and once it's closed.
+    private(set) var listPlace: ListPlace?
     /// Whether those cover the thread, as the window has no room beside it. Then
     /// there's one at a time, for as long as it's needed.
-    var coversThread: Bool { hasFloatingSidebars && !hasRoomForDetails }
+    var coversThread: Bool { hasFloatingSidebars && !hasRoomForDetails || listPlace == .over }
     /// Whether the Inbox has threads beside its list rather than cards, each with
     /// what it waits for in its message box.
     var answersInThreads = false
@@ -197,6 +205,11 @@ final class AppPlaces {
     }
 
     var thread: ThreadReference? { threads[tab] }
+
+    /// Whether something that waits is in front in the Inbox, with all its answers.
+    func shows(_ entry: Attention.Entry.ID) -> Bool {
+        tab == .inbox && thread == nil && entryInInbox == entry
+    }
 
     /// Whether a tab is the one in view, with a thread open in it.
     func isOnShow(in tab: AppTab) -> Bool { self.tab == tab && thread != nil }
@@ -254,7 +267,32 @@ final class AppPlaces {
         opensList = !hasRoom && thread == nil && tab != .inbox
     }
 
-    func dockSidebars() { hasFloatingSidebars = false }
+    func dockSidebars() {
+        hasFloatingSidebars = false
+        listPlace = nil
+    }
+
+    /// Whether the window is on its way to another size, for which the system shows and hides
+    /// the lists as it likes.
+    @ObservationIgnored var isTurning = false
+    /// The tab whose list was last put where it belongs. In one that has just come into view, the
+    /// system still shows and hides it as it likes.
+    @ObservationIgnored var settledTab: AppTab?
+
+    /// The system showed or hid the list of a tab. Only in the one in view can that be what the
+    /// person wanted.
+    func systemShows(_ isShown: Bool, in tab: AppTab) {
+        guard !isTurning, tab == self.tab, tab == settledTab ?? tab, showsList != isShown else { return }
+        showsList = isShown
+    }
+
+    /// An iPhone Duo was opened, turned or folded.
+    func putList(_ place: ListPlace) {
+        guard place != listPlace else { return }
+        listPlace = place
+        // A talk that begins leaves the Inbox's card in view.
+        opensList = place == .over && thread == nil && !(hasTalkBelow && tab == .inbox)
+    }
 
     /// Something was chosen, or the person is done with them.
     func uncoverThread() {
@@ -396,6 +434,9 @@ final class AppPlaces {
             // Beside its list a thread is in nobody's way.
             if isStacked || tab == .inbox && !answersInThreads { leave() }
             if tab == .inbox { returnToChosen() }
+            showsList = true
+        } else if coversThread {
+            // Its list is what the person goes there for.
             showsList = true
         }
         if tab != .inbox { inboxFirst = nil }

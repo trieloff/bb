@@ -237,7 +237,8 @@ extension Attention.Entry {
         return options.map { option in
             AttentionChoice(
                 id: option.value, title: option.label,
-                subtitle: option.description, symbol: "checkmark", picture: option.image,
+                subtitle: option.description, symbol: "checkmark",
+                picture: option.isPictured ? option.image : nil,
                 swatch: option.label.colorCode, isMain: option.value == recommended,
                 effect: .answer(pick([option.value])),
                 receipt: option.label.count > 18 ? "Sent" : "\(option.label) sent")

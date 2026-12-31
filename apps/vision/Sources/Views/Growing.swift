@@ -8,10 +8,12 @@ import SwiftUI
 ///
 /// Only an iPhone and an iPad do so. A Mac and Apple Vision Pro have their own way with sheets.
 extension View {
-    /// The small one. `isOpen` says whether it's this one that's open.
+    /// The small one. `isOpen` says whether it's this one that's open. The system cuts off its
+    /// corners from the start, so one without a ground of its own, whose words may be there, has
+    /// no `corner`.
     @ViewBuilder
     func grows(
-        _ id: some Hashable, isOpen: Bool, in space: Namespace.ID, corner: Double = GalleryCard.corner
+        _ id: some Hashable, isOpen: Bool, in space: Namespace.ID, corner: Double? = GalleryCard.corner
     ) -> some View {
         #if os(iOS) && !targetEnvironment(macCatalyst)
             modifier(GrowsLarge(id: id, isOpen: isOpen, space: space, corner: corner))
@@ -38,7 +40,7 @@ extension View {
         let id: ID
         let isOpen: Bool
         let space: Namespace.ID
-        let corner: Double
+        let corner: Double?
         @State private var isInSight = true
 
         private enum Place: Hashable { case nowhere(ID) }
@@ -47,12 +49,7 @@ extension View {
         private static var farewell: Duration { .seconds(1) }
 
         func body(content: Content) -> some View {
-            content
-                .matchedTransitionSource(
-                    id: isInSight ? AnyHashable(id) : AnyHashable(Place.nowhere(id)), in: space
-                ) {
-                    $0.clipShape(.rect(cornerRadius: corner, style: .continuous))
-                }
+            source(content)
                 // Only for the one that's open: it would cost something with each step of a scroll.
                 .background {
                     if isOpen {
@@ -65,6 +62,18 @@ extension View {
                     try? await Task.sleep(for: Self.farewell)
                     if !Task.isCancelled { isInSight = true }
                 }
+        }
+
+        @ViewBuilder
+        private func source(_ content: Content) -> some View {
+            let place = isInSight ? AnyHashable(id) : AnyHashable(Place.nowhere(id))
+            if let corner {
+                content.matchedTransitionSource(id: place, in: space) {
+                    $0.clipShape(.rect(cornerRadius: corner, style: .continuous))
+                }
+            } else {
+                content.matchedTransitionSource(id: place, in: space)
+            }
         }
     }
 #endif

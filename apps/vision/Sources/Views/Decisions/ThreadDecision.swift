@@ -64,6 +64,8 @@ struct ThreadDecisionPanel: View {
             #endif
         }
         .presentsDecisions($request)
+        .restsRecordings(
+            of: Set(card.items(.question).map(\.id)), in: card.subject.id, posted: card.subject.date)
         #if os(visionOS)
             .frame(width: 520, height: 560)
         #else

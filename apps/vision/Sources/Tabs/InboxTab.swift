@@ -63,6 +63,8 @@ struct InboxFront: View {
         #if os(iOS)
             // Also behind the bar, which is white of its own.
             .containerBackground(Shade.ground, for: .navigation)
+            // Above a talk there's no room for the tabs and one's own words. They come with the list.
+            .toolbarVisibility(places.hasTalkBelow && !places.showsList ? .hidden : .automatic, for: .tabBar)
         #endif
     }
 }

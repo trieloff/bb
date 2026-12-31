@@ -286,6 +286,12 @@ final class RowSight {
         }
     }
 
+    /// The entry at a height of the thread, and how much of it is above that.
+    func entry(at y: Double) -> (id: Conversation.Entry.ID, depth: Double)? {
+        guard let row = rows.first(where: { $0.bottom > y }) else { return nil }
+        return (row.id, max(0, y - row.top) / (row.bottom - row.top))
+    }
+
     /// What shows, by how high the entries are now, although that may not be laid out yet.
     private func seen(in scroll: UIScrollView) -> CGRect { scroll.bounds.offsetBy(dx: 0, dy: growthAbove) }
 

@@ -69,6 +69,7 @@ private struct StopView: View {
     let open: (Attention.Entry) -> Void
     @State private var position = ScrollPosition()
     @State private var size = CGSize.zero
+    @State private var recordingsHeight = 0.0
 
     private var isDone: Bool { !focus.isWaiting(stop.id) }
 
@@ -87,11 +88,19 @@ private struct StopView: View {
                         VStack(alignment: .leading, spacing: InboxSize.gap) {
                             if part != .answers {
                                 card(entry)
+                                let recordings = entry.questionRecordings
                                 if let question = entry.questionPictures, size.height > 0 {
+                                    let below = part == .card ? 16 : roomForAnswers(entry)
                                     FittedQuestionGallery(
                                         question: question,
-                                        end: size.height - (part == .card ? 16 : roomForAnswers(entry)),
+                                        end: size.height - below - (recordings == nil ? 0 : recordingsHeight + InboxSize.gap),
                                         alignment: .center)
+                                }
+                                if let recordings {
+                                    QuestionRecordings(board: model.board, question: recordings)
+                                        .onGeometryChange(for: Double.self) { $0.size.height } action: {
+                                            recordingsHeight = $0
+                                        }
                                 }
                             }
                             if part != .card { answers(entry) }
@@ -105,6 +114,7 @@ private struct StopView: View {
                         .frame(maxWidth: InboxSize.measure)
                         .frame(maxWidth: .infinity)
                     }
+                    .restsRecordings(of: entry)
                     .modifier(Arrives(places.isStacked ? focus.arrival : nil))
                     .id(stop.id)
                     .disabled(isDone)
@@ -144,9 +154,13 @@ private struct StopView: View {
         entry.questionPictures == nil ? max(200, size.height * 0.44) : max(130, size.height * 0.22)
     }
 
-    /// For the first of them to be in view.
+    /// For the first of them to be in view, or all that are recordings.
     private func roomForAnswers(_ entry: Attention.Entry) -> Double {
-        entry.hasPictures ? designHeight(entry) + InboxSize.target + 40 : 90
+        if entry.hasRecordings {
+            let row = RecordingRow.height(name: 20, line: 0, .large) + RecordingRow.gap
+            return Double(entry.options.count(where: \.isRecording)) * row + 16
+        }
+        return entry.hasPictures ? designHeight(entry) + InboxSize.target + 40 : 90
     }
 
     @ViewBuilder
@@ -498,9 +512,10 @@ struct CalmView: View {
 extension View {
     /// Follows a finger that goes sideways, and at its end tells how far a flick
     /// would have gone.
+    /// - Parameter isInner: for what lies on something else that follows a finger, and comes first.
     @ViewBuilder
     func swipesSideways(
-        moved: @escaping (Double) -> Void, ended: @escaping (Double) -> Void
+        isInner: Bool = false, moved: @escaping (Double) -> Void, ended: @escaping (Double) -> Void
     ) -> some View {
         #if os(visionOS)
             gesture(
@@ -514,7 +529,7 @@ extension View {
                         ended(abs(way.width) > abs(way.height) ? way.width : 0)
                     })
         #else
-            gesture(SidewaysPan(moved: moved, ended: ended))
+            gesture(SidewaysPan(isInner: isInner, moved: moved, ended: ended))
         #endif
     }
 
@@ -532,6 +547,8 @@ extension View {
 #if os(iOS)
     /// Leaves a finger that goes up or down to the view around.
     private struct SidewaysPan: UIGestureRecognizerRepresentable {
+        private static let inner = "inner"
+        let isInner: Bool
         let moved: (Double) -> Void
         let ended: (Double) -> Void
 
@@ -540,6 +557,7 @@ extension View {
         func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
             let pan = UIPanGestureRecognizer()
             pan.delegate = context.coordinator
+            if isInner { pan.name = Self.inner }
             return pan
         }
 
@@ -565,6 +583,7 @@ extension View {
                 _ recognizer: UIGestureRecognizer,
                 shouldRequireFailureOf other: UIGestureRecognizer
             ) -> Bool {
+                if other.name == SidewaysPan.inner { return recognizer.name != SidewaysPan.inner }
                 guard let strip = other.view as? UIScrollView, other === strip.panGestureRecognizer
                 else { return false }
                 return strip.contentSize.width > strip.bounds.width + 1

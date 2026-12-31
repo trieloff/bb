@@ -57,7 +57,7 @@ struct DesignScreen: View {
     private func pages(in room: CGSize) -> some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
-                ForEach(entry.options.indices, id: \.self) { page in
+                ForEach(entry.pictured, id: \.self) { page in
                     DesignPage(
                         designs: model.board.designs, entry: entry, index: page, isInFront: page == index,
                         isDrawing: isDrawing && page == index, pen: pen
@@ -123,7 +123,7 @@ struct DesignScreen: View {
 
     private var controls: some View {
         VStack(spacing: 14) {
-            if entry.options.count > 1 { picker }
+            if entry.pictured.count > 1 { picker }
             if let words = option.description {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Swatch(code: option.title.colorCode)
@@ -165,10 +165,10 @@ struct DesignScreen: View {
     private var picker: some View {
         // From one to the other at once, to see what differs.
         let picker = Picker("Option", selection: Binding { index } set: { shown = $0 }) {
-            ForEach(entry.options.indices, id: \.self) { Text(entry.options[$0].title).tag($0) }
+            ForEach(entry.pictured, id: \.self) { Text(entry.options[$0].title).tag($0) }
         }
         // More names than that don't fit side by side.
-        if entry.options.count <= 4, entry.options.allSatisfy({ $0.title.count <= 14 }) {
+        if entry.pictured.count <= 4, entry.pictured.allSatisfy({ entry.options[$0].title.count <= 14 }) {
             picker.pickerStyle(.segmented)
         } else {
             picker.pickerStyle(.menu)

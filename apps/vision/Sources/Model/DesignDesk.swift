@@ -57,7 +57,7 @@ final class DesignDesk {
     /// Has the designs brought here, as far as they aren't yet.
     func fetch(_ entry: Entry, from board: ThreadBoard) async {
         await withTaskGroup(of: Void.self) { group in
-            for index in entry.options.indices where self[entry, index] == nil {
+            for index in entry.pictured where self[entry, index] == nil {
                 group.addTask { await self.fetch(index, of: entry, from: board) }
             }
         }

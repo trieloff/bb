@@ -132,7 +132,7 @@ struct ShowingSign: View {
                     .background(.black.opacity(0.5), in: .circle)
                 if let seconds, !isSmall { corner { Text(Self.length(seconds)).monospacedDigit() } }
             case .model where hasStill: corner { Image(systemName: showing.symbol) }
-            case .film, .model:
+            case .film, .model, .recording:
                 VStack(spacing: 6) {
                     Image(systemName: showing.symbol).font(isSmall ? .body : .largeTitle)
                     if let bytes, !isSmall {

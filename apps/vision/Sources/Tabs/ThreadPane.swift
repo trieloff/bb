@@ -27,7 +27,7 @@ struct ThreadPane<Page: View>: View {
             guard beside.isOnShow, shell.sky != beside.sky else { return }
             withAnimation(look.fades ? .easeOut(duration: 0.3) : nil) { shell.sky = beside.sky }
         }
-        .onFoldChange { shell.isFoldedAcross = $0?.direction == .across }
+        .onChange(of: places.pose, initial: true) { shell.isFoldedAcross = places.pose == .across }
         .modifier(
             ThreadBar(
                 shell: shell, tab: tab, thread: thread, isOnShow: isOnShow, look: look,
@@ -101,7 +101,8 @@ private struct ThreadBar: ViewModifier {
                 .toolbarColorScheme(
                     isBarOnPicture ? .dark : colorScheme, for: .navigationBar)
                 // Below the messages there's the box to write in.
-                .toolbarVisibility(places.isStacked ? .hidden : .automatic, for: .tabBar)
+                .toolbarVisibility(
+                    places.isStacked || places.hasTalkBelow && !places.showsList ? .hidden : .automatic, for: .tabBar)
             #endif
             #if targetEnvironment(macCatalyst)
                 .background { WindowSubtitle(text: shell.subtitle(of: thread)) }

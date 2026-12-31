@@ -24,7 +24,7 @@ extension InboxFocus {
     }
 }
 
-/// The answers below a card, one to a row, or the designs to choose from.
+/// The answers below a card, one to a row, or the designs or recordings to choose from.
 struct Answers: View {
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
@@ -32,8 +32,8 @@ struct Answers: View {
     let open: (Attention.Entry) -> Void
 
     var body: some View {
-        if entry.hasPictures {
-            DesignGallery(focus: focus, entry: entry, take: take)
+        if entry.hasPictures || entry.hasRecordings {
+            ShownAnswers(focus: focus, entry: entry, take: take)
         } else if entry.kind == .ready || entry.kind == .loose {
             StepButtons(choices: entry.choices, hasShortcut: !focus.isWriting, take: take)
         } else {

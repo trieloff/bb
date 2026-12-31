@@ -15,7 +15,11 @@ struct AppTabs: View {
             #if targetEnvironment(macCatalyst)
                 MacFrame(shell: shell, search: search)
             #elseif os(iOS)
-                if isPad, !isStacked { FloatingFrame(shell: shell) { tabs } } else { tabs }
+                if isPad, !isStacked {
+                    FloatingFrame(shell: shell) { tabs }
+                } else {
+                    tabs.modifier(FindsListPlace())
+                }
             #else
                 tabs
             #endif
@@ -33,6 +37,8 @@ struct AppTabs: View {
         .modifier(ListsKeepUp(shell: shell))
         .modifier(ReadsAhead(shell: shell))
         .onChange(of: isStacked, initial: true) {
+            // All that's in the window is made anew.
+            shell.conversation.current?.keepPlace()
             places.isStacked = isStacked
             if !isPad || isStacked { places.dockSidebars() }
             // An iPhone Duo keeps the cards, also when it's open. A Mac has room for them.

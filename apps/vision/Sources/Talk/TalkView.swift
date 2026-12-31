@@ -11,14 +11,15 @@ import SwiftUI
             case sideBars
             /// Beside the app, which stays in use.
             case panel
-            /// Standing like a laptop: to read above the fold, to touch below.
-            case laptop(CGRect)
+            /// Below the fold of one that stands like a laptop, with the app above.
+            case desk
         }
 
         @Environment(AppModel.self) private var model
+        @Environment(AppPlaces.self) private var places
+        @Environment(\.dynamicTypeSize) private var typeSize
         let shell: WebShell
         let layout: Layout
-        @State private var isTyping = false
         /// Whether all else leaves no room for the orb with its word.
         @State private var isCramped = false
         @ScaledMetric(relativeTo: .title3) private var word = 25.0
@@ -31,7 +32,7 @@ import SwiftUI
                 case .screen: screen
                 case .sideBars: sideBars
                 case .panel: panel
-                case .laptop(let fold): laptop(fold)
+                case .desk: desk
                 }
             }
             .environment(\.colorScheme, .dark)
@@ -42,7 +43,7 @@ import SwiftUI
             .accessibilityIdentifier("talk")
         }
 
-        private func makeSmall() { withAnimation(.unlessStill(.snappy)) { talk.isFull = false } }
+        private func makeSmall() { talk.show(full: false) }
 
         // MARK: - Layouts
 
@@ -58,7 +59,7 @@ import SwiftUI
                                 orb
                                 // The keyboard leaves room for the question only.
                                 TalkSubject(
-                                    shell: shell, size: isTyping ? .compact : .regular,
+                                    shell: shell, size: talk.isTyping ? .compact : .regular,
                                     picturesHeight: picturesHeight(in: proxy.size.height))
                                 words
                             }
@@ -93,7 +94,7 @@ import SwiftUI
                                     orb
                                     // The keyboard leaves room for the words only.
                                     VStack(spacing: 0) {
-                                        if !isTyping {
+                                        if !talk.isTyping {
                                             TalkSubject(
                                                 shell: shell, picturesHeight: picturesHeight(in: proxy.size.height))
                                         }
@@ -112,7 +113,7 @@ import SwiftUI
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .safeAreaInset(edge: .bottom) { if isTyping { field.padding(.horizontal, 16).padding(.bottom, 8) } }
+                .safeAreaInset(edge: .bottom) { if talk.isTyping { field.padding(.horizontal, 16).padding(.bottom, 8) } }
                 .background { Rectangle().fill(Shade.talkGround).ignoresSafeArea() }
                 .toolbar { sideControls }
             }
@@ -125,8 +126,8 @@ import SwiftUI
             }
             ToolbarItem(placement: .topBarTrailing) { textToggle }
             ToolbarItemGroup(placement: .bottomBar) {
-                sound { Label("Sound", systemImage: "speaker.wave.2.fill") }
-                Button("Type", systemImage: "keyboard") { isTyping = true }
+                TalkSound(talk: talk) { Label("Sound", systemImage: "speaker.wave.2.fill") }
+                Button("Type", systemImage: "keyboard") { talk.isTyping = true }
                 Toggle(
                     isMuted ? "Muted" : "Mute", systemImage: isMuted ? "microphone.slash.fill" : "microphone.fill",
                     isOn: Binding { isMuted } set: { _ in talk.toggleMute() }
@@ -174,43 +175,138 @@ import SwiftUI
             }
         }
 
-        private func laptop(_ fold: CGRect) -> some View {
-            VStack(spacing: 0) {
-                Group {
-                    if talk.showsText {
-                        TalkText(talk: talk).frame(maxWidth: 560)
-                    } else {
-                        HStack(alignment: .top, spacing: 22) {
-                            ScrollView {
-                                TalkRoom(height: fold.minY - 32, word: word) {
-                                    orb
-                                    TalkSubject(shell: shell, picturesHeight: picturesHeight(in: fold.minY))
-                                }
-                            }
-                            .environment(\.sideRoom, 0)
-                            .scrollIndicators(.hidden)
-                                .scrollBounceBehavior(.basedOnSize)
-                            ScrollView { captions(.title.bold()) }
-                                .scrollIndicators(.hidden)
-                                .scrollBounceBehavior(.basedOnSize)
-                                .defaultScrollAnchor(.bottom)
+        /// Below the fold of an iPhone Duo on a table. What to look at is in the middle, and what to
+        /// press in the corners, where the hands are.
+        private var desk: some View {
+            GeometryReader { room in
+                let hasKeys = room.safeAreaInsets.bottom > 150
+                Color.clear
+                    .overlay(alignment: .top) {
+                        deskParts(hasKeys: hasKeys)
+                            .padding(.horizontal, 24)
+                            .padding(.top, 6)
+                            .padding(.bottom, 8)
+                            .ignoresSafeArea(.keyboard)
+                    }
+                    .overlay(alignment: .bottom) {
+                        if talk.isTyping {
+                            field.frame(maxWidth: 560).padding(.horizontal, 24).padding(.bottom, 8)
                         }
                     }
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 16)
-                .frame(height: fold.minY)
-                VStack(spacing: 16) {
-                    head
-                    receipts
-                    Spacer(minLength: 0)
-                    controls(side: 92)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 16)
-                .padding(.top, fold.height)
+                    .animation(.unlessStill(), value: hasKeys)
             }
+            .animation(.unlessStill(.snappy), value: asked?.id)
+            .onChange(of: asked?.id, initial: true) { talk.askedBelow = asked?.id }
+            .onDisappear { talk.askedBelow = nil }
+            .accessibilityLabel("Talk")
+        }
+
+        private func deskParts(hasKeys: Bool) -> some View {
+            VStack(spacing: 8) {
+                ZStack(alignment: .top) {
+                    if !hasKeys { deskMiddle.transition(.opacity) }
+                    // Large words to write need its room.
+                    if !hasKeys || !talk.isTyping || !isLarge { deskHead(hasOrb: hasKeys) }
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+                if !hasKeys {
+                    if isLarge, asked == nil { deskWords }
+                    deskFoot.opacity(talk.isTyping ? 0 : 1)
+                        .accessibilityHidden(talk.isTyping)
+                        .transition(.opacity)
+                }
+            }
+        }
+
+        private func deskHead(hasOrb: Bool) -> some View {
+            HStack(spacing: 10) {
+                smallButton
+                TalkClock(talk: talk, hasOrb: hasOrb || talk.showsText || !hasDeskOrb, alignment: .leading, isShort: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                textToggle.toggleStyle(HeadToggleStyle())
+            }
+            // As the buttons below.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        }
+
+        @ViewBuilder
+        private var deskMiddle: some View {
+            if talk.showsText {
+                TalkText(talk: talk).frame(maxWidth: 560).padding(.top, isLarge ? 64 : 52)
+            } else {
+                HStack(alignment: .top, spacing: 16) {
+                    if hasDeskOrb {
+                        TalkOrb(talk: talk)
+                            // Its square has room to spare around it, but beside a question the
+                            // clock is above it.
+                            .padding(.top, asked == nil ? -30 : 40)
+                            .frame(maxWidth: asked == nil ? .infinity : 210)
+                    }
+                    if asked != nil {
+                        ScrollView {
+                            TalkSubject(shell: shell, showsCalm: false, picturesHeight: 110, isBelow: true)
+                        }
+                        .environment(\.sideRoom, 0)
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicators(.hidden)
+                        .padding(.top, hasDeskOrb ? 0 : 64)
+                        // The switch for the text is in the corner.
+                        .padding(.trailing, hasDeskOrb ? 54 : 0)
+                        .transition(.opacity)
+                    }
+                }
+            }
+        }
+
+        private var deskFoot: some View {
+            HStack(alignment: .top, spacing: 12) {
+                mute(side: 72)
+                type(side: 72)
+                Group { if isLarge { Spacer(minLength: 0) } else { deskWords } }
+                    .frame(maxWidth: .infinity, minHeight: 72)
+                sound(side: 72)
+                end(side: 72)
+            }
+            .buttonStyle(.plain)
+        }
+
+        /// The thread above has the rest.
+        private var deskWords: some View {
+            VStack(spacing: 6) {
+                receipts
+                TimelineView(.periodic(from: .now, by: 1)) { time in
+                    // With all that was said, it's there already.
+                    if let call = talk.staged, !talk.showsText {
+                        let words = Text(call.words(at: time.date))
+                        Text(verbatim: "\n").lineLimit(2, reservesSpace: true).hidden()
+                            .frame(maxWidth: .infinity)
+                            .overlay(alignment: .bottom) {
+                                ViewThatFits(in: .vertical) {
+                                    words.frame(maxHeight: .infinity)
+                                    // Its end is what was said last.
+                                    words.fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            .clipped()
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(call.lines.last?.role == .user ? Shade(.white) : .talkWords)
+                    }
+                }
+                .font(.headline)
+                .accessibilityIdentifier("talk-words")
+            }
+        }
+
+        private var isLarge: Bool { typeSize.isAccessibilitySize }
+        /// Large words of a question take all the room there is, and the clock has a small orb.
+        private var hasDeskOrb: Bool { asked == nil || !isLarge }
+
+        /// What it asks, unless the Inbox above the fold has that in front.
+        private var asked: Attention.Entry? {
+            guard !talk.showsText, shell.profile.id == model.activeProfileID,
+                let entry = talk.staged?.entry(in: model.board.desk.attention), !places.shows(entry.id)
+            else { return nil }
+            return entry
         }
 
         /// The question, its answers and what's said need the rest.
@@ -220,10 +316,7 @@ import SwiftUI
 
         private var head: some View {
             HStack(spacing: 10) {
-                Button(action: makeSmall) { HeadSymbol(name: "chevron.down") }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Make small")
-                    .accessibilityIdentifier("talk-small")
+                smallButton
                 clock
                 textToggle.toggleStyle(HeadToggleStyle())
             }
@@ -232,6 +325,13 @@ import SwiftUI
                 DragGesture(minimumDistance: 20).onEnded {
                     if $0.predictedEndTranslation.height > 120 { makeSmall() }
                 })
+        }
+
+        private var smallButton: some View {
+            Button(action: makeSmall) { HeadSymbol(name: "chevron.down") }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Make small")
+                .accessibilityIdentifier("talk-small")
         }
 
         private var orb: some View {
@@ -290,44 +390,56 @@ import SwiftUI
         private var isMuted: Bool { talk.staged?.muted == true }
 
         @ViewBuilder
-        private func controls(side: Double = 64) -> some View {
-            if isTyping {
+        private func controls() -> some View {
+            if talk.isTyping {
                 field
             } else {
                 HStack(alignment: .top) {
-                    Button { talk.toggleMute() } label: {
-                        TalkButtonLabel(
-                            title: isMuted ? "Muted" : "Mute", symbol: "microphone.slash.fill", side: side,
-                            ground: isMuted ? Shade(.white) : .hollow,
-                            words: isMuted ? .talkBar : Shade(.white))
-                    }
-                    .accessibilityLabel(isMuted ? "Unmute" : "Mute")
-                    .accessibilityAddTraits(isMuted ? .isSelected : [])
-                    .accessibilityIdentifier("talk-mute")
+                    mute()
                     Spacer(minLength: 4)
-                    Button { isTyping = true } label: {
-                        TalkButtonLabel(title: "Type", symbol: "keyboard", side: side)
-                    }
-                    .disabled(talk.staged?.isConnected != true)
-                    .accessibilityIdentifier("talk-type")
+                    type()
                     Spacer(minLength: 4)
-                    sound { TalkButtonLabel(title: "Sound", symbol: "speaker.wave.2.fill", side: side) }
+                    sound()
                     Spacer(minLength: 4)
-                    Button { talk.hangUp() } label: {
-                        TalkButtonLabel(
-                            title: "End", symbol: "phone.down.fill", side: side, ground: .hangUp)
-                    }
-                    .accessibilityIdentifier("talk-end")
+                    end()
                 }
                 .buttonStyle(.plain)
-                .frame(maxWidth: side > 80 ? 470 : 350)
+                .frame(maxWidth: 350)
             }
         }
 
-        private func sound(@ViewBuilder label: () -> some View) -> some View { TalkSound(talk: talk, label: label) }
+        private func mute(side: Double = 64) -> some View {
+            Button { talk.toggleMute() } label: {
+                TalkButtonLabel(
+                    title: isMuted ? "Muted" : "Mute", symbol: "microphone.slash.fill", side: side,
+                    ground: isMuted ? Shade(.white) : .hollow, words: isMuted ? .talkBar : Shade(.white))
+            }
+            .accessibilityLabel(isMuted ? "Unmute" : "Mute")
+            .accessibilityAddTraits(isMuted ? .isSelected : [])
+            .accessibilityIdentifier("talk-mute")
+        }
+
+        private func type(side: Double = 64) -> some View {
+            Button { talk.isTyping = true } label: {
+                TalkButtonLabel(title: "Type", symbol: "keyboard", side: side)
+            }
+            .disabled(talk.staged?.isConnected != true)
+            .accessibilityIdentifier("talk-type")
+        }
+
+        private func sound(side: Double = 64) -> some View {
+            TalkSound(talk: talk) { TalkButtonLabel(title: "Sound", symbol: "speaker.wave.2.fill", side: side) }
+        }
+
+        private func end(side: Double = 64) -> some View {
+            Button { talk.hangUp() } label: {
+                TalkButtonLabel(title: "End", symbol: "phone.down.fill", side: side, ground: .hangUp)
+            }
+            .accessibilityIdentifier("talk-end")
+        }
 
         private var field: some View {
-            TalkField(talk: talk) { isTyping = false }
+            TalkField(talk: talk) { talk.isTyping = false }
         }
     }
 

@@ -22,6 +22,18 @@ struct AppPlacesFrameTests {
         #expect(places.wanted == thread("a").path)
     }
 
+    /// A talk leaves out a question the Inbox has in front.
+    @Test func knowsWhichQuestionIsInFront() {
+        let places = AppPlaces(tab: .inbox)
+        places.entryInInbox = "q1"
+        #expect(places.shows("q1") && !places.shows("q2"))
+        places.open(thread("a"))
+        #expect(!places.shows("q1"), "A thread is over it")
+        places.leave()
+        places.choose(.work)
+        #expect(!places.shows("q1"))
+    }
+
     @Test func keepsTheThreadBesideTheListFromTabToTab() {
         let places = AppPlaces(tab: .work)
         places.isStacked = false
@@ -273,6 +285,82 @@ struct AppPlacesFrameTests {
         #expect(places.showsList && places.showsDetails)
         places.open(thread("b"))
         #expect(places.showsList)
+    }
+
+    /// An open iPhone Duo has its tabs below the page, so a tap on one is for its list.
+    @Test func laysTheListOverThePageOfAnUprightDuo() {
+        let places = AppPlaces(tab: .work)
+        places.isStacked = false
+        places.putList(.over)
+        #expect(places.showsList, "There's nothing else to see")
+        places.open(thread("a"))
+        #expect(!places.showsList)
+        places.choose(.projects)
+        #expect(places.showsList && places.thread == thread("a"))
+        places.showsDetails = true
+        #expect(!places.showsList, "There's room for one")
+        places.leave()
+        #expect(places.showsList)
+
+        // Turned on its side, the list is as it was left there.
+        places.open(thread("a"))
+        places.putList(.beside)
+        #expect(places.showsList)
+        places.open(thread("b"))
+        #expect(places.showsList)
+        places.showsList = false
+        places.putList(.over)
+        places.showsList = true
+        places.putList(.folded)
+        #expect(!places.showsList)
+        places.dockSidebars()
+        #expect(places.listPlace == nil && !places.coversThread)
+    }
+
+    /// The flat half has the talk, so the list comes over the upper one.
+    @Test func laysTheListOverThePageAboveATalk() {
+        let places = AppPlaces(tab: .inbox)
+        places.isStacked = false
+        places.putList(.folded)
+        places.keepsList = false
+        places.hasTalkBelow = true
+        places.putList(.over)
+        #expect(!places.showsList, "It covers the card")
+        places.showsList = true
+        places.open(thread("a"))
+        #expect(!places.showsList)
+        places.hasTalkBelow = false
+        places.putList(.folded)
+        #expect(!places.showsList && !places.coversThread)
+    }
+
+    /// As the window turns, the system hides lists that have room, and shows others.
+    @Test func hidesAListOnlyIfThePersonDoes() {
+        let places = AppPlaces(tab: .work)
+        places.isStacked = false
+        places.putList(.beside)
+        places.isTurning = true
+        places.systemShows(false, in: .work)
+        #expect(places.showsList)
+        places.isTurning = false
+        places.systemShows(false, in: .inbox)
+        #expect(places.showsList, "That one is out of view")
+        places.systemShows(false, in: .work)
+        #expect(!places.showsList)
+    }
+
+    /// Above a talk, the system closed the list of each tab one went to.
+    @Test func leavesTheListOfATabThatHasJustComeIntoView() {
+        let places = AppPlaces(tab: .work)
+        places.isStacked = false
+        places.putList(.over)
+        places.settledTab = .work
+        places.choose(.projects)
+        places.systemShows(false, in: .projects)
+        #expect(places.showsList)
+        places.settledTab = .projects
+        places.systemShows(false, in: .projects)
+        #expect(!places.showsList)
     }
 
     #if os(visionOS)

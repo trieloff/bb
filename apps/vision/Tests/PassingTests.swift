@@ -52,6 +52,9 @@ struct PassingTests {
                 id: $0, prompt: $0, multiSelect: false, allowFreeText: true, options: [.init(value: "a", label: "Any")])
         }
         #expect(words(several) == "Which colour?\n\n- Any\n\nWhich size?\n\n- Any" + Self.place)
+        // Its own words aren't among them, so their address isn't either.
+        several.links = linked(several.text, ("questions", "https://example.com/a"))
+        #expect(words(several) == "Which colour?\n\n- Any\n\nWhich size?\n\n- Any" + Self.place)
     }
 
     @Test func sharesPlansApprovalsAndWhatStopped() {

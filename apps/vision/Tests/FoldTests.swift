@@ -27,4 +27,21 @@ struct FoldTests {
                 region: CGRect(x: -40, y: 0, width: 40, height: 669), isActive: true,
                 within: CGSize(width: 455, height: 669)) == nil)
     }
+
+    /// Who has which part of the window while all of a talk shows.
+    @Test func givesTheTalkTheHalfThatSuitsThePose() {
+        func spot(_ pose: Fold.Direction?, isCompact: Bool = false, isRoomy: Bool = false, isInSheet: Bool = false)
+            -> TalkSpot
+        {
+            TalkSpot(pose: pose, isCompact: isCompact, isRoomy: isRoomy, isInSheet: isInSheet)
+        }
+        #expect(spot(.across) == .desk)
+        #expect(spot(.across, isCompact: true, isInSheet: true) == .desk)
+        #expect(spot(nil) == .half && spot(.upright) == .half)
+        #expect(spot(nil, isCompact: true) == .cover)
+        // Closed, the system may still name the fold for a moment.
+        #expect(spot(.across, isCompact: true) == .cover)
+        #expect(spot(nil, isRoomy: true) == .panel)
+        #expect(spot(nil, isRoomy: true, isInSheet: true) == .cover)
+    }
 }

@@ -9,6 +9,8 @@ enum Feeling: Equatable, Sendable {
     /// An answer went out.
     case sent
     case failed
+    /// bb hears the person from now on.
+    case heard
 
     @MainActor
     func play() {
@@ -19,6 +21,7 @@ enum Feeling: Equatable, Sendable {
             case .stuck: .directionDown
             case .sent: .success
             case .failed: .failure
+            case .heard: .click
             }
             WKInterfaceDevice.current().play(haptic)
         #endif

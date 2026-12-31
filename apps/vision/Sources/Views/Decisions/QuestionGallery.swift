@@ -23,12 +23,12 @@ struct QuestionGallery: View {
     private static let least = 60.0
 
     var body: some View {
-        GalleryStrip(items: question.images.indices.map(Place.init), alignment: alignment, isOneStop: true) {
+        GalleryStrip(items: question.pictured.map(Place.init), alignment: alignment, isOneStop: true) {
             cardWidth($0.index)
         } card: { place in
             QuestionPicture(
-                board: board, count: question.images.count, item: ThreadBoard.item(place.index, of: question),
-                index: place.index,
+                board: board, count: question.pictured.count, item: ThreadBoard.item(place.index, of: question),
+                index: question.pictured.firstIndex(of: place.index) ?? 0,
                 size: CGSize(width: cardWidth(place.index), height: height)
             ) { open(place.index, $0) }
             .grows(slide(place.index).id)
@@ -52,8 +52,9 @@ struct QuestionGallery: View {
     /// The same for all, and as much as there's room for the widest. In whole points, or what
     /// it's in could be rounded now up, now down, without end.
     static func height(of question: QuestionPictures, width: Double, most: Double) -> Double {
-        let widest = question.images.map(\.shape).max() ?? 1
-        let room = width - (question.images.count > 1 ? glimpse : 0)
+        let pictured = question.pictured
+        let widest = pictured.map { question.images[$0].shape }.max() ?? 1
+        let room = width - (pictured.count > 1 ? glimpse : 0)
         return max(least, min(most, room / widest)).rounded(.down)
     }
 
@@ -71,7 +72,7 @@ struct QuestionGallery: View {
     }
 
     private func open(_ index: Int, _ look: UIImage?) {
-        show.open(slide(index).id, among: question.images.indices.map(slide), look: look) {
+        show.open(slide(index).id, among: question.pictured.map(slide), look: look) {
             [board, question] source, isAsked in
             guard let item = Int(source).flatMap({ ThreadBoard.item($0, of: question) }) else { return .gone }
             return await board.fate(of: item, isAsked: isAsked)

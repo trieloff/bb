@@ -85,6 +85,11 @@
             let pictures = CarPlan.pictures(of: question)
             #expect(pictures.map(\.address) == ["1", "2", "3", "round.png"])
             #expect(pictures.map(\.place) == [.context(0), .context(1), .context(2), .option(1)])
+            // Nothing plays there, so recordings are words.
+            question.contextImages[0].kind = .recording
+            question.options[1].kind = .recording
+            #expect(CarPlan.pictures(of: question).map(\.place) == [.context(1), .context(2), .context(3)])
+            #expect(!CarPlan.isVisual(question))
         }
 
         @Test func neverLeavesOutTheSuggestedAnswer() {

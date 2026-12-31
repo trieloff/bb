@@ -50,19 +50,20 @@ struct DecisionLook: View {
         {
             return file
         }
-        guard Showing(question.images[index]) == .picture else { return nil }
+        guard Showing(onCard: question.images[index]) == .picture else { return nil }
         return try? await conversation.fetchFile(question.images[index])
     }
 
     /// The first of what the question is about.
     private func context(of question: Item, on card: DecisionInbox.Card?) async -> URL? {
         if let card, let item = card.items.first(where: { $0.kind == .question && $0.text == question.text }),
-            let pictures = card.questionPictures(of: item), let first = ThreadBoard.item(0, of: pictures),
+            let pictures = card.questionPictures(of: item), let place = pictures.pictured.first,
+            let first = ThreadBoard.item(place, of: pictures),
             let file = await model.board.still(of: first)?.file
         {
             return file
         }
-        guard let first = question.context.first, Showing(first) == .picture else { return nil }
+        guard let first = question.pictures.first, Showing(first) == .picture else { return nil }
         return try? await conversation.fetchFile(first)
     }
 
@@ -107,14 +108,20 @@ private struct QuestionInSmall: View {
         Text(item.text)
             .font(.subheadline.bold())
             .lineLimit(item.options.isEmpty ? 4 : 2)
-        if item.images.isEmpty, !item.context.isEmpty {
+        if !item.recordings.isEmpty {
+            Label(item.recordings.joined(separator: ", "), systemImage: Showing.recording.symbol)
+                .font(.footnote)
+                .foregroundStyle(Shade.softWords)
+                .lineLimit(1)
+        }
+        if !item.hasPictures, !item.pictures.isEmpty {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 5) { choice }.frame(maxWidth: .infinity, alignment: .leading)
-                OptionPicture(option: "", isChosen: false, file: context)
+                OptionPicture(option: "", isRecording: false, isChosen: false, file: context)
                     .frame(maxWidth: 110)
                     .overlay(alignment: .bottomTrailing) {
-                        if item.context.count > 1 {
-                            Text(verbatim: "+\(item.context.count - 1)")
+                        if item.pictures.count > 1 {
+                            Text(verbatim: "+\(item.pictures.count - 1)")
                                 .font(.caption2.bold())
                                 .padding(.horizontal, 5)
                                 .background(.regularMaterial, in: .capsule)
@@ -134,11 +141,13 @@ private struct QuestionInSmall: View {
                 .foregroundStyle(Shade.going)
                 .lineLimit(item.options.isEmpty ? 3 : 2)
         }
-        if !item.images.isEmpty {
+        if item.hasPictures {
             HStack(spacing: 6) {
                 ForEach(item.images.prefix(Self.most).indices, id: \.self) { index in
                     let option = item.options.indices.contains(index) ? item.options[index] : ""
-                    OptionPicture(option: option, isChosen: isChosen(option)) { await picture(index) }
+                    OptionPicture(option: option, isRecording: item.isRecording(index), isChosen: isChosen(option)) {
+                        await picture(index)
+                    }
                         .opacity(item.answer == nil || isChosen(option) ? 1 : 0.45)
                 }
             }
@@ -146,7 +155,7 @@ private struct QuestionInSmall: View {
             VStack(alignment: .leading, spacing: 5) {
                 ForEach(shown, id: \.self) { option in
                     HStack(spacing: 6) {
-                        Image(systemName: isChosen(option) ? "checkmark.circle.fill" : "circle")
+                        Image(systemName: sign(of: option))
                             .foregroundStyle(isChosen(option) ? AnyShapeStyle(Shade.going) : AnyShapeStyle(.tertiary))
                         Text(option)
                             .foregroundStyle(isChosen(option) || item.answer == nil ? Shade.words : .softWords)
@@ -174,12 +183,20 @@ private struct QuestionInSmall: View {
         return first.dropLast() + [answer]
     }
 
+    private func sign(of option: String) -> String {
+        if isChosen(option) { return "checkmark.circle.fill" }
+        let isRecording = item.options.firstIndex(of: option).map(item.isRecording) ?? false
+        return isRecording ? Showing.recording.symbol : "circle"
+    }
+
     private func isChosen(_ option: String) -> Bool { !option.isEmpty && option == item.answer }
 }
 
 private struct OptionPicture: View {
     @Environment(\.displayScale) private var displayScale
     let option: String
+    /// Then its sign stands for it.
+    let isRecording: Bool
     let isChosen: Bool
     let file: () async -> URL?
     @State private var image: UIImage?
@@ -192,7 +209,11 @@ private struct OptionPicture: View {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    Text(option).font(.caption).foregroundStyle(Shade.softWords).padding(4)
+                    VStack(spacing: 4) {
+                        if isRecording { Image(systemName: Showing.recording.symbol).foregroundStyle(.secondary) }
+                        Text(option).font(.caption).foregroundStyle(Shade.softWords)
+                    }
+                    .padding(4)
                 }
             }
             .clipShape(Self.shape)

@@ -1,17 +1,20 @@
 import Foundation
 
-/// A sound file that came with a message, or that one leads to.
+/// A sound file that came with a message, that one leads to, or that's on a decision card.
 struct Recording: Hashable, Sendable {
     /// An address, or a path on the server.
     let source: String
     let name: String
     /// How it stands in the text, for where nothing can play it.
     var link = AttributedString()
+    /// How long it is, where somebody says so before it's here.
+    var seconds: Double?
 
-    /// What every device of the app plays.
-    private static let endings: Set = ["wav", "mp3", "m4a", "aac", "caf", "aif", "aiff", "flac"]
+    static func isOne(_ source: String) -> Bool { Showing.isRecording(source) }
 
-    static func isOne(_ source: String) -> Bool { endings.contains(Showing.ending(of: source)) }
+    init(_ source: String, name: String, seconds: Double? = nil) {
+        (self.source, self.name, self.seconds) = (source, name, seconds)
+    }
 
     /// Nil for a link to anything else.
     init?(_ url: URL, words: AttributedString) {
@@ -44,9 +47,8 @@ struct Recording: Hashable, Sendable {
 
     /// What it's called, or else its file, and that without its ending.
     private static func name(_ words: String, of source: String) -> String {
-        let file = source.contains("://") ? URL(string: source)?.lastPathComponent : nil
-        let name = words.isEmpty ? file ?? (source as NSString).lastPathComponent : words
-        return isOne(name) ? (name as NSString).deletingPathExtension : name
+        guard !words.isEmpty else { return Showing.name(of: source) }
+        return isOne(words) ? (words as NSString).deletingPathExtension : words
     }
 
     /// "Recording, Plain answer, 12 seconds"
