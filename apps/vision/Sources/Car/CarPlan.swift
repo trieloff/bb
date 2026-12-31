@@ -129,7 +129,7 @@ enum CarPlan {
                 picture: .init(.question(index), on: entry))
         }
         let options = entry.options.enumerated().compactMap { index, option in
-            option.image.map {
+            (option.isPictured ? option.image : nil).map {
                 PictureSource(
                     entry: entry, itemID: itemID, address: $0, place: .option(index), showing: option.showing,
                     picture: .init(.choice(option.value), on: entry))
@@ -144,7 +144,7 @@ enum CarPlan {
         of entry: Attention.Entry
     ) -> [(index: Int, image: Attention.Entry.ContextImage)] {
         guard entry.questionPictures != nil else { return [] }
-        return entry.contextImages.enumerated().prefix(3).map { ($0.offset, $0.element) }
+        return entry.contextImages.enumerated().filter { $0.element.showing != .recording }.prefix(3).map { ($0.offset, $0.element) }
     }
 
     /// Whether the answers are to be looked at, as designs and colours are.

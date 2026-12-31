@@ -56,7 +56,8 @@ struct DesignGallery: View {
     }
 
     private var designs: [Design] {
-        zip(entry.options.indices, entry.choices).map { Design(index: $0, choice: $1) }
+        zip(entry.options.indices, entry.choices).filter { entry.pictured.contains($0.0) }
+            .map { Design(index: $0, choice: $1) }
     }
 
     private var column: ThreadColumn {
@@ -75,8 +76,8 @@ struct DesignGallery: View {
 
     /// The same for all, and as much as there's room for the widest.
     private var height: Double {
-        let widest = entry.options.indices.map(shape).max() ?? 1
-        let room = width - (entry.options.count > 1 ? Self.glimpse : 0)
+        let widest = entry.pictured.map(shape).max() ?? 1
+        let room = width - (entry.pictured.count > 1 ? Self.glimpse : 0)
         return max(120, min(designHeight, Self.highest, room / widest))
     }
 

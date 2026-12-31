@@ -114,6 +114,8 @@ final class Conversation {
         let isMessage: Bool
         /// Tells one from the next that leads to the same.
         let turn: Int
+        /// How far into it, as a share of its height.
+        var depth = 0.0
     }
 
     struct Echo: Equatable, Identifiable {
@@ -146,6 +148,11 @@ final class Conversation {
     @ObservationIgnored private var leftAt: Double?
     /// Whether the person just came, and is to be led to what's new.
     @ObservationIgnored private var isArriving = false
+    /// How far the person has read, by the view they read it in. Nil at the end.
+    @ObservationIgnored var whereabouts: () -> (id: Entry.ID, depth: Double)? = { nil }
+    /// Until when a next view goes on where the last one was.
+    @ObservationIgnored private var keptUntil: ContinuousClock.Instant?
+    private var keepsPlace: Bool { keptUntil.map { $0 > .now } ?? false }
     @ObservationIgnored private var wanted: Int?
     @ObservationIgnored private let pause = LiveFeed.Pause()
     @ObservationIgnored private var isSeeking = false
@@ -205,13 +212,17 @@ final class Conversation {
             let engine = try await engineOrNew()
             if phase != .ready { phase = .loading }
             doubtsPlace = true
-            noteArrival()
-            if isPrepared {
-                // It leads to what's new already.
-                isArriving = aim == nil
-            } else {
-                if wanted == nil { aim = nil }
-                try await engine.visit()
+            let keepsPlace = keepsPlace
+            keptUntil = nil
+            if !keepsPlace {
+                noteArrival()
+                if isPrepared {
+                    // It leads to what's new already.
+                    isArriving = aim == nil
+                } else {
+                    if wanted == nil { aim = nil }
+                    try await engine.visit()
+                }
             }
             hidesOrigins = false
             // The page shows up sooner than the live connection stands.
@@ -244,7 +255,7 @@ final class Conversation {
     private func leave() {
         nextTry?.cancel()
         // Where this visit led to is over.
-        if wanted == nil { aim = nil }
+        if wanted == nil, !keepsPlace { aim = nil }
         onLeave()
     }
 
@@ -809,6 +820,16 @@ final class Conversation {
             remark = error.localizedDescription
             return nil
         }
+    }
+
+    /// The window is about to show it in another view, as an iPhone Duo does once it's opened or
+    /// closed. The person stays where they are. If no other view comes soon, who comes later is led
+    /// to what's new as ever.
+    func keepPlace(for time: Duration = .seconds(5)) {
+        guard isFollowed, wanted == nil, let (id, depth) = whereabouts() else { return }
+        aims += 1
+        aim = Aim(id: id, isMessage: false, turn: aims, depth: depth)
+        keptUntil = .now + time
     }
 
     /// Has the view go to an entry that's here.

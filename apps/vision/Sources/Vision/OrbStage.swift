@@ -164,6 +164,7 @@ final class OrbStage {
         }
         seat.position = place
         hasPlace = true
+        talk.cues.place = chime
     }
 
     private var window: OrbPlace.Window? { talk.flight.window?.edges }
@@ -183,7 +184,10 @@ final class OrbStage {
         keep()
     }
 
-    func end() { world?.end() }
+    func end() {
+        if talk.cues.place === chime { talk.cues.place = nil }
+        world?.end()
+    }
 
     func take(_ entity: Entity) {
         isTaken = true
@@ -204,7 +208,7 @@ final class OrbStage {
     private var size: Float?
     /// With Reduce Motion a touch only changes its light, which goes again.
     private var gleam: Float = 0
-    private let chime = OrbChime()
+    private lazy var chime = OrbChime(seat) { [weak self] in self?.time ?? 0 }
 
     /// A finger on it, or a pinch while they look at it: it gives way there, and spins along.
     /// - Parameter place: in the scene.
@@ -215,7 +219,7 @@ final class OrbStage {
             (isTouched, isTaken) = (true, true)
             // The system doesn't say how hard.
             let strength = 0.6
-            chime.ring(from: seat, strength: strength, isSpeaking: talk.call?.state == .speaking)
+            chime.touch(strength: strength, isSpeaking: talk.call?.state == .speaking)
             if isCalm { gleam = 1 } else { play.touch(at: place, on: way, strength: strength, time: time) }
             return
         }

@@ -2,24 +2,39 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// The pictures of what a question on a card is about, and where they come from.
+/// The pictures of what a question on a card is about, and its recordings, and where they come from.
 struct QuestionPictures: Hashable, Sendable {
     let threadID, itemID: String
     /// When the card came.
     let posted: Date
     let images: [Attention.Entry.ContextImage]
+
+    /// Those to look at, and those to listen to, by their places.
+    var pictured: [Int] { images.indices.filter { images[$0].showing != .recording } }
+    var recordings: [Int] { images.indices.filter { images[$0].showing == .recording } }
+
+    fileprivate var withPictures: Self? { pictured.isEmpty ? nil : self }
+    fileprivate var withRecordings: Self? { recordings.isEmpty ? nil : self }
 }
 
 extension Attention.Entry {
-    /// Nil where there are none.
-    var questionPictures: QuestionPictures? {
+    /// Nil where there are none to look at.
+    var questionPictures: QuestionPictures? { questionMedia?.withPictures }
+    /// Nil where there are none to listen to.
+    var questionRecordings: QuestionPictures? { questionMedia?.withRecordings }
+
+    /// Nil where there's neither.
+    var questionMedia: QuestionPictures? {
         guard case .card(let itemID) = source, !contextImages.isEmpty else { return nil }
         return .init(threadID: threadID, itemID: itemID, posted: since, images: contextImages)
     }
 }
 
 extension DecisionInbox.Card {
-    func questionPictures(of item: Item) -> QuestionPictures? {
+    func questionPictures(of item: Item) -> QuestionPictures? { questionMedia(of: item)?.withPictures }
+    func questionRecordings(of item: Item) -> QuestionPictures? { questionMedia(of: item)?.withRecordings }
+
+    private func questionMedia(of item: Item) -> QuestionPictures? {
         guard let images = item.contextImages, !images.isEmpty else { return nil }
         return .init(threadID: subject.id, itemID: item.id, posted: subject.date, images: images)
     }
@@ -29,12 +44,16 @@ extension DecisionInbox.Card.Item {
     /// What the picture of an option is.
     func showing(_ index: Int) -> Showing {
         if let kinds, kinds.indices.contains(index), let kind = kinds[index] { return kind }
-        return images.flatMap { $0.indices.contains(index) ? Showing($0[index]) : nil } ?? .picture
+        return images.flatMap { $0.indices.contains(index) ? Showing(onCard: $0[index]) : nil } ?? .picture
+    }
+
+    func seconds(_ index: Int) -> Double? {
+        lengths.flatMap { $0.indices.contains(index) ? $0[index] : nil }
     }
 }
 
 extension DecisionInbox.Card {
-    /// With what the queue says of its films and models, as the card itself doesn't: the same one
+    /// With what the queue says of its films, models and recordings, as the card itself doesn't: the same one
     /// has to be the same in the Inbox and in its thread.
     func telling(_ entries: [Attention.Entry]) -> Self {
         guard items.contains(where: { $0.images != nil || $0.contextImages != nil }) else { return self }
@@ -48,6 +67,7 @@ extension DecisionInbox.Card {
                 // Another card may have the same ids.
                 if let images = item.images, images == entry.options.map({ $0.image ?? "" }) {
                     item.kinds = entry.options.map(\.kind)
+                    item.lengths = entry.options.map(\.seconds)
                 }
                 if item.contextImages?.map(\.image) == entry.contextImages.map(\.image) {
                     item.contextImages = entry.contextImages
@@ -57,7 +77,7 @@ extension DecisionInbox.Card {
     }
 }
 
-/// The pictures, films and models of a question and of its options, as files the system can show.
+/// The pictures, films, models and recordings of a question and of its options, as files.
 extension ThreadBoard {
     /// Where a card has a picture.
     enum CardPicture: Hashable, Sendable {
@@ -73,11 +93,14 @@ extension ThreadBoard {
         let showing: Showing
         /// What its file is called; nil for its number.
         var title: String?
+        /// How long a recording is, if that's known.
+        var seconds: Double?
         let itemID, threadID: String
         /// A new card has the same ids for its items again.
         let posted: Date
 
-        fileprivate var name: String {
+        /// Where the device keeps it.
+        var name: String {
             let (kind, index) =
                 switch place {
                 case .option(let index): ("option", index)
@@ -86,10 +109,16 @@ extension ThreadBoard {
             return "\(threadID)-\(itemID)-\(ThreadBoard.version(posted))/\(kind)-\(index)"
         }
 
-        fileprivate var number: Int {
-            switch place {
-            case .option(let index), .context(let index): index + 1
-            }
+        fileprivate var fileName: String {
+            let number =
+                switch place {
+                case .option(let index), .context(let index): index + 1
+                }
+            return title ?? "\(showing.title("")) \(number)"
+        }
+
+        fileprivate var request: Request {
+            ThreadBoard.request(for: place, of: itemID, in: threadID, posted: posted)
         }
     }
 
@@ -109,8 +138,8 @@ extension ThreadBoard {
         else { return nil }
         let title = item.options.flatMap { $0.indices.contains(index) ? $0[index] : nil }
         return .init(
-            address: address, place: .option(index), showing: item.showing(index), title: title, itemID: item.id,
-            threadID: card.subject.id, posted: card.subject.date)
+            address: address, place: .option(index), showing: item.showing(index), title: title,
+            seconds: item.seconds(index), itemID: item.id, threadID: card.subject.id, posted: card.subject.date)
     }
 
     static func item(_ index: Int, of entry: Attention.Entry) -> CardItem? {
@@ -120,14 +149,15 @@ extension ThreadBoard {
         let option = entry.options[index]
         return .init(
             address: address, place: .option(index), showing: option.showing, title: option.title,
-            itemID: itemID, threadID: entry.threadID, posted: entry.since)
+            seconds: option.seconds, itemID: itemID, threadID: entry.threadID, posted: entry.since)
     }
 
     static func item(_ index: Int, of question: QuestionPictures) -> CardItem? {
         guard question.images.indices.contains(index) else { return nil }
         let image = question.images[index]
         return .init(
-            address: image.image, place: .context(index), showing: image.showing, itemID: question.itemID,
+            address: image.image, place: .context(index), showing: image.showing,
+            title: image.showing == .recording ? image.title : nil, seconds: image.seconds, itemID: question.itemID,
             threadID: question.threadID, posted: question.posted)
     }
 
@@ -138,8 +168,9 @@ extension ThreadBoard {
     }
 
     /// How one looks in small; nil for a picture that can't be had. Of a film or a model there may
-    /// be only its sign.
+    /// be only its sign, and a recording has no looks.
     func still(of item: CardItem) async -> Still? {
+        guard item.showing != .recording else { return nil }
         guard item.showing != .picture else {
             guard case .there(let file, let shape) = await fate(of: item, isAsked: false) else { return nil }
             return Still(file: file, shape: shape)
@@ -182,29 +213,19 @@ extension ThreadBoard {
     func fate(of item: CardItem, isAsked: Bool) async -> PictureFates.Fate {
         guard let session else { return .unreachable }
         let folder = Self.folder(for: item.name)
-        let name = item.title ?? "\(item.showing.title("")) \(item.number)"
         do {
             if let file = Self.file(in: folder) { return await Self.fate(of: file, item.showing) }
-            let own = Self.request(for: item.place, of: item.itemID, in: item.threadID, posted: item.posted)
             if item.showing == .picture {
                 let data: Data
                 if let request = Self.webRequest(for: item.address) {
                     data = try await URLSession.shared.data(for: request).0
                 } else {
-                    data = try await Self.send(own, session)
+                    data = try await Self.send(item.request, session)
                 }
                 guard let (data, suffix) = await Self.readable(data) else { return .gone }
-                return await Self.fate(of: try Self.keep(data, as: "\(name).\(suffix)", in: folder), .picture)
+                return await Self.fate(of: try Self.keep(data, as: "\(item.fileName).\(suffix)", in: folder), .picture)
             }
-            let request: URLRequest =
-                if let request = Self.webRequest(for: item.address) {
-                    request
-                } else {
-                    await Self.urlRequest(for: own, session)
-                }
-            let (file, type) = try await LargeFile.fetch(request, isAsked: isAsked)
-            let suffix = item.showing.ending(of: item.address, type: type, start: Self.start(of: file))
-            return .there(try Self.keep(file, as: "\(name).\(suffix)", in: folder), shape: item.showing.shape)
+            return .there(try await largeFile(of: item, isAsked: isAsked), shape: item.showing.shape)
         } catch let large as LargeFile.Waits {
             return .waits(large.bytes)
         } catch let failure as RequestFailure where (400..<500).contains(failure.status) {
@@ -212,6 +233,22 @@ extension ThreadBoard {
         } catch {
             return .unreachable
         }
+    }
+
+    /// A film, a model or a recording, which goes straight to its file.
+    func largeFile(of item: CardItem, isAsked: Bool) async throws -> URL {
+        guard let session else { throw URLError(.userAuthenticationRequired) }
+        let folder = Self.folder(for: item.name)
+        if let file = Self.file(in: folder) { return file }
+        let request: URLRequest =
+            if let request = Self.webRequest(for: item.address) {
+                request
+            } else {
+                await Self.urlRequest(for: item.request, session)
+            }
+        let (file, type) = try await LargeFile.fetch(request, isAsked: isAsked)
+        let suffix = item.showing.ending(of: item.address, type: type, start: Self.start(of: file))
+        return try Self.keep(file, as: "\(item.fileName).\(suffix)", in: folder)
     }
 
     private static func start(of file: URL) -> Data {

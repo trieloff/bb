@@ -20,6 +20,8 @@ struct TabFrame<Items: View, Front: View>: View {
         @State private var fold: Fold?
         /// Whether the list was open while the device was flat.
         @State private var flatList: Bool?
+        /// What the list takes of the page's room. The system says so only once it's there.
+        @State private var listWidth = 320.0
     #endif
 
     var body: some View {
@@ -94,14 +96,21 @@ struct TabFrame<Items: View, Front: View>: View {
         }
         .navigationSplitViewStyle(.balanced)
         #if os(iOS)
+            .background {
+                LaysList(places: places, tab: tab, isOver: places.listPlace == .over, isShown: places.showsList)
+            }
             // Up behind a tab bar at the top, or that's white over the list.
             .ignoresSafeArea(.container, edges: .top)
             .onFoldChange { next in withAnimation(.unlessStill()) { fold = next } }
-            .onChange(of: fold?.direction) { before, pose in arrange(for: pose, after: before) }
+            .onChange(of: places.pose, initial: true) { before, pose in arrange(for: pose, after: before) }
             // The system shows the column whenever an iPhone Duo opens, so it
             // takes more than hiding it once.
             .onChange(of: isDesk && places.showsList) { _, isInTheWay in
                 if isInTheWay { Task { withAnimation(.unlessStill()) { places.showsList = false } } }
+            }
+            // The keyboard would lie over it.
+            .onChange(of: places.coversThread && places.showsList) { _, isOver in
+                if isOver, places.tab == tab { UIApplication.stopWriting() }
             }
             .modifier(DetailsPlace(shell: shell, tab: tab))
         #else
@@ -136,21 +145,24 @@ struct TabFrame<Items: View, Front: View>: View {
     #else
         private func onDesk(@ViewBuilder _ page: () -> some View) -> some View {
             DeskLayout(page: page) { items(true) }
+                .modifier(
+                    KeepsWidth(
+                        isBeside: places.listPlace == .beside, isShown: places.showsList, list: $listWidth))
         }
 
         /// Standing like a laptop, the list has the flat half and needs no
-        /// column.
-        private var isDesk: Bool { fold?.direction == .across }
+        /// column, unless a talk is there.
+        private var isDesk: Bool { fold?.direction == .across && !places.hasTalkBelow }
 
         /// A fold down the middle suits a list on one side and the thread on the
         /// other.
         private func arrange(for pose: Fold.Direction?, after before: Fold.Direction?) {
             withAnimation(.unlessStill()) {
-                if before == nil { flatList = places.showsList }
+                if before == nil { flatList = places.keepsList }
                 switch pose {
-                case .upright: places.showsList = true
-                case .across: places.showsList = false
-                case nil: places.showsList = flatList ?? places.showsList
+                case .upright: places.keepsList = true
+                case .across: places.keepsList = false
+                case nil: places.keepsList = flatList ?? places.keepsList
                 }
             }
         }
@@ -160,7 +172,11 @@ struct TabFrame<Items: View, Front: View>: View {
         Binding {
             places.showsList ? .all : .detailOnly
         } set: {
-            places.showsList = $0 != .detailOnly
+            #if os(iOS)
+                places.systemShows($0 != .detailOnly, in: tab)
+            #else
+                places.showsList = $0 != .detailOnly
+            #endif
         }
     }
 }

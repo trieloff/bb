@@ -33,6 +33,7 @@ final class Wrist {
         voice.write = { [desk] in try await desk.writeDown($0) }
         voice.fail = { [desk] in desk.failure = $0 }
         desk.onAnswer = { [line] in line.answered($0, $1, isUndone: $2) }
+        line.cues.onRing = { Feeling.heard.play() }
         line.onAnswer = { [desk] in Task { await desk.refresh() } }
         desk.onLost = { [phone] in phone.ask() }
         phone.onChange = { [weak self] in self?.connect() }

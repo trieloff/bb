@@ -35,8 +35,8 @@ final class OpenLine {
         let text: String
     }
 
-    private(set) var state = State.idle
-    private(set) var voice = Voice.nobody
+    private(set) var state = State.idle { didSet { cue() } }
+    private(set) var voice = Voice.nobody { didSet { cue() } }
     /// How loud whoever speaks is, from 0 to 1.
     private(set) var level = 0.0
     /// The last of what was said.
@@ -45,7 +45,7 @@ final class OpenLine {
     private(set) var deed: Deed?
     private(set) var subject: Subject?
     private(set) var answers: [Answer] = []
-    private(set) var isMuted = false
+    private(set) var isMuted = false { didSet { cue() } }
     /// Whether it does something for the person, such as looking for an answer.
     private(set) var isWorking = false
     /// When it ends by itself, as nobody has spoken for a while.
@@ -57,6 +57,8 @@ final class OpenLine {
     /// Told when something was answered or taken back.
     @ObservationIgnored var onAnswer: () -> Void = {}
 
+    /// What's heard until the person is.
+    @ObservationIgnored let cues: OrbCues
     @ObservationIgnored private let device: Device
     @ObservationIgnored private let request: @MainActor () async throws -> URLRequest
     @ObservationIgnored private let makeSound: @MainActor (LineLog.Way) -> any LineSound
@@ -111,9 +113,10 @@ final class OpenLine {
             try await ServerLink.current().socket(OpenLine.path)
         },
         sound: @escaping @MainActor (LineLog.Way) -> any LineSound = OpenLine.sound,
-        kept: UserDefaults = .standard
+        kept: UserDefaults = .standard, cues: OrbCues = OrbCues()
     ) {
         self.device = device
+        self.cues = cues
         self.request = request
         self.kept = kept
         makeSound = sound
@@ -128,6 +131,17 @@ final class OpenLine {
     }
 
     var isLive: Bool { state != .idle && state != .over }
+
+    /// The microphone is on before it connects, and it's open once the voice service takes what's said.
+    private func cue() {
+        switch state {
+        case .idle, .over: cues.follow(.none)
+        case .connecting, .broken: cues.follow(.connecting)
+        case .open:
+            let isSpeaking = voice == .doubbleV || (sound?.remaining ?? 0) > 0
+            cues.follow(.open(isMuted: isMuted, isSpeaking: isSpeaking))
+        }
+    }
 
     // MARK: - What the person does
 
@@ -157,7 +171,7 @@ final class OpenLine {
 
     private func startCall() async throws {
         #if !targetEnvironment(simulator)
-            try DeviceSound.prepare()
+            try await DeviceSound.prepare()
         #endif
         let call = LineCall()
         self.call = call
@@ -190,6 +204,7 @@ final class OpenLine {
             onNews: { [weak self] in self?.log?.note($0) })
         // It may have been hung up while the system asked for the microphone.
         guard state == .connecting else { return sound.stop() }
+        cues.place = sound
         connect()
     }
 
@@ -319,6 +334,7 @@ final class OpenLine {
     /// Where an app that streams sound gets no connection, one with a call may.
     private func goOnAsCall() async {
         guard isLive else { return }
+        cues.place = nil
         sound?.stop()
         sound = nil
         await begin(.call)

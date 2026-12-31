@@ -59,6 +59,7 @@ struct InboxPanel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.contextMenuPreview, shape)
         .contextMenu { EntryActions(focus: focus, entry: entry, open: opening, hasField: hasField) }
+        .restsRecordings(of: entry)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("panel")
     }
@@ -68,16 +69,18 @@ struct InboxPanel: View {
     /// Pictures are there to be looked at, and get more of the room. In whole points: what's as
     /// high as a part of a pixel is rounded now up, now down, and the layout wouldn't end.
     private var limit: Double {
-        let isPictured = entry.hasPictures || entry.questionPictures != nil
+        let isHeard = entry.hasRecordings || entry.questionRecordings != nil
+        let isPictured = entry.hasPictures || entry.questionPictures != nil || isHeard
         let usual = max(115, shell.room * (isPictured ? 0.6 : 0.45) - 70).rounded(.down)
-        guard entry.questionPictures != nil else { return usual }
-        // A question's pictures leave all the rest in view, for which it may get higher.
-        let needed = wordsHeight + answersHeight + 2 * Self.gap + Self.foot + 100
+        guard entry.questionPictures != nil || isHeard else { return usual }
+        // A question's pictures leave all the rest in view, for which it may get higher. So it may
+        // for recordings, to go back and forth between them.
+        let needed = wordsHeight + answersHeight + Self.gap + Self.foot + (entry.questionPictures == nil ? 0 : Self.gap + 100)
         return max(usual, min(needed, shell.room * 0.8 - 70).rounded(.down))
     }
 
     private var designHeight: Double {
-        entry.questionPictures == nil ? min(max(140, limit - 165), 260) : 140
+        entry.questionPictures == nil && !entry.hasRecordings ? min(max(140, limit - 165), 260) : 140
     }
 
     // MARK: - What it's about
@@ -167,8 +170,9 @@ struct InboxPanel: View {
         if let form = entry.form {
             QuestionForm(focus: focus, entry: entry, questions: form)
         } else {
-            if entry.hasPictures {
-                DesignGallery(focus: focus, entry: entry, take: take)
+            if let question = entry.questionRecordings { QuestionRecordings(board: model.board, question: question) }
+            if entry.hasPictures || entry.hasRecordings {
+                ShownAnswers(focus: focus, entry: entry, take: take)
             } else {
                 choices
             }
@@ -184,7 +188,7 @@ struct InboxPanel: View {
     }
 
     /// Otherwise the menu goes along with the answers.
-    private var hasReplyRow: Bool { hasField || entry.hasPictures }
+    private var hasReplyRow: Bool { hasField || entry.hasPictures || entry.hasRecordings }
 
     private var choices: some View {
         FlowLayout {

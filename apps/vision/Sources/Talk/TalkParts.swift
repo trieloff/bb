@@ -153,6 +153,9 @@ struct TalkClock: View {
     let talk: PageTalk
     /// Whether the orb is here, small and without its word, as there's no room below.
     let hasOrb: Bool
+    var alignment = HorizontalAlignment.center
+    /// Whether it leaves out what the week cost.
+    var isShort = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -172,21 +175,21 @@ struct TalkClock: View {
     private var times: some View {
         TimelineView(.periodic(from: .now, by: 1)) { time in
             if let call = talk.staged {
-                VStack(spacing: 0) {
+                VStack(alignment: alignment, spacing: 0) {
                     if hasOrb, !call.isConnected {
                         Text(call.brief(at: time.date)).font(.headline)
                     }
                     if let spend = call.spend {
                         let now = call.clock(at: time.date)
                         if call.isConnected { Text(spend.time(at: now)).font(.headline) }
-                        Text(spend.price(at: now)).font(.subheadline)
+                        Text(spend.price(at: now, isShort: isShort)).font(.subheadline)
                             .foregroundStyle(Shade.softWords)
                     } else if call.isConnected {
                         Text("Talk with \(Word.app)").font(.headline)
                     }
                 }
                 .monospacedDigit()
-                .multilineTextAlignment(.center)
+                .multilineTextAlignment(alignment == .center ? .center : .leading)
             }
         }
     }
@@ -262,28 +265,31 @@ struct TalkField: View {
 
     let talk: PageTalk
     let close: () -> Void
-    @State private var text = ""
     @FocusState private var isFocused: Bool
 
-    private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var isEmpty: Bool { talk.typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
+        @Bindable var talk = talk
         HStack(spacing: 6) {
-            Button(action: close) {
+            Button {
+                talk.typed = ""
+                close()
+            } label: {
                 Image(systemName: "xmark").font(.body.bold())
                     .frame(width: Self.side, height: Self.side).contentShape(.circle)
                     .lightsUp(in: .circle)
             }
             .accessibilityLabel("Stop typing")
-            TextField("Write to \(Word.app)", text: $text, axis: .vertical)
+            TextField("Write to \(Word.app)", text: $talk.typed, axis: .vertical)
                 .lineLimit(1...4)
                 .textFieldStyle(.plain)
                 .focused($isFocused)
                 .submitLabel(.send)
                 .onSubmit(send)
-                .onChange(of: text) {
+                .onChange(of: talk.typed) {
                     // In a field that grows, the key for sending breaks the line.
-                    if text.hasSuffix("\n") { send() }
+                    if talk.typed.hasSuffix("\n") { send() }
                 }
                 .accessibilityIdentifier("talk-field")
             Button(action: send) {
@@ -312,8 +318,8 @@ struct TalkField: View {
     }
 
     private func send() {
-        talk.say(text)
-        text = ""
+        talk.say(talk.typed)
+        talk.typed = ""
         isFocused = true
     }
 }

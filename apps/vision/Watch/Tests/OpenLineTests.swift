@@ -25,6 +25,9 @@ private final class FakeSound: LineSound {
     func renew() async { log.append("renew") }
     func setMuted(_ isMuted: Bool) { log.append("muted \(isMuted)") }
     func stop() { log.append("stop") }
+    func hum() { log.append("hum") }
+    func ring() { log.append("ring") }
+    func rest() { log.append("rest") }
 }
 
 @MainActor
@@ -38,12 +41,12 @@ struct OpenLineTests {
     }
 
     /// Whose connection never comes.
-    private func line() -> OpenLine {
+    private func line(_ cues: OrbCues = OrbCues(patience: .seconds(600))) -> OpenLine {
         OpenLine(
             request: {
                 try await Task.sleep(for: .seconds(60))
                 throw CancellationError()
-            }, sound: { [sound] _ in sound }, kept: kept)
+            }, sound: { [sound] _ in sound }, kept: kept, cues: cues)
     }
 
     private func loud(_ peak: Int16) -> Data { withUnsafeBytes(of: peak.littleEndian) { Data($0) } }
@@ -129,6 +132,25 @@ struct OpenLineTests {
         line.receive(#"{"type":"working","isWorking":true}"#)
         line.hangUp()
         #expect(!line.isWorking)
+    }
+
+    @Test func isToBeHeardWhileItConnectsAndOnceItListens() async {
+        let line = line(OrbCues(patience: .zero, glance: .seconds(600)))
+        await line.start()
+        await settle { sound.log.last == "hum" }
+        line.receive(#"{"type":"ready"}"#)
+        #expect(sound.log == ["start", "hum", "ring"])
+        line.receive(#"{"type":"reconnecting"}"#)
+        await settle { sound.log.last == "hum" }
+        // What bb says is on its way already.
+        sound.remaining = 1
+        line.receive(#"{"type":"ready"}"#)
+        #expect(sound.log == ["start", "hum", "ring", "hum", "rest"])
+        sound.remaining = 0
+        line.receive(#"{"type":"reconnecting"}"#)
+        await settle { sound.log.last == "hum" }
+        line.hangUp()
+        #expect(sound.log.suffix(2) == ["rest", "stop"])
     }
 
     @Test func knowsWhoIsToBeHeard() async {

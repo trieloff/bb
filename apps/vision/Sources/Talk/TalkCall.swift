@@ -70,12 +70,12 @@ struct TalkCall: Equatable, Sendable {
                 .time(pattern: seconds < .seconds(3600) ? .minuteSecond : .hourMinuteSecond))
         }
 
-        /// "$0.11, this week $1.90"
-        func price(at date: Date, in locale: Locale = .current) -> String {
+        /// "$0.11, this week $1.90", or only the first
+        func price(at date: Date, isShort: Bool = false, in locale: Locale = .current) -> String {
             let dollars = FloatingPointFormatStyle<Double>.Currency(code: "USD", locale: locale)
                 .presentation(.narrow)
             let cost = cost(at: date)
-            guard let weekBefore else { return cost.formatted(dollars) }
+            guard let weekBefore, !isShort else { return cost.formatted(dollars) }
             return "\(cost.formatted(dollars)), this week \((weekBefore + cost).formatted(dollars))"
         }
     }

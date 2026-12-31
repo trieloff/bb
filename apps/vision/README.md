@@ -427,7 +427,8 @@ With the [Decisions](#plugins) plugin on the server:
   back. Swipe, or tap one in the pile, to go to another; what you began stays.
   Pictures of what's asked about stand above the answers, as large as leaves the first
   answer in view, or over the message box all of them, and open as those in a thread do.
-  The place of each is there before it loads. A talk's card has them, too. Options with
+  The place of each is there before it loads. A talk's card has them, too. [Recordings](#recordings)
+  play right there. Options with
   pictures stand side by side, as large as there's room. Tap one to
   see it on the whole screen, or in a window of its own on Vision Pro. There you
   can switch between them, take one, or draw on it with the system's tools: what
@@ -528,8 +529,16 @@ Settings → Mobile, or `bb connect machine-code`.
 ### iPhone Duo
 
 - Closed, it's an iPhone, with the toolbar in the column under the camera. Open,
-  the list and the page show side by side, and the toolbar stays beside the
-  camera, whichever way it's held.
+  the toolbar stays beside the camera, whichever way it's held.
+- Open and upright, the list lies over the page, until you choose something or tap beside
+  it. Lying down it's beside the page. With the list away the page's lines stay as long as
+  they were and only move to the middle, so none is broken anew.
+- The page is the same view in every way it's held open (`ListPlace`). SwiftUI has a style for
+  a list over the page and one for a list beside it, but another style makes both anew. So
+  `LaysList` asks the system's own controller for one or the other, and also leaves out what
+  that does to the list by itself while the window turns.
+- Opening and closing it does make a thread's view anew. `Conversation.keepPlace` has the next
+  one begin where the person was.
 - With the toolbar there, a thread has no bar at the top. Its title, which opens
   its header, floats over the messages instead (`SideTitle` in
   `Sources/Tabs/ThreadPane.swift`).
@@ -542,6 +551,10 @@ Settings → Mobile, or `bb connect machine-code`.
 - Standing like a laptop, the page is on the upright half and the threads on the
   flat one, with no list beside the page. The keyboard opens in place of the
   threads, so the page and the message box stay in view.
+- A talk has the flat half in that pose, with the orb in the middle and its buttons in
+  the corners. The app has the upper one to itself, with nothing dividing it, so
+  the list and the tabs come over the page from the button in its bar. What the talk asks isn't in the
+  message box meanwhile, and what the Inbox has in front isn't in the talk.
 
 `Sources/Layout/Fold.swift` finds the fold. The simulator for it needs the iOS
 27.1 runtime Apple made for iPhone Duo; the ordinary one refuses the device.
@@ -965,6 +978,9 @@ the talk goes on whatever the app shows.
   orb's places are free meanwhile. It turns round wherever it is, and is gone after 2.5 s whatever
   happens. The sign says where the button is, and on a Mac the click.
   With Reduce Motion it becomes the orb where it's shown.
+- Below the fold of an iPhone Duo the ground grows in its own half only, and the orb also flies from
+  the bar and back (`PageTalk.show`). Whatever changes along with a trip belongs into the same
+  change: SwiftUI may otherwise draw the message box from before, and leave it so.
 - Opened for a talk by Siri, Shortcuts or the Action button, the app shows the talk right away
   (`PageTalk.expect`), with the icon over it that becomes the orb. The page starts the call as soon
   as it can. If it can't within 20 seconds, or you hang up before, the talk is gone again.
@@ -975,12 +991,19 @@ the talk goes on whatever the app shows.
   it the view scrolls. It draws more often only while it moves. The sound is in the app's own session,
   which mixes and keeps still with the phone on silent, and isn't played in the Simulator. With Reduce
   Motion a touch only changes its light.
+- What connects for more than half a second is heard, and so is the moment the person is (`OrbCues`): on
+  the page that's `listening`, as the plugin opens the microphone before it connects, and the voice service
+  takes what it hears from then on. With the microphone off, the tone waits for it, and once bb speaks
+  there's none. After a break it's the same again. `TalkSinger` plays them beside the page, in a queue of
+  its own, so that nothing waits for it; on Apple Vision Pro they come from the orb (`OrbChime`), and in
+  the car and on the watch from the line itself (`LineSound`), whose microphone doesn't hear them then.
+  The watch also taps the wrist. As bb's voice, they're heard with the phone on silent.
 - `OrbAbout` reads what the talk is about, once for a window, and leaves it in `PageTalk.mirrored`
   for every orb: the metal mirrors the thread's pictures, or its drawing, in its colours. About no
   thread, or one of another server than the one in view, it has the icon's light.
-- `TalkStage` puts the full view, `TalkView`, where the device has room for it. On Apple
-  Vision Pro that's the orb itself, [in the room](#the-orb-in-the-room). What's on its card opens
-  in the main window.
+- `TalkStage` puts the full view, `TalkView`, where the device has room for it; `TalkSpot`
+  decides. On Apple Vision Pro that's the orb itself, [in the room](#the-orb-in-the-room). What's on
+  its card opens in the main window.
 - Each talk says which device it's on (`Device.current`, and the car in CarPlay), and the voice
   leaves out what can only be done on others. An older plugin leaves nothing out.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
@@ -1543,8 +1566,8 @@ for it with the page's box.
 
 mp4, m4v and mov, and glb, stl and usdz, are shown wherever a picture is: in the same strips, on
 decision cards, in surfaces (`Video` and `Model`) and in the same large view. webm is one too if
-the system plays it. Others, such as step, stay links. `Attention/Showing.swift` tells the three
-apart, by the ending, the type or the `kind` the Decisions plugin gives.
+the system plays it. Others, such as step, stay links. `Attention/Showing.swift` tells the three,
+and a card's recordings, apart by the ending, the type or the `kind` the Decisions plugin gives.
 
 - A tile stands still: a film's picture with a play sign and its length, a model from a little
   above and the side. `Stills` makes and keeps them, so that a thread one comes back to needn't
@@ -1566,8 +1589,7 @@ Where nothing can move, as in the car, there's a film's still or the sign of wha
 
 A link to a wav, mp3, m4a, aac, caf, aiff or flac file that stands alone in its paragraph or list
 item is a player (`Sources/Recordings`). One among other words or in a table stays a link, with its
-player below the answer. A message's attachments have the same row. On cards and in surfaces it's
-a link.
+player below the answer. A message's attachments have the same row. In surfaces it's a link.
 
 - `RecordingPlayer` belongs to no view, so it goes on while its row is let go of. It stops when the
   person leaves the thread, the app goes to the background or somebody talks with bb.
@@ -1575,6 +1597,12 @@ a link.
   takes its turn there.
 - They load as films do. `Wave` measures one once, off the main thread, and `Stills` keeps that.
 - `RecordingRow.height` is what `RowRuler` goes by: change a row's paddings only there.
+- A decision card has the same row (`CardRecording.swift`) for what the Decisions plugin calls a
+  `recording`: above the answers, below any pictures, and as the answers themselves, with Take
+  beside each. Playing one doesn't take it. If only some answers are recordings, they come first,
+  then the pictures, then those that are only words. They stop with an answer, another card or
+  the end of this one (`restsRecordings`). The call in the thread that put the card up only has
+  their names and sign, as do all places that can't play: widgets, the watch and the car.
 - In a simulator they play without a sound.
 
 ## Diagrams

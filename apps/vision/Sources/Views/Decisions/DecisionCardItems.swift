@@ -64,6 +64,8 @@ struct DecisionCardItems: View {
     @ViewBuilder
     private func question(_ item: DecisionInbox.Card.Item) -> some View {
         if item.state == .open {
+            let entry = card.entry(for: item)
+            let hasGallery = item.options != nil && (entry.hasPictures || item.images != nil && !entry.hasRecordings)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     LinkedWords(item.text, item.links)
@@ -75,14 +77,23 @@ struct DecisionCardItems: View {
                 if let question = card.questionPictures(of: item) {
                     QuestionGallery(board: board, question: question, width: width, most: 220)
                 }
-                if item.images != nil, let options = item.options {
+                if let question = card.questionRecordings(of: item) {
+                    QuestionRecordings(board: board, question: question).environment(\.isInPanel, true)
+                }
+                if entry.hasRecordings {
+                    RecordedAnswers(board: board, entry: entry, hasShortcut: false) { act(.answer($0.id), item) }
+                        .environment(\.isInPanel, true)
+                }
+                if hasGallery, let options = item.options {
                     OptionGallery(
                         board: board, card: card, item: item, options: options,
+                        shown: entry.pictured,
                         choose: { act(.answer($0), item) }, show: { present(.pictures($0, $1)) })
-                    reply(to: item)
-                } else {
+                    if !entry.hasRecordings { reply(to: item) }
+                }
+                if !hasGallery || entry.hasRecordings {
                     FlowLayout {
-                        ForEach(item.options ?? [], id: \.self) { option in
+                        ForEach(entry.hasRecordings ? entry.plainChoices.map(\.id) : item.options ?? [], id: \.self) { option in
                             ChoiceButton(
                                 title: option, isProminent: option == item.recommended
                             ) { act(.answer(option), item) }
@@ -232,6 +243,8 @@ private struct OptionGallery: View {
     let card: DecisionInbox.Card
     let item: DecisionInbox.Card.Item
     let options: [String]
+    /// The places of those that aren't recordings.
+    let shown: [Int]
     let choose: (String) -> Void
     let show: ([URL], URL) -> Void
     /// How each looks in small.
@@ -240,7 +253,7 @@ private struct OptionGallery: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12, alignment: .top)], spacing: 14) {
-            ForEach(options.indices, id: \.self) { index in
+            ForEach(shown, id: \.self) { index in
                 VStack(spacing: 8) {
                     Button {
                         Task { await open(index) }
@@ -259,7 +272,7 @@ private struct OptionGallery: View {
             }
         }
         .task(id: item) {
-            for index in options.indices {
+            for index in shown {
                 if let one = ThreadBoard.item(index, of: item, on: card) { stills[index] = await board.still(of: one) }
             }
             hasLooked = true

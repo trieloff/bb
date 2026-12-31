@@ -151,8 +151,8 @@ struct OrbSide: View {
 
     private func getPictures() async {
         guard let entry, entry.id != pictured else { return }
-        let ofQuestion = entry.questionPictures.map { all in all.images.indices.map { ThreadBoard.item($0, of: all) } }
-        let items = (ofQuestion ?? []) + entry.options.indices.map { ThreadBoard.item($0, of: entry) }
+        let ofQuestion = entry.questionPictures.map { all in all.pictured.map { ThreadBoard.item($0, of: all) } }
+        let items = (ofQuestion ?? []) + entry.pictured.map { ThreadBoard.item($0, of: entry) }
         let limit = Task {
             try? await Task.sleep(for: .seconds(1))
             if !Task.isCancelled { ready = entry.id }

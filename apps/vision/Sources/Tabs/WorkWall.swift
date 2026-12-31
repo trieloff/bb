@@ -98,8 +98,10 @@ struct SnoozedTiles: View {
                 ) { tile in
                     HStack(alignment: .top, spacing: WallMeasure.gap) {
                         ForEach(row) { family in
-                            tile(family, corner: 13) { SnoozedTile(family: family, scale: room.scale, isSelected: $0) }
-                                .accessibilityIdentifier("snoozed-tile")
+                            tile(family, corner: 13, isCard: false) {
+                                SnoozedTile(family: family, scale: room.scale, isSelected: $0)
+                            }
+                            .accessibilityIdentifier("snoozed-tile")
                         }
                         ForEach(row.count..<columns, id: \.self) { _ in
                             Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
@@ -114,6 +116,8 @@ struct SnoozedTiles: View {
 
 private struct SnoozedTile: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    @Environment(\.cardSpace) private var cardSpace
     let family: ThreadFamily
     let scale: Double
     let isSelected: Bool
@@ -129,6 +133,7 @@ private struct SnoozedTile: View {
                 .opacity(0.6)
                 .clipShape(shape)
                 .overlay { if isSelected { shape.strokeBorder(Shade.link, lineWidth: 3) } }
+                .growsToThread(thread.id, isOpen: places.card == thread.id, in: cardSpace, corner: 13)
             Text(thread.title).foregroundStyle(Shade.words)
             if let until {
                 HStack(spacing: 3) {
@@ -204,7 +209,9 @@ struct WallRow<Content: View>: View {
             link: links.link(thread), openURL: { openURL($0) },
             openInWindow: supportsMultipleWindows ? { links.openInWindow(thread) } : nil)
         return HeldPart(
-            outline: Path(roundedRect: tile.frame, cornerRadius: tile.corner, style: .continuous),
+            outline: Path(
+                roundedRect: tile.frame.insetBy(dx: -tile.margin, dy: -tile.margin),
+                cornerRadius: tile.corner + tile.margin, style: .continuous),
             menu: hand.menu(for: family, exits, select: links.pick.map { pick in { pick(thread) } }) {
                 order.next(after: family.id)
             })
@@ -219,7 +226,8 @@ enum WallMeasure {
 /// Where each tile of a row is, for its menu.
 @MainActor
 final class WallFrames {
-    fileprivate var places: [String: (frame: CGRect, corner: Double)] = [:]
+    /// The margin is what a tile has around it while its menu is open.
+    fileprivate var places: [String: (frame: CGRect, corner: Double, margin: Double)] = [:]
 }
 
 private struct WallTilesHost<Content: View>: View {
@@ -247,13 +255,16 @@ struct WallTiles {
     /// The one that grew out of its tile.
     fileprivate let grown: String?
 
+    /// - Parameter isCard: whether all of it is on one ground. The words of one that isn't are at
+    ///   its corners, so those aren't cut off, and it says itself what the thread grows out of.
     func callAsFunction(
-        _ family: ThreadFamily, corner: Double, @ViewBuilder _ content: (_ isSelected: Bool) -> some View
+        _ family: ThreadFamily, corner: Double, isCard: Bool = true,
+        @ViewBuilder _ content: (_ isSelected: Bool) -> some View
     ) -> some View {
         let isSelected = opened == family.id
         return WallButton(
-            family: family, corner: corner, isSelected: isSelected, isGrown: grown == family.id, frames: frames,
-            content: content(isSelected))
+            family: family, corner: corner, isCard: isCard, isSelected: isSelected, isGrown: grown == family.id,
+            frames: frames, content: content(isSelected))
     }
 }
 
@@ -265,6 +276,7 @@ private struct WallButton<Content: View>: View {
     @Environment(\.threadOrder) private var order
     let family: ThreadFamily
     let corner: Double
+    let isCard: Bool
     let isSelected: Bool
     let isGrown: Bool
     let frames: WallFrames
@@ -274,14 +286,14 @@ private struct WallButton<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         Button(action: open) { content }
             .buttonStyle(WallButtonStyle())
-            .growsToThread(family.id, isOpen: isGrown, in: cardSpace, corner: corner)
+            .growsToThread(family.id, isOpen: isGrown, in: isCard ? cardSpace : nil, corner: corner)
             .contentShape(shape)
             #if os(visionOS)
                 .contentShape(.hoverEffect, shape)
                 .hoverEffect(.highlight)
             #endif
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(WallTiles.space)) } action: {
-                frames.places[family.id] = ($0, corner)
+                frames.places[family.id] = ($0, corner, isCard ? 0 : WallMeasure.gap / 2)
             }
             .readiesThread(family.id)
             .accessibilityAddTraits(isSelected ? .isSelected : [])

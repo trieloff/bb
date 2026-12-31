@@ -81,7 +81,9 @@ final class VoiceRecorder {
     }
 
     private func deactivate() {
-        try? AVAudioSession.sharedInstance().setActive(
-            false, options: .notifyOthersOnDeactivation)
+        let audio = AVAudioSession.sharedInstance()
+        try? audio.setActive(false, options: .notifyOthersOnDeactivation)
+        // Or the app's own sounds would take it for something that still listens.
+        try? audio.setCategory(.soloAmbient)
     }
 }

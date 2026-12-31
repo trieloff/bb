@@ -144,7 +144,7 @@ extension DecisionInbox.Card {
         open.options = (item.options ?? []).enumerated().map { index, option in
             let image = item.images.flatMap { $0.indices.contains(index) ? $0[index] : nil }
             return .init(value: option, label: option, image: image.flatMap { $0.isEmpty ? nil : $0 },
-                kind: image == nil ? nil : item.showing(index))
+                kind: image == nil ? nil : item.showing(index), seconds: item.seconds(index))
         }
         return open
     }

@@ -2,7 +2,7 @@ import AVFoundation
 
 /// The microphone and the speaker of an open line: 24 kHz, one channel, 16 bit.
 @MainActor
-protocol LineSound: AnyObject {
+protocol LineSound: OrbSinger {
     /// `onSound` gets what the microphone hears, about ten times a second.
     func start(onSound: @escaping @Sendable (Data) -> Void, onNews: @escaping @MainActor (String) -> Void)
         async throws
@@ -66,6 +66,9 @@ final class DeviceSound: LineSound {
     private let isCall: Bool
     private let engine = AVAudioEngine()
     private let tape = VoiceTape()
+    private let song = OrbSongTape()
+    /// One that still fades. The next has the device's sound only after it.
+    private static var ending: Task<Void, Never>?
     private let kept: UserDefaults
     private var onNews: @MainActor (String) -> Void = { _ in }
     private var observers: [any NSObjectProtocol] = []
@@ -86,9 +89,14 @@ final class DeviceSound: LineSound {
     }
 
     /// Has to come before CallKit is told of a call.
-    static func prepare() throws {
+    static func prepare() async throws {
+        await ending?.value
         try AVAudioSession.sharedInstance().setCategory(
             .playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
+        #if os(watchOS)
+            // The tap at the tone.
+            try? AVAudioSession.sharedInstance().setAllowHapticsAndSystemSoundsDuringRecording(true)
+        #endif
     }
 
     func start(
@@ -99,7 +107,7 @@ final class DeviceSound: LineSound {
         }
         let session = AVAudioSession.sharedInstance()
         if !isCall {
-            try Self.prepare()
+            try await Self.prepare()
             #if os(watchOS)
                 guard try await session.activate(options: []) else { throw VoiceRecorder.Failure.couldNotStart }
             #else
@@ -122,12 +130,16 @@ final class DeviceSound: LineSound {
         let voice = Self.voice(tape, played)
         engine.attach(voice)
         engine.connect(voice, to: engine.mainMixerNode, format: played)
+        let cues = Self.source(played) { [song] in song.play(into: $0) }
+        engine.attach(cues)
+        engine.connect(cues, to: engine.mainMixerNode, format: played)
         engine.inputNode.installTap(
             onBus: 0, bufferSize: 2_400, format: heard,
             block: Self.tap(from: heard, to: sent, onSound))
         engine.prepare()
         try engine.start()
         isRunning = true
+        makeSong(isLoud: session.isOnLoudspeaker && !hearsItself)
         self.onNews = onNews
         watch(session)
         #if os(watchOS)
@@ -150,10 +162,25 @@ final class DeviceSound: LineSound {
         #endif
     }
 
-    /// Runs on the audio thread, too.
+    /// Takes a moment, in which it connects already. The microphone takes away what's played here, so
+    /// it may be louder.
+    private func makeSong(isLoud: Bool) {
+        let gain = Float(isLoud ? OrbSong.onLoudspeaker : 1)
+        Task.detached { [song] in
+            song.load(hum: OrbSong.own.hum().map { $0 * gain }, tone: OrbSong.own.tone().map { $0 * gain })
+        }
+    }
+
     nonisolated static func voice(_ tape: VoiceTape, _ format: AVAudioFormat) -> AVAudioSourceNode {
+        source(format) { tape.play(into: $0) }
+    }
+
+    /// Runs on the audio thread, too.
+    private nonisolated static func source(
+        _ format: AVAudioFormat, _ play: @escaping @Sendable (UnsafeMutableBufferPointer<Float>) -> Void
+    ) -> AVAudioSourceNode {
         AVAudioSourceNode(format: format) { _, _, _, list in
-            for buffer in UnsafeMutableAudioBufferListPointer(list) { tape.play(into: .init(buffer)) }
+            for buffer in UnsafeMutableAudioBufferListPointer(list) { play(.init(buffer)) }
             return noErr
         }
     }
@@ -209,6 +236,7 @@ final class DeviceSound: LineSound {
 
     private func resume() {
         guard isRunning, !engine.isRunning else { return }
+        song.resume()
         do {
             try engine.start()
         } catch {
@@ -240,6 +268,10 @@ final class DeviceSound: LineSound {
         return playback.stop(at: tape.now)
     }
 
+    func hum() { song.hum() }
+    func ring() { song.ring() }
+    func rest() { song.rest() }
+
     func setMuted(_ isMuted: Bool) { engine.inputNode.isVoiceProcessingInputMuted = isMuted }
 
     func stop() {
@@ -249,8 +281,17 @@ final class DeviceSound: LineSound {
         guard isRunning else { return }
         isRunning = false
         engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
         kept.set(playback.reserve, forKey: Self.reserveKey)
+        guard song.isSounding else { return close() }
+        tape.cut()
+        Self.ending = Task {
+            try? await Task.sleep(for: .seconds(OrbSong.goes))
+            close()
+        }
+    }
+
+    private func close() {
+        engine.stop()
         if !isCall {
             try? AVAudioSession.sharedInstance().setActive(
                 false, options: .notifyOthersOnDeactivation)
@@ -289,5 +330,8 @@ final class PretendSound: LineSound {
     func hush() -> (item: String, seconds: Double)? { playback.stop(at: now) }
     func renew() async {}
     func setMuted(_ isMuted: Bool) {}
+    func hum() {}
+    func ring() {}
+    func rest() {}
     func stop() { speaking?.cancel() }
 }
