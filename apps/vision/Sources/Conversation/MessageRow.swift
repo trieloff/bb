@@ -122,10 +122,9 @@ struct EchoRow: View {
                 .padding(.vertical, 11)
                 .background(sky?.bubble ?? .paper, in: .rect(cornerRadius: 20))
                 .opacity(Faint.share)
-            if isLong {
-                Text("\(Word.sending)…").font(.subheadline).foregroundStyle(Shade.softWords)
-                    .modifier(ComesIn())
-            }
+            // It has its room from the start, or the thread would move up for it.
+            Text("\(Word.sending)…").font(.subheadline).foregroundStyle(Shade.softWords)
+                .opacity(isLong ? 1 : 0).animation(.swap, value: isLong)
         }
         .task(id: echo.id) {
             isLong = false
