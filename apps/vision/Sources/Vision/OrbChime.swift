@@ -10,7 +10,7 @@ final class OrbChime {
         // Nobody should hear a test on a Mac.
         #if !targetEnvironment(simulator)
             guard AVAudioSession.sharedInstance().allowsTouch() else { return }
-            let samples = OrbSound.drop.samples(strength: strength, chance: (.random(in: 0...1), .random(in: 0...1)))
+            let samples = OrbSound.samples(strength: strength, chance: (.random(in: 0...1), .random(in: 0...1)))
             guard let sound = Self.buffer(samples), let resource = try? AudioBufferResource(buffer: sound) else { return }
             playing = orb.playAudio(resource)
             // What bb says goes on, and the touch is softer still meanwhile.
