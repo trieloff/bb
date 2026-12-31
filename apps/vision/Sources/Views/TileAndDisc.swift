@@ -38,6 +38,9 @@ struct ThreadTile: View {
             case .drawing(let art): art.name
             }
         }
+
+        /// The drawing to cut out of paper; nil for a picture, or for who wants more contrast.
+        var paper: TextureArt? { if case .drawing(let art) = look, art.hasSheets { art } else { nil } }
     }
 
     private struct Made {
@@ -71,9 +74,14 @@ struct ThreadTile: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(Shade.hairline, lineWidth: 0.5) }
         .animation(.quick, value: image == nil)
+        #if os(visionOS)
+            .overlay { if let art = need.paper { Relief(art: art, side: side) } }
+        #endif
         .overlay(alignment: .bottomTrailing) {
             if let sign {
-                CornerSign(image: Image(sign: sign.symbol), sign: sign, side: side, own: colours.ink)
+                CornerSign(
+                    image: Image(sign: sign.symbol), sign: sign, side: side, own: colours.ink,
+                    front: need.paper == nil ? 0 : Sheets.height(side))
             }
         }
         .accessibilityHidden(true)

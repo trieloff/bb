@@ -508,6 +508,20 @@ Push notifications aren't supported: bb sends them to its official app only.
   system's, and always dark, as windows are there. One tint is behind all of it, as text
   on plain glass is hard to read. The sliders turn the glass off.
 
+### Depth
+
+- **Cut paper**: a thread's drawing is up to four sheets of paper, one behind the other, in an
+  opening of the window: on Work, on a coordinator's card, behind the bar and in the open header.
+  In a thumbnail they stand out of the window a little. `Sheets` cuts them where the drawing has
+  its tones and its parts, and `Papercut` hangs them up. With Increase Contrast there's no
+  drawing, and nothing to cut. Nothing in here moves, so Reduce Motion changes nothing.
+- **What lies behind the glass** is in a `Box`: a RealityKit portal that both eyes see from their
+  own angle. `BoxView` makes it once it's nearly in view, over the same thing flat, which shows
+  until then. No clip shape cuts a portal's corners, so the card says how round it is (`boxCorners`).
+- **What lies on it** has to stand before it in the room (`inFront`), as the opening is a hair
+  before the glass: words and signs on a card, and over the messages the box to write in, the
+  header and whatever else (`Lift`). Without that it's there, but behind the box.
+
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.
 

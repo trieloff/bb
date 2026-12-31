@@ -174,7 +174,7 @@ struct ThreadHeader: View {
                     chooseAsCover(picture)
                 }
                 if SkyBand.strip == 0 {
-                    upperEdge(width: width, height: height)
+                    upperEdge(width: width, height: height).inFront(3)
                 }
                 if !isWide, let texture = drawing.texture.shown(contrast), texture != .ribs {
                     Textured(
@@ -182,6 +182,7 @@ struct ThreadHeader: View {
                         size: CGSize(width: width, height: TextureArt.footHeight)
                     ) {
                     }
+                    .inFront(3)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
                 }

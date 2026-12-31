@@ -35,7 +35,7 @@ struct ThreadScreen: View {
                 ThreadSky(shell: shell, thread: thread, cover: cover, look: look)
                     .zIndex(look.isOpen ? 3 : isBelowPage ? 0.5 : 1.5)
             }
-            if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
+            if isOnShow { ToastLayer(notices: shell.notices).inFront(Lift.notice).zIndex(2) }
         }
         .background { ThreadGround(threadID: cover?.threadId) }
         .task(id: shell.coversBar) {
@@ -71,6 +71,7 @@ struct ThreadScreen: View {
             // Even hidden, a test finds it.
             .accessibilityIdentifier(needsPage ? "page-in-front" : "page")
             .modifier(PageServices(shell: shell))
+            .inFront(needsPage ? Lift.panel : 0)
         #if os(visionOS)
             view
         #else
@@ -100,6 +101,7 @@ struct ThreadScreen: View {
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 MessageBox(shell: shell, place: .thread(thread), outside: sendPlace(in: proxy, column))
+                    .inFront(Lift.box)
                     .padding(.horizontal, column.inset)
                     .padding(.vertical, 8)
                     .fadesWhatIsBehind()
