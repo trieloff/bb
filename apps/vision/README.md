@@ -515,7 +515,8 @@ Settings → Mobile, or `bb connect machine-code`.
 ## On iPhone and iPad
 
 - On a phone, a list and its thread show one after the other. A swipe from the edge
-  leads back to the list.
+  leads back to the list. The bars that go meanwhile keep their room in the list (`KeepsEnd`),
+  or it would be lower afterwards if it was at its end.
 - On an iPad, the list and the details float over the window as two sidebars. The
   thread keeps its place and its width whether they're there or not; only another
   size of the window moves it. Lying down there's room for both beside the thread.
@@ -545,8 +546,9 @@ Settings → Mobile, or `bb connect machine-code`.
 - Closed, a thread's arrow, or the sign to stop the agent, is in that column too, at the
   height of the message box (`OutsideArrow` in `Sources/Composer/MessageBox.swift`). With the
   keyboard up there's room for one more button above it: a plugin's, or else the details.
-- A thread's details open over it, and it keeps its place. As a column they would
-  take the toolbar beside the camera from the thread.
+- A thread's details float over it as on an iPad (`DetailsCard`), and it keeps its place. As a
+  column they would take the toolbar beside the camera from the thread, and a popover is only a
+  strip beside the camera when it's upright.
 - Folded like a book, the list and the page keep to a half each.
 - Standing like a laptop, the page is on the upright half and the threads on the
   flat one, with no list beside the page. The keyboard opens in place of the
