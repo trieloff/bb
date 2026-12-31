@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import BBVision
 
@@ -10,8 +11,14 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var isSettled = false
     /// How many requests to snooze don't get through first.
     nonisolated(unsafe) static var refusals = 0
-    /// How long it takes to answer with what was so when it was asked.
-    nonisolated(unsafe) static var delay = 0.0
+    /// What's asked next has its answer wait, with what was so then, until it's let go.
+    private static let held = OSAllocatedUnfairLock(initialState: (next: String?.none, waits: false))
+    private var waiting: Timer?
+
+    static func hold(_ method: String) { held.withLock { $0 = (method, true) } }
+    static func letGo() { held.withLock { $0 = (nil, false) } }
+    /// Whether it was asked, and its answer waits.
+    static var holds: Bool { held.withLock { $0.waits && $0.next == nil } }
     /// What waits, and the plugin's notes about the thread; nil without either.
     nonisolated(unsafe) static var inbox: String?
     nonisolated(unsafe) static var notes: String?
@@ -25,7 +32,7 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    override func stopLoading() { waiting?.invalidate() }
 
     private static var thread: String {
         """
@@ -36,7 +43,6 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let url = request.url!
-        let delay = Self.delay
         let method = url.lastPathComponent
         let thread = url.deletingLastPathComponent().lastPathComponent
         let body: String? =
@@ -73,16 +79,32 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
         }
         let isRefused = method == "quickSnooze" && Self.refusals > 0
         if isRefused { Self.refusals -= 1 }
-        Thread.sleep(forTimeInterval: method == "setCoordinator" ? 0 : delay)
+        let status =
+            (method == "listCoordinators" ? Self.coordinatorsStatus : nil)
+            ?? (isRefused ? 503 : body == nil ? 404 : 200)
+        let isHeld = Self.held.withLock { held in
+            guard held.next == method else { return false }
+            held.next = nil
+            return true
+        }
+        guard isHeld else { return answer(status, body ?? "{}") }
+        // This thread has all the others to answer meanwhile.
+        let timer = Timer(timeInterval: 0.01, repeats: true) { [self] timer in
+            guard !Self.holds else { return }
+            timer.invalidate()
+            answer(status, body ?? "{}")
+        }
+        waiting = timer
+        RunLoop.current.add(timer, forMode: RunLoop.current.currentMode ?? .default)
+    }
+
+    private func answer(_ status: Int, _ body: String) {
         client?.urlProtocol(
             self,
             didReceive: HTTPURLResponse(
-                url: url,
-                statusCode: (method == "listCoordinators" ? Self.coordinatorsStatus : nil)
-                    ?? (isRefused ? 503 : body == nil ? 404 : 200), httpVersion: nil,
-                headerFields: nil)!,
+                url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!,
             cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data((body ?? "{}").utf8))
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 }
@@ -96,7 +118,7 @@ struct ThreadBoardTests {
         URLProtocol.registerClass(BoardStub.self)
         BoardStub.isCoordinator = false
         BoardStub.isSettled = false
-        BoardStub.delay = 0
+        BoardStub.letGo()
         BoardStub.refusals = 0
         BoardStub.inbox = nil
         BoardStub.notes = nil
@@ -156,13 +178,14 @@ struct ThreadBoardTests {
     /// Those threads are another server's.
     @Test func leavesAReplyBehindWithItsServer() async throws {
         BoardStub.unknown = ["lost"]
-        BoardStub.delay = 0.3
+        BoardStub.hold("sidebar-bootstrap")
         let reply = GroupReply()
         reply.text = "Thank you"
         let sending = reply.send(to: [thread("lost")], on: board)
-        try await until { board.actionFailure != nil }
         // It still reads the list again.
+        #expect(await soon { board.actionFailure != nil && BoardStub.holds })
         board.attach(nil)
+        BoardStub.letGo()
         #expect(await sending?.value == [])
         #expect(board.unsentReplies.isEmpty)
     }
@@ -188,22 +211,23 @@ struct ThreadBoardTests {
         board.attach(session)
         let watching = Task { await board.watch() }
         defer { watching.cancel() }
-        try await until { board.hasLoaded }
+        #expect(await soon { board.hasLoaded })
         #expect(!board.knowsCoordinators)
         BoardStub.coordinatorsStatus = nil
-        try await until { board.knowsCoordinators }
+        #expect(await soon { board.knowsCoordinators })
         #expect(board.decisions?.coordinators["t"] != nil)
     }
 
     /// The list was being read when the thread was, and had it unread for ten seconds more.
     @Test func showsAtOnceThatAThreadWasRead() async throws {
         #expect(board.thread("t")?.state == .unread)
-        BoardStub.delay = 0.3
+        BoardStub.hold("sidebar-bootstrap")
         let read = Task { await board.refresh() }
-        try await Task.sleep(for: .seconds(0.1))
+        #expect(await soon { BoardStub.holds })
         BoardStub.readAt = 5
         let learning = Task { await board.learn("t", readAt: 5) }
-        try await until { board.thread("t")?.isUnread == false }
+        #expect(await soon { board.thread("t")?.isUnread == false })
+        BoardStub.letGo()
         await read.value
         #expect(board.thread("t")?.isUnread == false, "The older answer brings it back")
         await learning.value
@@ -219,10 +243,13 @@ struct ThreadBoardTests {
     @Test func seesAChangeMadeDuringARead() async throws {
         let thread = try #require(board.thread("t"))
         #expect(board.decisions?.coordinators.isEmpty == true)
-        BoardStub.delay = 0.3
+        BoardStub.hold("listCoordinators")
         let read = Task { await board.refreshAll() }
-        try await Task.sleep(for: .seconds(0.1))
-        #expect(await board.perform(.setCoordinator(true), on: thread))
+        #expect(await soon { BoardStub.holds })
+        let change = Task { await board.perform(.setCoordinator(true), on: thread) }
+        #expect(await soon { BoardStub.isCoordinator })
+        BoardStub.letGo()
+        #expect(await change.value)
         #expect(board.decisions?.coordinators["t"] != nil)
         await read.value
         #expect(board.decisions?.coordinators["t"] != nil)
@@ -230,13 +257,13 @@ struct ThreadBoardTests {
 
     /// A card that goes while it asks took the answer from all others that wanted it.
     @Test func readsAThreadForThoseWhoStay() async throws {
-        BoardStub.delay = 0.3
+        BoardStub.hold("elsewhere")
         let first = Task { board.readThreads(["elsewhere"]) }
-        try await Task.sleep(for: .seconds(0.1))
+        #expect(await soon { BoardStub.holds })
         first.cancel()
         board.readThreads(["elsewhere"])
-        for _ in 0..<300 where board.anyThread("elsewhere") == nil { try await Task.sleep(for: .seconds(0.1)) }
-        #expect(board.anyThread("elsewhere")?.title == "T")
+        BoardStub.letGo()
+        #expect(await soon { board.anyThread("elsewhere")?.title == "T" })
     }
 
     @Test func settlesAThreadAndTakesItBack() async throws {
@@ -254,21 +281,22 @@ struct ThreadBoardTests {
         let thread = try #require(board.thread("t"))
         board.undoTime = .milliseconds(100)
         #expect(await board.perform(.archive, on: thread))
-        try await until { board.undoable == nil }
+        #expect(await soon { board.undoable == nil })
         #expect(board.decisions?.settled.map(\.id) == ["t"], "It's settled all the same")
     }
 
     /// The rest of the reading takes a while over a slow connection.
     @Test func movesAThreadBeforeReadingItAll() async throws {
         let thread = try #require(board.thread("t"))
-        BoardStub.delay = 0.5
+        BoardStub.hold("listLifecycle")
         let snooze = Task {
             await board.perform(.quickSnooze(projectID: "p", pullRequest: nil), on: thread)
         }
-        // After the answer, but the list can't have been read again by then.
-        while board.undoable == nil, board.actionFailure == nil { await Task.yield() }
+        // After the answer, but the list wasn't read again by then.
+        #expect(await soon { BoardStub.holds })
         #expect(board.undoable != nil)
         #expect(board.decisions?.snoozes["t"]?.until == Date(milliseconds: 2000))
+        BoardStub.letGo()
         #expect(await snooze.value)
         #expect(board.decisions?.snoozes.isEmpty == true, "The server has the last word")
     }
@@ -293,7 +321,7 @@ struct ThreadBoardTests {
 
         let thread = ThreadReference(profileID: "board", threadID: "t", projectID: "p")
         let view = Task { await board.watchCard(of: thread) }
-        try await until { board.card(of: "t") != nil }
+        #expect(await soon { board.card(of: "t") != nil })
         let card = try #require(board.card(of: "t"))
         #expect(card.summary == "S" && card.isOpen && card.items.map(\.text) == ["Why?"])
         #expect(card.subject.projectID == "p" && card.subject.date == Date(milliseconds: 2000))
@@ -304,11 +332,6 @@ struct ThreadBoardTests {
         await board.refreshInbox()
         #expect(board.card(of: "t") == nil)
         view.cancel()
-    }
-
-    private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<300 where !isSo() { try await Task.sleep(for: .seconds(0.1)) }
-        #expect(isSo())
     }
 
     @Test func passesOnWhyThePluginRefused() async throws {

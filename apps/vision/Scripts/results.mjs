@@ -66,6 +66,13 @@ export function followTests() {
   return tests;
 }
 
+export const lastTestsIn = (log, count = 5) =>
+  log
+    .split("\n")
+    .filter((line) => /Test Case '-\[|[◇✔✘] Test (?!run)/u.test(line))
+    .slice(-count)
+    .map((line) => line.trim().slice(0, 200));
+
 export function withLogged(cases, { ended }) {
   const known = new Set(cases.map(idOf));
   const others = [...ended].filter(([id]) => !known.has(id));

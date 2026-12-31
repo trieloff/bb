@@ -111,16 +111,11 @@ final class ConversationReadsTests {
         following = Task { [conversation] in await conversation.follow() }
     }
 
-    private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<600 where !isSo() { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(isSo())
-    }
-
     /// It stayed empty until it was opened again.
     @Test func goesOnAfterTheFirstReadIsLost() async throws {
         defer { following?.cancel() }
         follow(with: [0, 500])
-        try await until { conversation.phase == .ready }
+        #expect(await soon { conversation.phase == .ready })
         #expect(conversation.entries.map(\.id) == ["row_1"])
         #expect(ReadsStub.asked >= 3 && conversation.about?.isClosed == false)
     }
@@ -130,7 +125,7 @@ final class ConversationReadsTests {
         defer { following?.cancel() }
         ReadsStub.hasNews = true
         follow()
-        try await until { conversation.phase == .ready }
+        #expect(await soon { conversation.phase == .ready })
         let new = conversation.entries.first { $0.isDivider }
         #expect(new != nil && conversation.aim?.id == new?.id)
     }
@@ -139,16 +134,16 @@ final class ConversationReadsTests {
         defer { following?.cancel() }
         follow(with: Array(repeating: 0, count: 5))
         #expect(!conversation.isCutOff)
-        try await until { conversation.isCutOff }
+        #expect(await soon { conversation.isCutOff })
         #expect(conversation.phase == .loading, "It's given up")
-        try await until { conversation.phase == .ready }
+        #expect(await soon { conversation.phase == .ready })
     }
 
     /// Nobody can show it, so there's no use in asking again and again.
     @Test(arguments: [404, 501]) func saysThatItIsGone(status: Int) async throws {
         defer { following?.cancel() }
         follow(with: Array(repeating: status, count: 50))
-        try await until { conversation.phase == .gone }
+        #expect(await soon { conversation.phase == .gone })
         let asked = ReadsStub.asked
         try await Task.sleep(for: .milliseconds(300))
         #expect(ReadsStub.asked <= asked + 1)
@@ -157,12 +152,12 @@ final class ConversationReadsTests {
     @Test func leavesWhatItCannotReadToThePage() async throws {
         defer { following?.cancel() }
         follow(with: Array(repeating: 400, count: 50))
-        try await until { if case .failed = conversation.phase { true } else { false } }
+        #expect(await soon { if case .failed = conversation.phase { true } else { false } })
     }
 
     @Test func stopsWithTheOneWhoLooks() async throws {
         follow(with: Array(repeating: 0, count: 500))
-        try await until { ReadsStub.asked > 1 }
+        #expect(await soon { ReadsStub.asked > 1 })
         following?.cancel()
         await following?.value
         try await Task.sleep(for: .milliseconds(200))
@@ -176,7 +171,7 @@ final class ConversationReadsTests {
         defer { following?.cancel() }
         ReadsStub.place = "destroyed"
         follow()
-        try await until { conversation.about?.isClosed == true && conversation.phase == .ready }
+        #expect(await soon { conversation.about?.isClosed == true && conversation.phase == .ready })
         #expect(conversation.about?.isArchived == false)
     }
 

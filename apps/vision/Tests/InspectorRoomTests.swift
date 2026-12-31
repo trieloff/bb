@@ -31,7 +31,6 @@ struct InspectorRoomTests {
                 .safeAreaPadding(.trailing, told)
                 .environment(\.inspectorRoom, hasInspector ? room : nil))
         staged.window.isHidden = false
-        for _ in 0..<40 where measured != width { try await Task.sleep(for: .milliseconds(50)) }
-        #expect(measured == width)
+        #expect(await soon { measured == width }, "It's \(measured) wide")
     }
 }

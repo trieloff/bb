@@ -217,11 +217,6 @@ private final class TabServer {
 struct SideTabsTests {
     private func tab(_ id: String) throws -> SideTab { try #require(SideTab(TabServer.tab(id))) }
 
-    private func settled(_ isSo: () -> Bool) async -> Bool {
-        for _ in 0..<2000 where !isSo() { try? await Task.sleep(for: .milliseconds(5)) }
-        return isSo()
-    }
-
     @Test func keepsWhatChangedElsewhere() async throws {
         let server = TabServer(["a", "b"])
         let tabs = SideTabs(threadID: "t") { try server.answer($0) }
@@ -232,8 +227,8 @@ struct SideTabsTests {
         }
         tabs.open(try tab("c"))
         #expect(tabs.all.map(\.id) == ["a", "b", "c"], "It shows at once")
-        #expect(await settled { server.ids == ["b", "x", "c"] })
-        #expect(await settled { tabs.all.map(\.id) == ["b", "x", "c"] } && tabs.failure == nil)
+        #expect(await soon { server.ids == ["b", "x", "c"] })
+        #expect(await soon { tabs.all.map(\.id) == ["b", "x", "c"] } && tabs.failure == nil)
     }
 
     @Test func asksAgainWhenThatFails() async throws {
@@ -254,7 +249,7 @@ struct SideTabsTests {
         tabs.arrange(["d", "a", "b"])
         tabs.close(["a"])
         #expect(tabs.all.map(\.id) == ["d", "c", "b"])
-        #expect(await settled { server.ids == ["d", "c", "b"] })
+        #expect(await soon { server.ids == ["d", "c", "b"] })
     }
 
     @Test func takesBackWhatTheServerRefuses() async throws {
@@ -263,7 +258,7 @@ struct SideTabsTests {
         await tabs.load()
         server.isBroken = true
         tabs.close(["a"])
-        #expect(await settled { tabs.failure != nil })
+        #expect(await soon { tabs.failure != nil })
         #expect(tabs.all.map(\.id) == ["a"])
     }
 }

@@ -130,9 +130,7 @@ final class ScriptedPage {
     private static let result = "window.result"
 
     func wait(until isDone: () -> Bool) async throws {
-        // All tests run at once, and the Mac may have other work.
-        for _ in 0..<1500 where !isDone() { try await Task.sleep(for: .milliseconds(20)) }
-        if !isDone() { throw TimedOut() }
+        guard await soon(isDone) else { throw TimedOut() }
     }
 
     /// The latest report of a kind, once there's one that will do.

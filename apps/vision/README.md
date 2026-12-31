@@ -952,13 +952,14 @@ the talk goes on whatever the app shows.
   card and what's said get their room first (`TalkRoom`): the orb takes what they leave, and
   without enough for it, it's small beside the time. [Orb](Orb/README.md) has its shapes, times
   and colours for every surface.
-- The button to talk has the app's icon as its sign (`TalkSign`, a picture from `orb sign`). A tap
+- The button to talk has the app's icon as its sign (`TalkSign`, a picture from `orb sign`), whose
+  drops do what the thread in view does ([ThreadSign](Orb/README.md#what-the-thread-does)). A tap
   opens the full view: the talk's ground grows out of the button, with the orb that opens in it,
   and hanging up there shrinks it again. `OrbFlight` has the way. Bars, sheets and covers can't
   grow into each other, so ground and orb go over all of them (`OrbSky`), and the full view comes
   and goes behind the ground (`PageTalk.showsFull`). From the bar the orb goes back alone. The
   orb's places are free meanwhile. It turns round wherever it is, and is gone after 2.5 s whatever
-  happens. The system says where the button is (`frame(ofBarButton:)`), and on a Mac the click.
+  happens. The sign says where the button is, and on a Mac the click.
   With Reduce Motion it becomes the orb where it's shown.
 - Opened for a talk by Siri, Shortcuts or the Action button, the app shows the talk right away
   (`PageTalk.expect`), with the icon over it that becomes the orb. The page starts the call as soon
@@ -1105,6 +1106,10 @@ for what takes a screen: going somewhere, touch, the keyboard, what covers what,
 system or bb's page adds. Write one only if its failure would hurt on a normal day and no unit
 test can catch it, and add to one that goes the same way first. None may depend on a slow
 part of the system, such as Photos, its pickers or the share sheet.
+
+None waits for a fixed time and then looks: GitHub's Macs are often five times slower.
+`Tests/Waiting.swift` has `soon` for what is to happen, `rest` for what is to stand still, and
+`frames` for what is to be there right away. Only that something does not happen takes a time.
 
 There are about 80 on the iPhone, with one accessibility audit for each screen, and at most
 15 on each other device: what's laid out, touched or opened differently there, listed as
@@ -1305,7 +1310,9 @@ takes 14 seconds on one's own, so its tests run here.
   simulators, and waits three times as long before it gives up on one.
 - `LEFT_OUT_IN_CI` in `Scripts/test.mjs` names the tests left out there, with the reasons. Each
   run lists them.
-- The logs and what was on the screen when a test failed stay with the run for a week.
+- The logs (`log-…`) and what was on the screen when a test failed (`pictures-…`) stay with the
+  run for a week. Ten minutes before a job's limit the script ends by itself and says which
+  tests were the last, since GitHub keeps nothing of a job it stops.
 
 `.github/workflows/fork-reviews.yml` has Claude review the pull request, through the pipeline
 of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is `on`. It

@@ -81,11 +81,6 @@ struct ShotTests {
         tray.folder?.shots.map(\.url.lastPathComponent) ?? []
     }
 
-    private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<1000 where !isSo() { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(isSo())
-    }
-
     // MARK: - What's a screenshot
 
     @Test func hasTheNewestFirstWhateverTheirNames() async throws {
@@ -224,9 +219,9 @@ struct ShotTests {
         await tray.open()
         #expect(names(tray) == ["Old.png"])
         try samples.add("New.png", ago: 0)
-        try await until { names(tray) == ["New.png", "Old.png"] }
+        #expect(await soon { names(tray) == ["New.png", "Old.png"] })
         try FileManager.default.removeItem(at: old)
-        try await until { names(tray) == ["New.png"] }
+        #expect(await soon { names(tray) == ["New.png"] })
         tray.close()
         try samples.add("Later.png", ago: 0)
         try await Task.sleep(for: .milliseconds(300))
@@ -250,7 +245,7 @@ struct ShotTests {
         try writing.seekToEnd()
         try writing.write(contentsOf: movie.dropFirst(100_000))
         try writing.close()
-        try await until { names(tray) == ["New.mov", "Old.png"] }
+        #expect(await soon { names(tray) == ["New.mov", "Old.png"] })
     }
 
     // MARK: - The plus button
@@ -276,17 +271,17 @@ struct ShotTests {
         #expect(menus == 1 && !tray.isOpen, "Off, it isn't as before")
         tray.isOn = true
         tap()
-        try await until { menus == 2 }
+        #expect(await soon { menus == 2 })
         #expect(!tray.isOpen, "There's an empty tray")
         // It looks again each time.
         try samples.add("One.png", ago: 0)
         tap()
-        try await until { tray.isOpen }
+        #expect(await soon { tray.isOpen })
         #expect(menus == 2 && tray.hidesAttached)
         tap()
         #expect(menus == 3 && !tray.isOpen)
         tap()
-        try await until { tray.isOpen }
+        #expect(await soon { tray.isOpen })
         _ = composer.press(.escape)
         #expect(!tray.isOpen && menus == 3)
     }

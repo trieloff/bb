@@ -4,6 +4,7 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   rmSync,
   statSync,
@@ -35,6 +36,7 @@ import {
   followTests,
   hasLostRunner,
   joined,
+  lastTestsIn,
   restOf,
   retried,
   withLogged,
@@ -200,10 +202,7 @@ const SIMULATORS = {
   },
 };
 
-const LEFT_OUT_IN_CI = {
-  "ConversationViewTests/letsGoOfWhatIsFar(apart:)":
-    "it wants a row drawn within 60 ms, and GitHub's Macs are too slow for that",
-};
+const LEFT_OUT_IN_CI = {};
 
 const PLATFORMS = {
   ...Object.fromEntries(
@@ -916,14 +915,30 @@ process.on("exit", () => {
     rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
 });
 
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, async () => {
-    isStopping = true;
-    stopAll();
-    if (booted) await run(XCRUN, ["simctl", "shutdown", booted]);
-    process.exit(1);
-  });
+async function giveUp() {
+  if (isStopping) return;
+  isStopping = true;
+  stopAll();
+  if (booted)
+    await run(XCRUN, ["simctl", "shutdown", booted], { patience: MINUTE });
+  process.exit(1);
 }
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, giveUp);
+
+if (process.env.BB_END)
+  setTimeout(
+    () => {
+      console.log("\n✘ The time for this job is up. The last tests were:");
+      const logs = existsSync(RUN) ? readdirSync(RUN) : [];
+      for (const log of logs.filter((name) => name.endsWith(".log")))
+        for (const words of lastTestsIn(
+          readFileSync(path.join(RUN, log), "utf8"),
+        ))
+          console.log(`  ${log}: ${words}`);
+      giveUp();
+    },
+    Math.max(0, Number(process.env.BB_END) * SECOND - Date.now()),
+  ).unref();
 
 if (options.clean || options["delete-simulators"]) {
   if (options["delete-simulators"]) await wait("simulator", deleteSimulators);

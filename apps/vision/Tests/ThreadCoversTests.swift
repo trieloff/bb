@@ -69,17 +69,12 @@ struct ThreadCoversTests {
         ThreadCovers.forget(Self.profile)
     }
 
-    private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<300 where !isSo() { try await Task.sleep(for: .seconds(0.1)) }
-        #expect(isSo())
-    }
-
     @Test func asksForThoseOnShowInOneGo() async throws {
         CoverStub.have(["thr_open": 40, "thr_new": 90, "thr_old": 200], open: ["thr_open"])
         covers.attach(session)
         await covers.readAll()
         for id in ["thr_new", "thr_old", "thr_gone", "thr_new"] { covers.want(id) }
-        try await until { covers.covers["thr_old"] != nil }
+        #expect(await soon { covers.covers["thr_old"] != nil })
         #expect(covers.covers.mapValues(\.hue) == ["thr_open": 40, "thr_new": 90, "thr_old": 200])
         covers.want("thr_gone")
         try await Task.sleep(for: .seconds(0.3))
@@ -92,10 +87,11 @@ struct ThreadCoversTests {
         await covers.readAll()
         CoverStub.have(["thr_a": 40, "thr_b": 90], open: ["thr_b"])
         // It's on the device a moment later.
-        try await until {
-            covers.attach(session)
-            return covers.covers["thr_a"]?.hue == 40
-        }
+        #expect(
+            await soon {
+                covers.attach(session)
+                return covers.covers["thr_a"]?.hue == 40
+            })
         await covers.readAll()
         #expect(covers.covers["thr_a"]?.hue == 40)
     }
