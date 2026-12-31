@@ -437,6 +437,10 @@ With the [Decisions](#plugins) plugin on the server:
   What could start has Run and Dismiss below its card. On the page of a card, the field for
   your own words floats at the bottom, over the keyboard. Each of several questions has its
   field right below it, and the page scrolls along as that grows.
+  Links in what a card says open with a tap, and only that: beside one, a tap does what it does
+  elsewhere in the row. Hold one to copy or pass it on. The plugin sends where they are
+  (`links`), and what doesn't fit the text is left out (`CardLinks.swift`). Rows with fixed lines,
+  widgets, the watch and the car have the words alone.
   Hold any of it to pass it on, which doesn't settle it: Reply quotes it in its thread, "Send to
   thread…" gives it to another one, and "Share…" to somebody without bb, with its answers as a
   list, its pictures and its project. What looks like a password, key or token is taken out

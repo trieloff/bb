@@ -33,6 +33,7 @@ struct InboxPanel: View {
             FittingScroll(limit: limit) {
                 VStack(alignment: .leading, spacing: Self.gap) {
                     VStack(alignment: .leading, spacing: Self.gap) { words }
+                        .opensLinks(of: entry, shell: shell)
                         .onGeometryChange(for: Double.self) { $0.size.height } action: { wordsHeight = $0 }
                     if let question = entry.questionPictures {
                         FittedQuestionGallery(
@@ -132,7 +133,7 @@ struct InboxPanel: View {
 
     @ViewBuilder
     private var words: some View {
-        Text(entry.text).font(.title3.bold()).lineLimit(4)
+        LinkedWords(entry.text, entry.links).font(.title3.bold()).lineLimit(4)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("panel-title")
@@ -146,8 +147,8 @@ struct InboxPanel: View {
                 .background(Shade.hollow, in: .rect(cornerRadius: 10))
             WholeCommand(command: command, lines: 4, margin: 10) { focus.sheet = .command(entry) }
         }
-        if entry.kind == .stuck || entry.kind == .failed, let detail = entry.detail?.trimmed {
-            Text(detail).foregroundStyle(Shade.softWords).lineLimit(6)
+        if entry.kind == .stuck || entry.kind == .failed, let detail = entry.detail.flatMap(entry.detailLinks.trimming) {
+            LinkedWords(detail.text, detail.links).foregroundStyle(Shade.softWords).lineLimit(6)
                 .fixedSize(horizontal: false, vertical: true)
         }
         if let explanation = entry.wayElsewhere {

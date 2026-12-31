@@ -3,6 +3,13 @@ import { contextImage } from "./stand-in-pictures.mjs";
 const MINUTE = 60_000;
 const project = { projectId: "proj_demo00000001", projectName: "demo-app" };
 
+export const linkIn = (text, words, url) => [
+  { at: text.indexOf(words), length: words.length, url },
+];
+
+const summary = "The toggle works in all browsers. Two choices are left.";
+const contrast = "Check the contrast of the chart labels by eye";
+
 const about = (threadId, title, minutes, fields) => ({
   threadId,
   ...project,
@@ -67,7 +74,12 @@ const waiting = () => ({
   approvals: [],
   cards: [
     about("thr_demo00000001", "Add a dark mode toggle", 25, {
-      summary: "The toggle works in all browsers. Two choices are left.",
+      summary,
+      summaryLinks: linkIn(
+        summary,
+        "all browsers",
+        "https://example.com/browsers",
+      ),
       items: [
         {
           id: "q1",
@@ -96,7 +108,8 @@ const waiting = () => ({
         {
           id: "l1",
           kind: "loose",
-          text: "Check the contrast of the chart labels by eye",
+          text: contrast,
+          links: linkIn(contrast, "contrast", "https://example.com/contrast"),
           state: "open",
         },
         {
@@ -201,8 +214,10 @@ const cardOf = (threadId) =>
 export const notesOf = (threadId) => {
   const card = cardOf(threadId);
   if (!card) return {};
-  const { at: postedAt, summary, items } = card;
-  return { decisionCard: { version: 1, postedAt, summary, items } };
+  const { at: postedAt, summary, summaryLinks, items } = card;
+  return {
+    decisionCard: { version: 1, postedAt, summary, summaryLinks, items },
+  };
 };
 
 const OUTCOMES = {

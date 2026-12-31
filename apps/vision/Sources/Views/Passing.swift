@@ -216,9 +216,11 @@ extension WebShell {
     }
 
     private func share(_ shared: Shared, with parcel: Parcel) {
-        Task {
-            let items = [shared.item] + (await parcel.files())
-            _ = present(UIActivityViewController(activityItems: items, applicationActivities: nil))
-        }
+        Task { share(shared, files: await parcel.files()) }
+    }
+
+    func share(_ shared: Shared, files: [URL] = [], from frame: CGRect? = nil) {
+        let items = [shared.item] + files
+        _ = present(UIActivityViewController(activityItems: items, applicationActivities: nil), from: frame)
     }
 }
