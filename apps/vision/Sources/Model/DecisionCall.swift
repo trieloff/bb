@@ -19,6 +19,15 @@ struct DecisionCall: Equatable, Sendable {
             case .now: "now"
             }
         }
+
+        fileprivate var outcome: DecisionInbox.Card.Item.State? {
+            switch self {
+            case .done: .done
+            case .reopen: .open
+            case .handBack: .handedBack
+            case .answer, .run, .notNow, .now: nil
+            }
+        }
     }
 
     let method: String
@@ -26,6 +35,11 @@ struct DecisionCall: Equatable, Sendable {
     /// The part of the entry it is about, which shows that it's under way.
     let part: String
     let body: Data?
+    /// How a loose end stands after it. Nil for all else.
+    private(set) var outcome: DecisionInbox.Card.Item.State?
+
+    /// Whether a list to tick off can show it as done right away.
+    var isTick: Bool { outcome != nil }
 
     private init(_ method: String, _ threadID: String, part: String? = nil, _ input: some Encodable) {
         self.method = method
@@ -49,7 +63,9 @@ struct DecisionCall: Equatable, Sendable {
         }
         var input = Input(threadId: threadID, itemId: item.id, action: action.name)
         if case .answer(let answer) = action { input.answer = answer }
-        return Self("actOnCard", threadID, part: item.id, input)
+        var call = Self("actOnCard", threadID, part: item.id, input)
+        if item.kind == .loose { call.outcome = action.outcome }
+        return call
     }
 
     static func answer(

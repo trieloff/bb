@@ -85,6 +85,14 @@ struct MentionTests {
                 < view.lineHeight * 1.5 + view.verticalInsets)
     }
 
+    @Test("It only says that it's on its way after three seconds, however often its row is made")
+    func waitsWithTheWord() {
+        let now = ContinuousClock.now
+        let echo = Conversation.Echo(parts: [.text("Go")], time: now)
+        #expect(echo.patience(at: now) == .seconds(3) && echo.patience(at: now + .seconds(2)) == .seconds(1))
+        #expect(echo.patience(at: now + .seconds(9)) == .zero)
+    }
+
     @Test("On its way a message has its links in colour already") func echoes() {
         let echo = Conversation.Echo(parts: [.text(" Ask "), Self.garden, .text(" about "), Self.file, .text(" ")])
         let text = echo.text(links: .pink)

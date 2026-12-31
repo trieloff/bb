@@ -25,10 +25,8 @@ final class ThreadBoard {
     /// The cards on show that the inbox leaves out, as it does those of a thread
     /// the person snoozed.
     private(set) var otherCards: [String: DecisionInbox.Card] = [:]
-    /// The part of each thread's entry the server is working on.
-    private(set) var deciding: [String: String] = [:]
-    /// Why the server didn't do the last thing asked about a thread's entry.
-    private(set) var decisionFailures: [String: String] = [:]
+    /// What the server is being told about the entries of threads.
+    let cardCalls = CardCalls()
 
     /// All that waits, in one order, and the answers to it.
     let desk = AttentionDesk()
@@ -141,8 +139,7 @@ final class ThreadBoard {
         projectPictures.attach(session)
         topics.attach(sending, of: session?.profile.id)
         words.attach(sending, of: session?.profile.id)
-        deciding = [:]
-        decisionFailures = [:]
+        cardCalls.clear()
         hasLoaded = false
         knowsCoordinators = false
         reads = [:]
@@ -317,7 +314,8 @@ final class ThreadBoard {
 
     /// What the thread's agent put before the person.
     func card(of threadID: String) -> DecisionInbox.Card? {
-        let card = inbox?.card(of: threadID) ?? otherCards[threadID]
+        let card = (inbox?.card(of: threadID) ?? otherCards[threadID])?
+            .after(cardCalls.underWay[threadID] ?? [], ticks: desk.ticks)
         guard let attention = desk.attention else { return card }
         return card?.telling(attention.entries + attention.elsewhere + (attention.later ?? []).map(\.entry))
     }
@@ -447,20 +445,32 @@ final class ThreadBoard {
         }
     }
 
-    /// Whether the server did it. If not, `decisionFailures` has the reason.
+    /// Why the last thing the person did about a thread's card wasn't done.
+    func cardFailure(of threadID: String) -> String? {
+        if let failure = cardCalls.failures[threadID] { return failure }
+        guard let failure = desk.failure, let attention = desk.attention else { return nil }
+        let isOnCard = (attention.entries + attention.elsewhere)
+            .contains { $0.id == failure.entryID && $0.threadID == threadID && $0.isOnCard }
+        return isOnCard ? failure.reason : nil
+    }
+
+    /// Whether the server did it. If not, `cardFailure` has the reason.
     @discardableResult
     func decide(_ call: DecisionCall) async -> Bool {
         RecordingPlayer.shared.leave(call.threadID, itemID: call.part)
-        guard let session, deciding[call.threadID] == nil else { return false }
-        deciding[call.threadID] = call.part
-        decisionFailures[call.threadID] = nil
-        defer { deciding[call.threadID] = nil }
+        guard let session else { return false }
+        return await cardCalls.add(call) { [weak self] in await self?.carryOut(call, session) }
+    }
+
+    /// Answers why it wasn't done.
+    private func carryOut(_ call: DecisionCall, _ session: ServerSession) async -> String? {
+        var refusal: String?
         do {
-            let data = try await Self.send(call.request, session)
-            decisionFailures[call.threadID] = DecisionsAnswer.refusal(data)
+            refusal = DecisionsAnswer.refusal(try await Self.send(call.request, session))
         } catch {
-            decisionFailures[call.threadID] = error.localizedDescription
+            refusal = error.localizedDescription
         }
+        guard session === self.session else { return refusal }
         // Its coordinator counts the questions left, and a snoozed one moves.
         if viewers > 0 {
             await reload(plugin: true)
@@ -469,7 +479,7 @@ final class ThreadBoard {
             nextDecisions = .now
             await refreshInbox()
         }
-        return decisionFailures[call.threadID] == nil
+        return refusal
     }
 
     /// What an agent said last, in full. The thread stays unread. Nil if that

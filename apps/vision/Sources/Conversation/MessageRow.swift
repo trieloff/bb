@@ -60,6 +60,7 @@ private struct UserMessageRow: View {
     @Environment(\.threadColumn) private var column
     @Environment(\.sky) private var sky
     @Environment(\.groupsForVoiceOver) private var groups
+    @Environment(Conversation.self) private var conversation
     let message: UserMessage
 
     var body: some View {
@@ -83,10 +84,24 @@ private struct UserMessageRow: View {
                 Text(label).font(.caption).foregroundStyle(Shade.softWords).accessibilityHidden(groups)
             }
         }
-        .opacity(message.isPending ? 0.6 : 1)
+        .animation(.place) { $0.opacity(message.isPending ? 0.6 : 1) }
+        .modifier(Faint(asWas: !message.isPending && conversation.hasJustLanded(message.id)))
         .frame(maxWidth: .infinity, alignment: .trailing)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("You")
+    }
+}
+
+/// What arrived begins as faint as it was on its way, and firms up.
+private struct Faint: ViewModifier {
+    static let share = 0.7
+    @State private var isFaint: Bool
+
+    init(asWas isFaint: Bool) { _isFaint = State(initialValue: isFaint) }
+
+    func body(content: Content) -> some View {
+        content.opacity(isFaint ? Self.share : 1)
+            .onAppear { if isFaint { withAnimation(.place) { isFaint = false } } }
     }
 }
 
@@ -97,6 +112,7 @@ struct EchoRow: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accents) private var accents
     let echo: Conversation.Echo
+    @State private var isLong = false
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
@@ -105,8 +121,15 @@ struct EchoRow: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
                 .background(sky?.bubble ?? .paper, in: .rect(cornerRadius: 20))
-                .opacity(0.7)
-            Text("Sending…").font(.subheadline).foregroundStyle(Shade.softWords)
+                .opacity(Faint.share)
+            if isLong {
+                Text("\(Word.sending)…").font(.subheadline).foregroundStyle(Shade.softWords)
+                    .modifier(ComesIn())
+            }
+        }
+        .task(id: echo.id) {
+            isLong = false
+            if (try? await Task.sleep(for: echo.patience())) != nil { isLong = true }
         }
         // The end of a long thread glides up with it, but a short one has nowhere to go.
         .modifier(ComesIn(from: CGSize(width: 0, height: 24), isNew: echo.isFresh))
@@ -116,7 +139,7 @@ struct EchoRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel("You: \(String(echo.text(links: .primary).characters))")
-        .accessibilityValue("Sending")
+        .accessibilityValue(Word.sending)
         .accessibilityIdentifier("echo")
     }
 }

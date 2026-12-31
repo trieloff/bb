@@ -13,7 +13,7 @@ struct AskCard: View {
             FittingScroll(limit: max(120, shell.room * 0.4)) { content }
             if case .secrets(let secrets) = ask {
                 FlowLayout {
-                    ChoiceButton(.enterKey) {
+                    ChoiceButton(.enterKey, isBusy: pending.chosen[ask.id] == Pending.entering) {
                         shell.request = .secrets(secrets, pending)
                     }
                     ChoiceButton(

@@ -114,14 +114,21 @@ private struct SendArrow: UIViewRepresentable {
         let isReady = context.environment.isEnabled
         let ground = (isReady && !stops ? Shade.suggestion : isOutside ? .clear : .hollow)
             .resolve(in: context.environment)
-        button.fade(context.transaction.animation != nil && button.accents != context.environment.accents) {
+        // Not for what's typed or taken out again, which has to cost nothing.
+        let turn = BoxButton.Turn(departures: composer.departures, isWorking: composer.isWorking)
+        let turns = button.turn.map { $0 != turn } ?? false
+        let isRecoloured = context.transaction.animation != nil && button.accents != context.environment.accents
+        button.fade(turns || isRecoloured) {
             button.show(
                 stops ? "stop.fill" : "arrow.up", size: disc * (stops ? 0.38 : 0.47), weight: .bold,
                 colour: stops ? .label : isReady ? .white : .tertiaryLabel,
                 disc: (UIColor(ground), isOutside ? side : disc), in: side, isBusy: composer.isStarting)
+            button.isEnabled = isReady
+            // Its own way to another look would come on top, one part of it before the other.
+            if turns { button.settle() }
         }
         button.accents = context.environment.accents
-        button.isEnabled = isReady
+        button.turn = turn
         button.isContextMenuInteractionEnabled = isReady && !stops
         button.accessibilityLabel = stops ? "Stop" : composer.usualWay?.spoken ?? "Send"
         button.accessibilityHint = button.isContextMenuInteractionEnabled ? "Hold for other ways to send" : nil
@@ -148,6 +155,12 @@ final class BoxButton: UIButton {
     private let follow: (Bool) -> Void
     /// What it was last shown in.
     var accents: Accents?
+    /// What has its sign turn into another, besides what's written.
+    struct Turn: Equatable {
+        let departures: Int
+        let isWorking: Bool
+    }
+    var turn: Turn?
     private var onHold: ((CGRect) -> Void)?
 
     /// `elements` is given where in the window the button is.
@@ -220,6 +233,14 @@ final class BoxButton: UIButton {
                 top: inset, leading: inset, bottom: inset, trailing: inset)
         }
         configuration = look
+    }
+
+    /// Has the look it was given last right away.
+    func settle() {
+        UIView.performWithoutAnimation {
+            updateConfiguration()
+            layoutIfNeeded()
+        }
     }
 
     override func contextMenuInteraction(

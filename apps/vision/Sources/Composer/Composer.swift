@@ -60,6 +60,8 @@ final class Composer {
     private(set) var issues: Set<String> = []
     /// Whether a thread is being started.
     private(set) var isStarting = false
+    /// How often what was written here went out.
+    private(set) var departures = 0
     /// Whether the server is being told to send it later.
     private(set) var isBooking = false
     /// Whether the person picks a time to send at.
@@ -626,6 +628,7 @@ final class Composer {
     }
 
     private func clear() {
+        departures += 1
         problem = nil
         past = nil
         tray.close()

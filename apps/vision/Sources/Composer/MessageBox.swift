@@ -38,7 +38,7 @@ struct MessageBox: View {
     private struct Shape: Equatable {
         let head: BoxNews.Subject.ID?
         let ask: String?
-        let isWriting, hasAttached: Bool
+        let isWriting, hasAttached, hasProblem: Bool
     }
 
     private struct Scene: Equatable {
@@ -109,7 +109,7 @@ struct MessageBox: View {
                     isHere && !reducesMotion ? .place : nil,
                     value: Shape(
                         head: news?.head?.id, ask: content.askID, isWriting: content.isWriting,
-                        hasAttached: composer.showsAttached))
+                        hasAttached: composer.showsAttached, hasProblem: composer.problem != nil))
                 .modifier(HoldsSuggestions(composer: composer))
                 .anchorPreference(key: OutsideArrow.self, value: .bounds) { box in
                     guard let outside, content.isWriting else { return nil }
@@ -343,6 +343,8 @@ private struct WritingBox: View {
                     .foregroundStyle(Shade.alarming)
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
+                    .modifier(FadesIn(isNew: isHere))
+                    .transition(.identity)
             }
             HStack(alignment: .bottom, spacing: 0) {
                 PlusButton(shell: shell, composer: composer)

@@ -35,6 +35,11 @@ final class AttentionDesk {
     /// The first thing that waits in each thread.
     private(set) var kinds: [String: Attention.Entry.Kind] = [:]
     private(set) var undoable: Undoable?
+    /// What was ticked off. Its thread's card still has it as open, for as long as the answer can
+    /// be taken back and until the card is read again.
+    private(set) var ticks: [Attention.Entry] = []
+    /// Under which names the server holds them, also once a later answer is the one to take back.
+    @ObservationIgnored private var heldTicks: [Attention.Entry.ID: String] = [:]
     /// Why the last answer didn't go out, or couldn't be taken back.
     var failure: Failure?
 
@@ -100,6 +105,8 @@ final class AttentionDesk {
         attention = nil
         arrivals = Arrivals()
         latest = nil
+        ticks = []
+        heldTicks = [:]
         undoable = nil
         failure = nil
         answered = [:]
@@ -115,6 +122,11 @@ final class AttentionDesk {
             if case .arrived(let arrival) = $0.value { arrival > time } else { true }
         }
         latest = attention
+        let waiting = Set(((attention?.entries ?? []) + (attention?.elsewhere ?? [])).map(\.id))
+        // One that waits again isn't done after all.
+        if ticks.contains(where: { answered[$0.id] == nil && waiting.contains($0.id) }) {
+            ticks.removeAll { answered[$0.id] == nil && waiting.contains($0.id) }
+        }
         show()
         if let attention, let news = arrivals.news(in: attention) { announce(news) }
     }
@@ -135,14 +147,14 @@ final class AttentionDesk {
         guard let send, answered[answer.entryID] == nil else { return false }
         // At once, or a second press would get past while the last answer goes out.
         answered[answer.entryID] = .underWay
+        if answer.action == .done, let entry = entry(answer.entryID) { ticks.append(entry) }
         // Only the last answer can be taken back.
         await release()
         count += 1
         let number = count
         failure = nil
         holds[number] = Hold(
-            entryID: answer.entryID, entry: latest.flatMap { ($0.entries + $0.elsewhere).first { $0.id == answer.entryID } },
-            request: request)
+            entryID: answer.entryID, entry: entry(answer.entryID), request: request)
         undoable = Undoable(entryID: answer.entryID, text: text, number: number)
         show()
         expire(number)
@@ -155,6 +167,7 @@ final class AttentionDesk {
                 return false
             }
             holds[number]?.answerID = receipt.answerId
+            if answer.action == .done { heldTicks[answer.entryID] = receipt.answerId }
             answered[answer.entryID] = .arrived(.now)
             if holds[number]?.isTakenBack == true { return await !takeBack(number) }
             return true
@@ -163,6 +176,36 @@ final class AttentionDesk {
             return false
         }
     }
+
+    private func entry(_ id: Attention.Entry.ID) -> Attention.Entry? {
+        latest.flatMap { ($0.entries + $0.elsewhere).first { $0.id == id } }
+    }
+
+    /// What waits on a thread's card, as the queue has it: then its answer goes the queue's way.
+    func waiting(_ itemID: String, on threadID: String) -> Attention.Entry? {
+        attention.flatMap { ($0.entries + $0.elsewhere).first { $0.isItem(itemID, on: threadID) } }
+    }
+
+    func ticked(_ itemID: String, on threadID: String) -> Attention.Entry? {
+        ticks.last { $0.isItem(itemID, on: threadID) }
+    }
+
+    /// Takes a tick off that the server still holds, though another answer came after it. Answers
+    /// whether that did it: otherwise it's out, and has to be done the other way round.
+    func takeOff(_ entry: Attention.Entry) async -> Bool {
+        ticks.removeAll { $0.id == entry.id }
+        guard let send, let id = heldTicks.removeValue(forKey: entry.id),
+            let data = try? await send(ThreadBoard.rpc("undoAnswer", ["answerId": id])),
+            DecisionsAnswer.refusal(data) == nil
+        else { return false }
+        answered[entry.id] = nil
+        latest = latest?.bringingBack(entry)
+        show()
+        return true
+    }
+
+    /// The server took the tick off again.
+    func reopened(_ id: Attention.Entry.ID) { ticks.removeAll { $0.id == id } }
 
     private func expire(_ number: Int) {
         expiry?.cancel()
@@ -215,6 +258,7 @@ final class AttentionDesk {
 
     private func bringBack(_ hold: Hold) {
         answered[hold.entryID] = nil
+        ticks.removeAll { $0.id == hold.entryID }
         if let entry = hold.entry { latest = latest?.bringingBack(entry) }
         show()
     }
@@ -224,6 +268,7 @@ final class AttentionDesk {
         expiry?.cancel()
         self.undoable = nil
         holds[undoable.number]?.isTakenBack = true
+        ticks.removeAll { $0.id == hold.entryID }
         if hold.request != nil {
             giveUp(undoable.number, because: "")
         } else if hold.answerID != nil {
@@ -248,5 +293,11 @@ final class AttentionDesk {
             failure = Failure(entryID: hold.entryID, reason: error.localizedDescription)
             return false
         }
+    }
+}
+
+extension Attention.Entry {
+    fileprivate func isItem(_ itemID: String, on threadID: String) -> Bool {
+        self.threadID == threadID && source == .card(itemID: itemID)
     }
 }

@@ -12,6 +12,8 @@ struct DecisionCardItems: View {
     /// To pass one of them on.
     var shell: WebShell?
     let present: (DecisionRequest) -> Void
+    /// The answer that was tapped last, which waits in its place.
+    @State private var chosen: (item: String, option: String)?
 
     var body: some View {
         Group {
@@ -26,16 +28,16 @@ struct DecisionCardItems: View {
             let ends = card.items(.loose)
             if hasHeadings, !ends.isEmpty { heading(Word.forYou(ends.count { $0.state == .open })) }
             ForEach(ends) { item in
-                LooseEnd(item: item, isBusy: isBusy(item), passing: passing(item)) { act($0, item) }
+                LooseEnd(item: item, passing: passing(item)) { act($0, item) }
             }
-            if board.decisionFailures[card.subject.id] != nil {
+            if board.cardFailure(of: card.subject.id) != nil {
                 DecisionFailure(board: board, threadID: card.subject.id)
             }
         }
         // In a list a label otherwise puts its icon where the list has them.
         .labelStyle(.titleAndIcon)
         .sizesDecisions()
-        .disabled(board.deciding[card.subject.id] != nil)
+        .disabled(board.cardCalls.deciding(in: card.subject.id) != nil)
     }
 
     /// Without Reply: the message box is right beside the card.
@@ -44,11 +46,24 @@ struct DecisionCardItems: View {
     }
 
     private func isBusy(_ item: DecisionInbox.Card.Item) -> Bool {
-        board.deciding[card.subject.id] == item.id
+        board.cardCalls.deciding(in: card.subject.id) == item.id
     }
 
     private func act(_ action: DecisionCall.CardAction, _ item: DecisionInbox.Card.Item) {
-        Task { await board.decide(.act(action, on: item, of: card.subject.id)) }
+        let threadID = card.subject.id
+        // As in the Inbox, where the server has it there as well.
+        if action == .done, let focus = shell?.inbox, let entry = board.desk.waiting(item.id, on: threadID) {
+            focus.tick(entry, on: board)
+        } else if action == .reopen, let focus = shell?.inbox, let entry = board.desk.ticked(item.id, on: threadID) {
+            focus.untick(entry, on: board)
+        } else {
+            Task { await board.decide(.act(action, on: item, of: threadID)) }
+        }
+    }
+
+    private func answer(_ option: String, to item: DecisionInbox.Card.Item) {
+        chosen = (item.id, option)
+        act(.answer(option), item)
     }
 
     private func heading(_ title: String) -> some View {
@@ -95,8 +110,9 @@ struct DecisionCardItems: View {
                     FlowLayout {
                         ForEach(entry.hasRecordings ? entry.plainChoices.map(\.id) : item.options ?? [], id: \.self) { option in
                             ChoiceButton(
-                                title: option, isProminent: option == item.recommended
-                            ) { act(.answer(option), item) }
+                                title: option, isProminent: option == item.recommended,
+                                isBusy: isBusy(item) && chosen?.item == item.id && chosen?.option == option
+                            ) { answer(option, to: item) }
                             .accessibilityHint(option == item.recommended ? "Recommended" : "")
                         }
                         reply(to: item)
@@ -381,13 +397,12 @@ private struct NextStep: View {
 /// back to the agent with a swipe.
 private struct LooseEnd: View {
     let item: DecisionInbox.Card.Item
-    let isBusy: Bool
     let passing: PassingItems
     let act: (DecisionCall.CardAction) -> Void
 
     var body: some View {
         ItemRow(item: item) {
-            Checkbox(item: item, isBusy: isBusy, action: toggle)
+            Checkbox(item: item, action: toggle)
         } content: {
             VStack(alignment: .leading, spacing: 2) {
                 ItemText(item: item, passing: passing)
@@ -454,24 +469,16 @@ private struct ItemText: View {
 
 private struct Checkbox: View {
     let item: DecisionInbox.Card.Item
-    let isBusy: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Group {
-                if isBusy {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: symbol).contentTransition(.symbolEffect(.replace))
-                }
-            }
-            .font(.title2)
-            .foregroundStyle(
-                item.state == .done ? AnyShapeStyle(Shade.link) : AnyShapeStyle(.secondary)
-            )
-            .padding(10)
-            .contentShape(.rect)
+            Image(systemName: symbol)
+                .contentTransition(.symbolEffect(.replace))
+                .font(.title2)
+                .foregroundStyle(item.state == .done ? AnyShapeStyle(Shade.link) : AnyShapeStyle(.secondary))
+                .padding(10)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .padding(-10)
@@ -499,7 +506,7 @@ struct ClearCardButton: View {
         Button("Clear card", systemImage: "trash") {
             if card.isOpen { isAsking = true } else { clear() }
         }
-        .disabled(board.deciding[card.subject.id] != nil)
+        .disabled(board.cardCalls.deciding(in: card.subject.id) != nil)
         .alert("Clear this card?", isPresented: $isAsking) {
             Button("Clear", role: .destructive, action: clear)
             Button("Cancel", role: .cancel) {}

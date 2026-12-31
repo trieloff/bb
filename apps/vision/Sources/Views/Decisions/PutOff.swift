@@ -94,7 +94,7 @@ struct PutOffList: View {
                     Spacer(minLength: 0)
                     Button("Wake") { wake(thing.entry) }
                         .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
-                        .disabled(model.board.deciding[thing.entry.threadID] != nil)
+                        .disabled(model.board.cardCalls.deciding(in: thing.entry.threadID) != nil)
                         .accessibilityLabel("Wake \(thing.entry.text)")
                 }
                 .accessibilityElement(children: .contain)
@@ -102,7 +102,7 @@ struct PutOffList: View {
                 .contentShape(.rect)
                 .contextMenu {
                     Button("Wake", systemImage: "alarm") { wake(thing.entry) }
-                        .disabled(model.board.deciding[thing.entry.threadID] != nil)
+                        .disabled(model.board.cardCalls.deciding(in: thing.entry.threadID) != nil)
                     PassingItems(parcel: Parcel(thing.entry, on: model.board), shell: focus.shell) {
                         open(thing.entry)
                     }
