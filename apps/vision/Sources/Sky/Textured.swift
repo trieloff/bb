@@ -47,7 +47,7 @@ struct Textured<Plain: View>: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()
-        .animation(.easeOut(duration: 0.15), value: image == nil)
+        .animation(.quick, value: image == nil)
         .accessibilityHidden(true)
         .task(id: need) {
             // Before the window is laid out it's not known how much the bars take.

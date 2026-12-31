@@ -171,7 +171,7 @@ struct ShellStatus: View {
         case .connecting:
             ProgressView("Connecting…").accessibilityLabel("Connecting to \(shell.profile.label)…")
         case .loading:
-            ProgressView().accessibilityLabel("Opening \(Word.app)…")
+            PatientProgress().accessibilityLabel("Opening \(Word.app)…")
         case .needsPairing:
             ContentUnavailableView {
                 Label("No longer paired", systemImage: "link.badge.plus")

@@ -59,7 +59,7 @@ struct RoomyButtonStyle: ButtonStyle {
             .frame(minWidth: width, minHeight: height, alignment: alignment)
             .contentShape(.rect)
             .lightsUp(in: .rect(cornerRadius: corner))
-            .opacity(configuration.isPressed ? 0.4 : 1)
+            .givesWay(configuration.isPressed, hasGround: false)
     }
 }
 

@@ -68,7 +68,7 @@ struct ThreadTile: View {
         .frame(width: side, height: side)
         .clipShape(shape)
         .overlay { shape.strokeBorder(Shade.hairline, lineWidth: 0.5) }
-        .animation(.easeOut(duration: 0.15), value: image == nil)
+        .animation(.quick, value: image == nil)
         .overlay(alignment: .bottomTrailing) {
             if let sign {
                 CornerSign(image: Image(sign: sign.symbol), sign: sign, side: side, own: colours.ink)
@@ -166,7 +166,7 @@ struct ProjectDisc: View {
         .frame(width: side * scale, height: side * scale)
         .clipShape(.circle)
         .overlay { Circle().strokeBorder(Shade.hairline, lineWidth: 0.5) }
-        .animation(.easeOut(duration: 0.15), value: image == nil)
+        .animation(.quick, value: image == nil)
         .accessibilityHidden(true)
     }
 }

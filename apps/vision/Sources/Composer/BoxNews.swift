@@ -363,7 +363,7 @@ extension BoxNews {
     private func unfold(_ entry: Attention.Entry) {
         guard let thread = shell.thread else { return }
         shell.composer.requestFocus(false)
-        withAnimation(.unlessStill(.snappy)) {
+        withAnimation(.unlessStill()) {
             focus.unfold(entry.id, in: thread.threadID)
         }
     }

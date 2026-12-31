@@ -193,7 +193,7 @@ import SwiftUI
                             field.frame(maxWidth: 560).padding(.horizontal, 24).padding(.bottom, 8)
                         }
                     }
-                    .animation(.unlessStill(), value: hasKeys)
+                    .animation(.unlessStill(.default), value: hasKeys)
             }
             .animation(.unlessStill(.snappy), value: asked?.id)
             .onChange(of: asked?.id, initial: true) { talk.askedBelow = asked?.id }

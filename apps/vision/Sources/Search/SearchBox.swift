@@ -43,7 +43,7 @@
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .fadesWhatIsBehind()
-                .animation(.snappy(duration: 0.25), value: isFocused.wrappedValue)
+                .animation(.unlessStill(), value: isFocused.wrappedValue)
             }
         }
 

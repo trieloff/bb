@@ -99,7 +99,7 @@ struct AllThreadsList: View {
             } else if !isBeforeWeek {
                 HStack {
                     Spacer()
-                    ProgressView()
+                    PatientProgress()
                     Spacer()
                 }
                 .accessibilityElement()
@@ -130,7 +130,7 @@ struct AllThreadsList: View {
                 "Couldn’t load threads", systemImage: "wifi.exclamationmark",
                 description: Text(failure))
         } else {
-            ProgressView()
+            PatientProgress()
         }
     }
 

@@ -724,7 +724,7 @@ private struct OneCardButtonStyle: ButtonStyle {
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, minHeight: isTall ? 40 : 30)
             .background(ground, in: .rect(cornerRadius: isTall ? 14 : 15))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .givesWay(configuration.isPressed)
             .padding(.vertical, 7)
             .contentShape(.rect)
             .padding(.vertical, -7)

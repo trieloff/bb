@@ -25,7 +25,7 @@ struct MovingPage: View {
             }
         } else {
             switch state {
-            case .loading: ProgressView().accessibilityLabel("Loading")
+            case .loading: PatientProgress().accessibilityLabel("Loading")
             case .missing: MediaNote(showing: showing, words: "Unavailable")
             case .waits(let bytes):
                 Button(action: load) {

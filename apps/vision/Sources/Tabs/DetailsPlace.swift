@@ -62,7 +62,7 @@ struct DetailsPlace: ViewModifier {
             .overlay(alignment: .trailing) {
                 if isBeside { column.transition(.move(edge: .trailing)) }
             }
-            .animation(.unlessStill(), value: isBeside)
+            .animation(.unlessStill(.large), value: isBeside)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         }
 
@@ -128,7 +128,7 @@ struct DetailsPanel: View {
                     .background {
                         Ground()
                             .opacity(detent == .large ? 1 : 0)
-                            .animation(.default, value: detent)
+                            .animation(.swap, value: detent)
                     }
                     .presentationDetents([.medium, .large], selection: $detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))

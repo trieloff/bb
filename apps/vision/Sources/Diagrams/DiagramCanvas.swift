@@ -74,7 +74,7 @@ struct DiagramCanvas: View {
         guard !isSending else { return }
         notes.tidy(place)
         outcome = nil
-        withAnimation(.unlessStill(.snappy(duration: 0.2))) { picked = next.map(diagram.id(of:)) }
+        withAnimation(.unlessStill()) { picked = next.map(diagram.id(of:)) }
         isWriting = next != nil
     }
 
@@ -334,7 +334,7 @@ struct DiagramDocument<Source: View>: View {
                     place: .init(server: profile.id, threadID: threadID, file: path), send: send,
                     hasRoom: false)
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                PatientProgress().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .task(id: dot) {
