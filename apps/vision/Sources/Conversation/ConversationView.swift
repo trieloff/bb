@@ -514,8 +514,9 @@ private struct AimedAt: View {
     var body: some View {
         if let aim = conversation.aim, aim.id == entry.id {
             Mark(isSeen: aim.isMessage)
-                .onGeometryChange(for: Double.self) {
-                    $0.frame(in: .named(ConversationView.space)).minY
+                .onGeometryChange(for: Double.self) { [depth = aim.depth] in
+                    let frame = $0.frame(in: .named(ConversationView.space))
+                    return frame.minY + depth * frame.height
                 } action: {
                     keeper.place(aim, at: $0)
                 }

@@ -145,14 +145,17 @@ final class AppPlaces {
             }
         }
     }
-    private var keepsList = true
+    /// The same as it's left where there's room for it beside the thread.
+    var keepsList = true
     private var opensList = false
     /// Whether the list with its tabs and the details float over the window, as on
     /// an iPad.
     private(set) var hasFloatingSidebars = false
+    /// Where the list is on an open iPhone Duo. Nil on all other devices, and once it's closed.
+    private(set) var listPlace: ListPlace?
     /// Whether those cover the thread, as the window has no room beside it. Then
     /// there's one at a time, for as long as it's needed.
-    var coversThread: Bool { hasFloatingSidebars && !hasRoomForDetails }
+    var coversThread: Bool { hasFloatingSidebars && !hasRoomForDetails || listPlace == .over }
     /// Whether the Inbox has threads beside its list rather than cards, each with
     /// what it waits for in its message box.
     var answersInThreads = false
@@ -254,7 +257,28 @@ final class AppPlaces {
         opensList = !hasRoom && thread == nil && tab != .inbox
     }
 
-    func dockSidebars() { hasFloatingSidebars = false }
+    func dockSidebars() {
+        hasFloatingSidebars = false
+        listPlace = nil
+    }
+
+    /// Whether the window is on its way to another size, for which the system shows and hides
+    /// the lists as it likes.
+    @ObservationIgnored var isTurning = false
+
+    /// The system showed or hid the list of a tab. Only in the one in view can that be what the
+    /// person wanted.
+    func systemShows(_ isShown: Bool, in tab: AppTab) {
+        guard !isTurning, tab == self.tab, showsList != isShown else { return }
+        showsList = isShown
+    }
+
+    /// An iPhone Duo was opened, turned or folded.
+    func putList(_ place: ListPlace) {
+        guard place != listPlace else { return }
+        listPlace = place
+        opensList = place == .over && thread == nil
+    }
 
     /// Something was chosen, or the person is done with them.
     func uncoverThread() {
@@ -396,6 +420,9 @@ final class AppPlaces {
             // Beside its list a thread is in nobody's way.
             if isStacked || tab == .inbox && !answersInThreads { leave() }
             if tab == .inbox { returnToChosen() }
+            showsList = true
+        } else if coversThread {
+            // Its list is what the person goes there for.
             showsList = true
         }
         if tab != .inbox { inboxFirst = nil }
