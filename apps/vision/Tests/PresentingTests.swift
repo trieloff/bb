@@ -49,7 +49,9 @@ struct PresentingTests {
             rootView: opener.environment(model).environment(AppPlaces()).environment(conversation)
                 .environment(PageLook()).environment(PictureShow()))
         staged.window.isHidden = false
-        try await Task.sleep(for: .milliseconds(400))
+        // A busy Mac takes its time to show it.
+        let end = ContinuousClock.now + .seconds(20)
+        while finds.first == nil, ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(20)) }
         #expect(finds.first == ["model", "places", "conversation", "look", "show"])
     }
 
