@@ -40,6 +40,8 @@ struct SignCourse: Equatable {
     private(set) var sizes: [Double] = []
 
     private var news = News()
+    /// Every call it heard of. When a turn folds, or a row goes, one of these is the last again.
+    private var known: Set<String> = []
     private var now: Double
     private var since: Double
     private var keyed = -Double.infinity
@@ -52,6 +54,7 @@ struct SignCourse: Equatable {
     /// It's in the middle of what goes on at once.
     init(_ news: News = News(), at time: Double) {
         (self.news, now, since) = (news, time, time)
+        note(news)
         if !news.running.isEmpty { called = time }
         if news.answer != nil { wrote = time }
         doing = wanted
@@ -65,8 +68,7 @@ struct SignCourse: Equatable {
         guard next != news else { return }
         let before = news
         news = next
-        let isNew = next.isWorking && next.lastCall != nil && next.lastCall != before.lastCall
-        if isNew || !next.running.subtracting(before.running).isEmpty {
+        if note(next), next.isWorking {
             begun += 1
             called = now
             if next.running.isEmpty { ended = now }
@@ -80,6 +82,15 @@ struct SignCourse: Equatable {
         }
         if next.answer == nil { unshown = 0 }
         step(to: time)
+    }
+
+    /// Whether there's a call among them that's new.
+    @discardableResult
+    private mutating func note(_ news: News) -> Bool {
+        let before = known.count
+        known.formUnion(news.running)
+        if let last = news.lastCall { known.insert(last) }
+        return known.count > before
     }
 
     mutating func press(at time: Double) {

@@ -36,6 +36,17 @@ struct ThreadSignTests {
         #expect(abs(all[1].1 - 5.6) < 0.02)
     }
 
+    @Test func takesNoOldCallForANewOne() {
+        var course = SignCourse(calling([], last: "read"), at: 0)
+        course.hear(calling(["build"]), at: 1)
+        course.hear(calling([], last: "build"), at: 2)
+        course.step(to: 4)
+        // The row with the last one is gone, or folded.
+        course.hear(calling([], last: "read"), at: 5)
+        course.hear(calling([], last: "build"), at: 6)
+        #expect(course.doing == .thinking && course.begun == 1)
+    }
+
     @Test func neverFlickers() {
         var course = SignCourse(thinks, at: 0)
         var changes: [Double] = [], doing = course.doing
