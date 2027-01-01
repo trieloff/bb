@@ -151,6 +151,8 @@ describe("what's found after an @", () => {
     ["dough timer", "DoughTimer for the lighthouse-keeper", ["DoughTimer"]],
     ["lighthousek", "DoughTimer for the lighthouse-keeper", ["lighthouse-k"]],
     ["bbovens", "bb-ovens", ["bb-ovens"]],
+    ["catal", "seed-catalog", ["catal"]],
+    ["d-cat", "seed-catalog", ["d-cat"]],
     ["bbov", "bb-ovens release notes", ["bb-ov"]],
     ["icnos", "Kettle icons in the sidebar", ["icons"]],
     ["decisoins", "Answer decisions from the watch", ["decisions"]],
@@ -297,6 +299,7 @@ describe("what the server and plugins find", () => {
     const find = (query: string) =>
       titles(query, { finds: [finds(query, ...paths)] });
     expect(find("oven bread")).toEqual(["BreadOven.ts"]);
+    expect(find("eadov")).toEqual(["BreadOven.ts"]);
     expect(find("braed")).toEqual(["BreadOven.ts"]);
     expect(find("odd evn")).toEqual([]);
     expect(find("braedoven")).toEqual(["BreadOven.ts"]);

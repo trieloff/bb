@@ -22,6 +22,9 @@ struct BBVisionApp: App {
             WatchHandover.shared.start()
         #endif
         PushTokens.shared.start()
+        #if DEBUG && targetEnvironment(macCatalyst)
+            FirstLook.begin()
+        #endif
     }
 
     var body: some Scene {

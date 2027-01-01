@@ -28,9 +28,7 @@ struct Stationery: ViewModifier {
     func body(content: Content) -> some View {
         let own = letter?.colours(on: model.board)
         content
-            .background(own?.letter ?? .paper)
-            .threadEdge(own, corner: radius)
-            .clipShape(.rect(cornerRadius: radius))
+            .background(own?.letter ?? .paper, in: .rect(cornerRadius: radius))
             .colours(of: own ?? around)
     }
 }
@@ -196,7 +194,6 @@ struct LetterCard: View {
             .padding(.horizontal, GalleryCard.margin)
             .environment(\.threadColumn, column.enclosed(by: 2 * GalleryCard.margin))
             .frame(width: LinkCard.width(scale, in: column), height: LinkCard.height(scale))
-            .threadEdge(colours, corner: GalleryCard.corner)
             .modifier(PaperCard(paper: colours?.letter ?? .paper))
             .colours(of: colours ?? around)
         }

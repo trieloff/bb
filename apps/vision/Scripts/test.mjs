@@ -28,6 +28,7 @@ import {
   stateOf,
   versionsFor,
 } from "./builds.mjs";
+import { looks } from "./look.mjs";
 import { homeOf, withPnpm } from "./packages.mjs";
 import { readPart, screenTestsIn, selectionOf } from "./parts.mjs";
 import { CACHE, inTurn } from "./queue.mjs";
@@ -690,7 +691,19 @@ async function readResults(bundle) {
 
 class NoTestStarted extends Error {}
 
-function watchTests(state) {
+async function noteStacks(udid, log) {
+  const { output } = await run("/bin/ps", ["-axo", "pid=,command="]);
+  const app = output
+    .split("\n")
+    .find(
+      (line) => line.includes(udid) && /\/BBVision(Watch)?( |$)/u.test(line),
+    );
+  if (!app) return;
+  const [pid] = app.trim().split(" ");
+  await run("/usr/bin/sample", [pid, "2", "-file", path.join(RUN, log)]);
+}
+
+function watchTests(state, noteSilence) {
   return (child) => {
     state.began = Date.now();
     let output = "";
@@ -713,8 +726,9 @@ function watchTests(state) {
         : overdue({ ...state, isPermitted }, now);
       if (!state.cut) return;
       state.cutAt = now;
-      if (state.firstTest) child.kill("SIGINT");
-      else stop(child);
+      if (!state.firstTest) return stop(child);
+      const noted = state.cut === "silence" ? noteSilence() : Promise.resolve();
+      noted.catch(() => {}).finally(() => child.kill("SIGINT"));
     }, SECOND);
     child.on("close", () => clearInterval(timer));
   };
@@ -765,7 +779,9 @@ async function test(name, port, build, { only, skip }, suffix) {
         {
           log: `${name}${suffix}.log`,
           patience: 2 * TIMES.tests,
-          watch: watchTests(state),
+          watch: watchTests(state, () =>
+            noteStacks(udid, `${name}${suffix}-silent.log`),
+          ),
           env: {
             ...process.env,
             TEST_RUNNER_BB_SERVER: `http://127.0.0.1:${port}`,
@@ -955,7 +971,10 @@ const shared = chosenBuild ?? (await build());
 await holdOn(shared);
 const age = shared.built ? `, from ${dayAndTime(shared.built)}` : "";
 console.log(`Build ${shared.id}${age}.`);
-if (isBuildOnly) process.exit();
+if (isBuildOnly) {
+  const shows = !IN_CI || !platforms.includes(MACOS) || (await looks(shared));
+  process.exit(shows ? 0 : 1);
+}
 
 const { output: security } = await run("/usr/sbin/DevToolsSecurity", [
   "-status",

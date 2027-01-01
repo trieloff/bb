@@ -23,9 +23,10 @@ extension Composer {
     @discardableResult
     func attach(_ providers: [NSItemProvider], shot: String? = nil) -> Task<Void, Never>? {
         let chosen = providers.compactMap { provider in
-            provider.registeredContentTypes.first {
-                !$0.isDynamic && ($0.conforms(to: .image) || $0.conforms(to: .data))
-            }.map { type in
+            let types = provider.registeredContentTypes.filter { !$0.isDynamic }
+            let first = types.first { $0.conforms(to: .image) || $0.conforms(to: .data) }
+            let isPicture = first?.conforms(to: .image) == true
+            return (isPicture ? SharedPicture.best(of: types) : first).map { type in
                 let name = SharedPicture.name(provider.suggestedName, for: type)
                 return (type, FileUpload(name: name, shot: shot), provider)
             }

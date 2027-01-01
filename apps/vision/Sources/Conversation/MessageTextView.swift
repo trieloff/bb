@@ -291,14 +291,13 @@ private struct MessageList: View {
 
     var body: some View {
         let hangs = hangs
-        let gap = hangs ? ThreadColumn.markGap : Self.gap
         let indent = hangs ? ThreadColumn.margin : scale * Space.indent
         VStack(alignment: .leading, spacing: scale * Space.item) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                HStack(alignment: .firstTextBaseline, spacing: gap) {
+                HStack(alignment: .firstTextBaseline, spacing: Self.gap) {
                     marker(item.marker, hangs: hangs)
                         .foregroundStyle(Shade.softWords)
-                        .frame(minWidth: indent - gap, alignment: .trailing)
+                        .frame(minWidth: indent - Self.gap, alignment: .trailing)
                     MessageBlocks(blocks: item.blocks, spacing: Space.within)
                         .environment(\.threadColumn, column.inset(by: hangs ? 0 : indent))
                 }

@@ -294,7 +294,6 @@ private struct MoveSheet: View {
                         }
                         .frame(minHeight: RowSize.least)
                     }
-                    .edge(ofThread: thread.id, named: thread.title, inList: true)
                 }
             }
             .foregroundStyle(.primary)
