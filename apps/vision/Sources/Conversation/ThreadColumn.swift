@@ -9,7 +9,7 @@ struct ThreadColumn: Equatable, Sendable {
     static let margin = 20.0
     /// Between the mark of a list in there and its words. The line at the thread's edge has to be
     /// clear of the mark.
-    static let markGap = 3.0
+    static let markGap = 2.0
 
     var width = measure
     var lead = margin
