@@ -138,7 +138,7 @@ private struct WorkList: View {
             Section {
                 wall(families, kind, places, room, begun: begun)
             } header: {
-                ListHeading(title: title, count: count ?? families.count, trailing: trailing)
+                ListHeading(title: title, count: count ?? families.count, trailing: trailing).modifier(WallHeading())
             }
         }
     }
@@ -165,7 +165,25 @@ private struct WorkList: View {
                     .padding(.vertical, -10)
                 }
             }
+            .modifier(WallHeading())
         }
+    }
+}
+
+/// Begins where the tiles below it do. Rows have their words further in.
+private struct WallHeading: ViewModifier {
+    @Environment(\.editMode) private var editMode
+
+    func body(content: Content) -> some View {
+        #if targetEnvironment(macCatalyst)
+            content
+        #else
+            if editMode?.wrappedValue.isEditing ?? false {
+                content
+            } else {
+                content.listRowInsets(EdgeInsets(top: 16, leading: 4, bottom: 8, trailing: 4))
+            }
+        #endif
     }
 }
 

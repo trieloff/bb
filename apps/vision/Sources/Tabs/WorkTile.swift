@@ -10,7 +10,7 @@ struct WorkTile: View {
         case third
 
         var corner: Double { self == .third ? 16 : 20 }
-        fileprivate var margin: Double { self == .third ? 9 : 12 }
+        fileprivate var margin: Double { self == .third ? 8 : 12 }
         /// How far above the words the picture begins to fade.
         fileprivate func fade(isWorking: Bool) -> Double {
             self == .third ? 18 : isWorking ? 30 : 56
@@ -39,14 +39,14 @@ struct WorkTile: View {
         let sinceRead = isWorking ? board.news.sinceRead[family.worker.id] : nil
         WallPicture(threadID: thread.id, cover: cover)
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: isWorking ? 5 : 2) {
+                VStack(alignment: .leading, spacing: isWorking ? 4 : 2) {
                     title(thread.title, lines: size == .wide && isWorking ? 1 : 2)
                     if isWorking {
                         if let sinceRead {
-                            Effort(sinceRead: sinceRead, size: size, hue: cover.hue)
+                            Effort(sinceRead: sinceRead, size: size, hasBars: hasBars, hue: cover.hue)
                         } else if board.news.countsSinceRead == nil {
                             // Nothing moves when it's known.
-                            Effort(sinceRead: .none, size: size, hue: cover.hue).hidden()
+                            Effort(sinceRead: .none, size: size, hasBars: hasBars, hue: cover.hue).hidden()
                         }
                     } else if lines > 0, let words = words.map(board.told)?.nonEmpty {
                         Text(words).font(.subheadline).lineLimit(lines).opacity(0.9)
@@ -92,12 +92,14 @@ struct WorkTile: View {
         let isOn: Bool
     }
 
+    /// Of those at work the small ones did little, but a pinned one is small whatever it did.
+    private var hasBars: Bool { isPinned || size != .third }
+
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: size.corner, style: .continuous) }
 
     private func title(_ title: String, lines: Int) -> some View {
         Text(title)
-            .font(size == .wide ? .title3 : size == .half ? .subheadline : .caption)
-            .fontWeight(.semibold)
+            .font((size == .wide ? Font.title3 : size == .half ? .subheadline : .footnote).bold())
             .lineLimit(lines)
             .multilineTextAlignment(.leading)
     }
@@ -154,11 +156,11 @@ private struct WorkingTime: View {
             Image(systemName: AppTab.work.symbol).symbolVariant(.fill).imageScale(.small)
             Text(time).monospacedDigit()
         }
-        .font(.caption.weight(.medium))
+        .font(.footnote)
         .lineLimit(1)
         .foregroundStyle(.white)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3.5)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
         .background(Color.wallDark(hue).opacity(0.7), in: .capsule)
     }
 }
@@ -211,19 +213,20 @@ extension NewsSign {
 private struct Effort: View {
     let sinceRead: SinceRead
     let size: WorkTile.Size
+    let hasBars: Bool
     let hue: Int
 
     var body: some View {
-        if size == .third {
-            calls.font(.caption.weight(.medium)).monospacedDigit().lineLimit(1)
+        if !hasBars {
+            calls.font(.footnote).monospacedDigit().lineLimit(1)
         } else {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
                 ViewThatFits(in: .horizontal) {
-                    figures(hasCommits: true)
+                    if size != .third { figures(hasCommits: true) }
                     figures(hasCommits: false)
                     calls
                 }
-                .font(.footnote.weight(.medium))
+                .font(.footnote)
                 .monospacedDigit()
                 .lineLimit(1)
                 BusyBars(sinceRead: sinceRead, hue: hue)

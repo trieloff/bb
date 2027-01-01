@@ -64,6 +64,11 @@ struct WorkWall: View {
             HStack(spacing: WallMeasure.gap) {
                 ForEach(families) { make(tile, $0, size, height, lines: isAlone ? 2 : 0) }
             }
+        case .pins:
+            let size: WorkTile.Size = families.count == 1 ? .wide : families.count == 2 ? .half : .third
+            HStack(spacing: WallMeasure.gap) {
+                ForEach(families) { make(tile, $0, size, WallMeasure.pin, lines: families.count == 1 ? 1 : 0) }
+            }
         }
     }
 
@@ -127,7 +132,7 @@ private struct SnoozedTile: View {
         let thread = family.thread
         let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
         let until = board.decisions?.snoozes[thread.id]?.until
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 4) {
             WallPicture(threadID: thread.id, cover: board.cover(of: thread))
                 .frame(height: 54 * scale)
                 .opacity(0.6)
@@ -145,7 +150,7 @@ private struct SnoozedTile: View {
                 .foregroundStyle(Shade.softWords)
             }
         }
-        .font(.caption)
+        .font(.footnote)
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
@@ -221,6 +226,8 @@ struct WallRow<Content: View>: View {
 enum WallMeasure {
     /// Between two tiles, beside each other or not.
     static let gap = 8.0
+    /// How high a pinned one is, with room for how busy it was.
+    static let pin = 120.0
 }
 
 /// Where each tile of a row is, for its menu.

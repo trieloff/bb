@@ -7,6 +7,8 @@ enum WallPlan {
         var hasThirds = true
         /// How many snoozed ones are beside each other.
         var small = 4
+        /// How many pinned ones are beside each other.
+        var pins = 3
         /// How much higher the tiles are for larger text.
         var scale = 1.0
 
@@ -23,6 +25,7 @@ enum WallPlan {
             hasThirds = !isSingle && scale < 1.2 && (width == 0 || width >= 370)
             small = isSingle ? 2 : max(2, Int((width == 0 ? 393 : width) / (92 * max(1, scale))))
             self.scale = min(1.6, max(1, scale))
+            pins = isSingle ? 1 : hasThirds ? max(3, Int((width - 24) / (122 * max(1, scale)))) : 2
         }
     }
 
@@ -35,6 +38,8 @@ enum WallPlan {
         case row
         /// Two columns of a high one and a low one, which end level.
         case block
+        /// The same as a row, but low.
+        case pins
     }
 
     struct Row: Equatable, Sendable {
@@ -84,10 +89,8 @@ enum WallPlan {
             }
     }
 
-    static func pinned(_ count: Int, in room: Room) -> [Row] {
-        guard room.columns == 2 else { return rows(counts(count, columns: room.columns), .row) }
-        return rows(Array(repeating: 2, count: count / 2) + (count % 2 == 1 ? [1] : []), .row)
-    }
+    /// All small, as one knows them. What's new comes below them.
+    static func pinned(_ count: Int, in room: Room) -> [Row] { rows(counts(count, columns: room.pins), .pins) }
 
     /// Those beside each other differ by one from row to row at most, the fuller ones last.
     private static func counts(_ count: Int, columns: Int) -> [Int] {

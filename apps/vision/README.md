@@ -132,7 +132,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   and its title; the newest unread one goes across, with what it says. A dot is news, and
   an orange or red sign means that it waits for you. At work, the more a thread did since you
   read it, the larger its tile: with lines changed, commits, calls of tools, and a bar for
-  each stretch of that time, as high as it was busy. The numbers need bb-decisions with
+  each stretch of that time, as high as it was busy. Pinned ones are small whatever they did,
+  three to a row on a phone, and say all of it but the commits. The numbers need bb-decisions with
   `listSinceRead`; without it the tiles have only the time. The rows are full however many
   tiles there are (`Model/WallPlan.swift`), and none moves while you look: they're arranged
   anew when you come back to the tab or the app. Hold a tile for its menu; "Select" there turns
