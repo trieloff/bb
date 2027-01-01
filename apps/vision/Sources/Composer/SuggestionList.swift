@@ -63,8 +63,14 @@ struct HoldsSuggestions: ViewModifier {
     let composer: Composer
 
     func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-            composer.frame = $0
+        content.background {
+            Color.clear.allowsHitTesting(false)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                    composer.frame = $0
+                }
+                // For another thread the box stays, and as it doesn't move, that thread's
+                // composer would never hear where it is.
+                .id(ObjectIdentifier(composer))
         }
     }
 }

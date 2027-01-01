@@ -238,6 +238,25 @@ struct ComposerTests {
         #expect(composer.press(.escape) && composer.isLeaving)
     }
 
+    /// The box doesn't move from one thread to the next. Without its place the list had no size.
+    @Test func knowsWhereTheBoxIsInEachThread() async throws {
+        let staged = try StagedWindow(size: CGSize(width: 400, height: 700))
+        func box(of composer: Composer) -> some View {
+            Color.clear.frame(width: 300, height: 50).modifier(HoldsSuggestions(composer: composer))
+        }
+        let (first, second) = (composer(), composer())
+        let host = UIHostingController(rootView: box(of: first))
+        staged.window.rootViewController = host
+        staged.window.isHidden = false
+        #expect(await soon { first.frame.width == 300 })
+        host.rootView = box(of: second)
+        #expect(await soon { second.frame == first.frame })
+        // Back in a thread the box may be elsewhere by then.
+        first.frame = .zero
+        host.rootView = box(of: first)
+        #expect(await soon { first.frame == second.frame })
+    }
+
     /// The list stands on the box, so its first row would go up with each one that comes.
     @Test func keepsTheFirstSuggestionInItsPlace() async throws {
         let model = AppModel(defaults: settings, credentials: CredentialStore(service: "ComposerTests"))
