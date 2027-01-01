@@ -34,15 +34,19 @@ struct Box {
         opening.components.set(ModelComponent(mesh: mesh, materials: [PortalMaterial()]))
     }
 
-    /// - Parameter order: what's drawn later lies in front.
+    /// - Parameters:
+    ///   - order: what's drawn later lies in front.
+    ///   - crosses: whether it may stand before the glass.
     @discardableResult
     func add(
-        _ sheet: BoxSheet, size: CGSize, corner: Double = 0, at place: SIMD3<Float>, order: Int32 = 0
+        _ sheet: BoxSheet, size: CGSize, corner: Double = 0, at place: SIMD3<Float>, order: Int32 = 0,
+        crosses: Bool = false
     ) -> ModelEntity {
         let entity = ModelEntity(
             mesh: .generatePlane(width: Float(size.width), height: Float(size.height), cornerRadius: Float(corner)),
             materials: [sheet.material])
         if sheet.isClear { entity.components.set(ModelSortGroupComponent(group: Self.group, order: order)) }
+        if crosses { entity.components.set(PortalCrossingComponent()) }
         entity.position = place
         inside.addChild(entity)
         return entity
