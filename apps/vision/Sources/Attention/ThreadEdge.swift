@@ -7,7 +7,8 @@ import SwiftUI
 enum ThreadEdge {
     /// Also of a thread's strip in Up next.
     static let width = 6.0
-    /// In a list, where the dot for news has its place between the line and the words.
+    /// Where something has its place between the line and the words: the dot for news in a list, and
+    /// the numbers of a list in a thread.
     static let inRows = 4.0
 }
 
