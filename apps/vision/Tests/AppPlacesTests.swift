@@ -394,3 +394,71 @@ struct AppPlacesFrameTests {
         #expect(places.tab == .work && places.thread == thread("a"))
     }
 }
+
+/// A Mac's sidebar has the field above all four places.
+@MainActor
+struct SearchPlacesTests {
+    private func thread(_ id: String) -> ThreadReference {
+        ThreadReference(profileID: "s", threadID: id, projectID: "p")
+    }
+
+    private func places(_ tab: AppTab) -> AppPlaces {
+        let places = AppPlaces(tab: tab)
+        places.isStacked = false
+        return places
+    }
+
+    @Test(arguments: [AppTab.inbox, .work, .projects, .search])
+    func leadsBackToWhereItBegan(tab: AppTab) {
+        let places = places(tab)
+        places.beginSearch()
+        #expect(places.tab == .search)
+        places.endSearch()
+        #expect(places.tab == tab && places.searchedFrom == nil)
+    }
+
+    @Test func staysWhereThePersonWentMeanwhile() {
+        let places = places(.inbox)
+        places.beginSearch()
+        places.choose(.work)
+        places.endSearch()
+        #expect(places.tab == .work)
+
+        places.beginSearch()
+        places.choose(.search)
+        places.endSearch()
+        #expect(places.tab == .search, "All Threads was chosen")
+    }
+
+    @Test func keepsTheThreadThatWasFound() {
+        let work = places(.work)
+        work.beginSearch()
+        work.open(thread("a"))
+        work.endSearch()
+        #expect(work.tab == .work && work.thread == thread("a"))
+
+        let inbox = places(.inbox)
+        inbox.beginSearch()
+        inbox.open(thread("a"))
+        inbox.follow(thread("b"))
+        inbox.noteStop()
+        inbox.endSearch()
+        inbox.noteStop()
+        #expect(inbox.tab == .inbox && inbox.path(in: .inbox) == [thread("a"), thread("b")])
+        #expect(inbox.hasFoundInInbox && inbox.journey.stops.count == 1)
+        // Its card comes back once that's closed.
+        inbox.leave()
+        #expect(!inbox.hasFoundInInbox)
+    }
+
+    /// The Inbox had its card in front, not the thread beside the last list.
+    @Test func leavesTheInboxAsItWas() {
+        let places = places(.work)
+        places.open(thread("a"))
+        places.choose(.inbox)
+        places.beginSearch()
+        #expect(places.thread == thread("a"))
+        places.endSearch()
+        #expect(places.tab == .inbox && places.thread == nil)
+    }
+}

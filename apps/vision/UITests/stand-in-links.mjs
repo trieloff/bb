@@ -210,6 +210,7 @@ const kinds = [
   page("https://example.com/account/orders", {
     title: "Your orders",
     description: "What you bought, and where it is.",
+    favicon: image("/demo/pictures/icon.svg"),
   }),
 ];
 
@@ -331,7 +332,8 @@ const documents = {
   ),
   "example.net/measurements": document(
     "Contrast, measured",
-    "<header>Measurements</header><main><h1>Contrast, measured</h1><p>All 38 pages in both themes.</p></main>",
+    "<header>Measurements</header><main><h1>Contrast, measured</h1><p>All 38 pages in both themes.</p></main>" +
+      '<aside style="position: fixed; inset: auto 0 0; padding: 40px; background: #888">We use cookies <button>Accept</button></aside>',
   ),
 };
 
