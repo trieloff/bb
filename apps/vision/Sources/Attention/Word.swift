@@ -6,6 +6,7 @@ enum Word {
     /// Several, or a list of them.
     static let atWork = "At work"
     static let unread = "Unread"
+    static let sending = "Sending"
     /// The small things only the person can do.
     static let forYou = "For you"
     /// The app, and the voice one talks with. bb is the server. The full name is for the App

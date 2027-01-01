@@ -36,6 +36,9 @@ struct CodeTouches: ViewModifier {
     /// How often something was, as one may be again before it's over.
     @State private var count = 0
 
+    /// How long anything says that it's copied.
+    static let time = Duration.seconds(1.5)
+
     func body(content: Content) -> some View {
         if pieces.isEmpty {
             content
@@ -59,8 +62,8 @@ struct CodeTouches: ViewModifier {
                 }
                 .sensoryFeedback(.success, trigger: count)
                 .task(id: count) {
-                    guard copied != nil, (try? await Task.sleep(for: .seconds(1.2))) != nil else { return }
-                    withAnimation(.unlessStill()) { copied = nil }
+                    guard copied != nil, (try? await Task.sleep(for: Self.time)) != nil else { return }
+                    withAnimation(.quick) { copied = nil }
                 }
         }
     }
@@ -68,7 +71,7 @@ struct CodeTouches: ViewModifier {
     private func copy(_ index: Int) {
         UIPasteboard.general.string = pieces[index].text
         count += 1
-        copied = index
+        withAnimation(.place) { copied = index }
         AccessibilityNotification.Announcement("Copied").post()
     }
 }
@@ -101,7 +104,8 @@ private struct CodeLayer: View {
                 if let near, let place = places().first(where: { $0.id == near }) { touch(place) }
             #endif
             if let copied, let first = places().first(where: { $0.piece == copied }) {
-                CopiedSign(place: first.frame, width: width)
+                // One for each, or it would glide from one piece to the next.
+                CopiedSign(place: first.frame, width: width).id(copied)
             }
         }
     }
@@ -237,8 +241,18 @@ struct CodeLetters {
 
 /// Says above the code that it's copied, within the text's width.
 private struct CopiedSign: View {
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let place: CGRect
     let width: Double
+
+    /// Out of the code, a little.
+    private var way: AnyTransition {
+        reducesMotion
+            ? .opacity
+            : .asymmetric(
+                insertion: .offset(y: Tempo.step).combined(with: .scale(scale: Tempo.scale)).combined(with: .opacity),
+                removal: .opacity)
+    }
 
     var body: some View {
         let isOnTheRight = place.midX > width / 2
@@ -258,7 +272,7 @@ private struct CopiedSign: View {
             }
             .offset(x: place.minX, y: place.minY)
             .allowsHitTesting(false)
-            .transition(.opacity)
+            .transition(way)
     }
 }
 

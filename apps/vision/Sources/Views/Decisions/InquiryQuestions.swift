@@ -29,7 +29,8 @@ struct InquiryQuestions: View {
                             ChoiceButton(
                                 title: option.title,
                                 isProminent: isSimple ? option.isRecommended : isChosen,
-                                isChosen: isChosen
+                                // One that goes at once waits in its place, without becoming wider.
+                                isChosen: isChosen && !isSimple, isBusy: isChosen && isSimple && isBusy
                             ) { choose(option, for: question) }
                             .accessibilityHint(hint(option))
                             .help(hint(option))

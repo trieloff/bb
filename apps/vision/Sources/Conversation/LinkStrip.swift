@@ -198,9 +198,15 @@ private struct PullActions: View {
     #endif
 
     private enum Outcome {
-        case asking
+        case asking(PullRequestLink.Action)
         case sent(PullRequestLink.Action, waits: Bool)
         case failed(String)
+
+        /// Whether it's over, however it went.
+        var isKnown: Bool { if case .asking = self { false } else { true } }
+        func isAsking(_ action: PullRequestLink.Action) -> Bool {
+            if case .asking(action) = self { true } else { false }
+        }
     }
 
     private var previews: LinkPreviews { conversation.session.links }
@@ -219,23 +225,20 @@ private struct PullActions: View {
                 .foregroundStyle(sign.shade)
             }
             Spacer(minLength: 0)
-            switch outcome {
-            case .asking: ProgressView()
-            case .sent(let action, let waits):
-                Text(waits ? "Asked, after this turn" : "Asked")
-                    .accessibilityLabel("Asked to \(action.rawValue)\(waits ? " after this turn" : "")")
-                    .foregroundStyle(Shade.softWords)
-            case .failed(let reason): Text(reason).foregroundStyle(Shade.alarming)
-            case nil:
-                if previews.wishes?.prActions == true {
-                    ForEach(PullRequestLink.Action.offered(for: sign)) { action in
-                        Button(action.title) { asked = action }
-                            .buttonStyle(AttentionButtonStyle(tone: .plain, height: Self.button))
-                            .accessibilityLabel("\(action.title) \(pull.name)")
-                            .accessibilityIdentifier("\(action.rawValue)-link")
-                    }
+            // While one takes the place of the other, both are there.
+            ZStack(alignment: .trailing) {
+                switch outcome {
+                case .sent(let action, let waits):
+                    Text(waits ? "Asked, after this turn" : "Asked")
+                        .accessibilityLabel("Asked to \(action.rawValue)\(waits ? " after this turn" : "")")
+                        .foregroundStyle(Shade.softWords)
+                        .transition(.opacity)
+                case .failed(let reason): Text(reason).foregroundStyle(Shade.alarming).transition(.opacity)
+                case nil, .asking:
+                    if previews.wishes?.prActions == true { actions.transition(.opacity) }
                 }
             }
+            .animation(.swap, value: outcome?.isKnown == true)
         }
         .font(.footnote)
         .lineLimit(1)
@@ -255,11 +258,28 @@ private struct PullActions: View {
         }
     }
 
+    private var actions: some View {
+        HStack(spacing: 8) {
+            ForEach(PullRequestLink.Action.offered(for: sign)) { action in
+                let isBusy = outcome?.isAsking(action) == true
+                Button { if outcome == nil { asked = action } } label: {
+                    Text(action.title).modifier(Waits(isBusy: isBusy))
+                }
+                .buttonStyle(AttentionButtonStyle(tone: .plain, height: Self.button))
+                .accessibilityLabel("\(action.title) \(pull.name)")
+                .accessibilityIdentifier("\(action.rawValue)-link")
+                .opacity(outcome == nil || isBusy ? 1 : 0.45)
+                .disabled(outcome != nil)
+                .waits(isBusy)
+            }
+        }
+    }
+
     private var spoken: SpokenCard {
         var state = sign?.spoken ?? ""
         var others: [SpokenCard.Other] = []
         switch outcome {
-        case .asking: break
+        case .asking: state = Word.sending
         case .sent(let action, let waits): state = "Asked to \(action.rawValue)\(waits ? " after this turn" : "")"
         case .failed(let reason): state = reason
         case nil:
@@ -275,7 +295,8 @@ private struct PullActions: View {
     }
 
     private func ask(_ action: PullRequestLink.Action) {
-        outcome = .asking
+        guard outcome == nil else { return }
+        outcome = .asking(action)
         Task {
             do {
                 let waits = try await previews.ask(

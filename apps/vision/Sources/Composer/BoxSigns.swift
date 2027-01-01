@@ -37,6 +37,8 @@ struct BoxSigns: View {
                         let rest = Array(news.signs.dropFirst(extent.shown))
                         if !rest.isEmpty { more(rest) }
                     }
+                    // Those beside a number that gets wider make room as it rolls.
+                    .animation(.unlessStill(), value: news.signs.map(\.label))
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -107,7 +109,9 @@ private struct SignFace: View {
     var body: some View {
         HStack(spacing: 4) {
             if let progress { ProgressRing(sign: progress) } else { Image(sign: symbol).signed(in: shade) }
-            if let label { Text(AttributedString(changes: label)).monospacedDigit() }
+            if let label {
+                Text(AttributedString(changes: label)).monospacedDigit().modifier(Rolls(value: Int(label) ?? 0))
+            }
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(Shade.softWords)

@@ -314,13 +314,14 @@ final class InboxFocus {
         if board.desk.undoable?.entryID == entry.id {
             Task { await board.desk.undo() }
         } else if case .card(let itemID) = entry.source {
+            let item = DecisionInbox.Card.Item(id: itemID, kind: .loose, text: entry.text, state: .done)
             Task {
-                let item = DecisionInbox.Card.Item(
-                    id: itemID, kind: .loose, text: entry.text, state: .done)
-                if await board.decide(.act(.reopen, on: item, of: entry.threadID)) {
-                    ticks.removeAll { $0.id == entry.id }
-                    arrange()
+                if await !board.desk.takeOff(entry) {
+                    guard await board.decide(.act(.reopen, on: item, of: entry.threadID)) else { return }
+                    board.desk.reopened(entry.id)
                 }
+                ticks.removeAll { $0.id == entry.id }
+                arrange()
             }
         }
     }
