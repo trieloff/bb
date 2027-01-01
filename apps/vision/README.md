@@ -520,6 +520,12 @@ Push notifications aren't supported: bb sends them to its official app only.
   those to choose from, screenshots on the page for a new thread, and a thread's own picture on its
   card, on Work and behind its bar. One that's clear in places stays flat, as do two to compare,
   which have to lie in the same place, and all that's as small as a sign. They don't move either.
+- **Strips go on in the room**: where a strip of cards gets to the window's edge, the cards beyond it
+  stand beside the window, turned towards the person (`RoomStrip`). They open there, and a pull at
+  them moves the strip. Nothing stands where the list, the details or the tabs are, nor between the
+  main window and a thread's own. The system fades a window that another one reaches into, and it
+  goes by all that an ornament has in it, so there's one only while cards are out, and they have no
+  boxes. With Reduce Motion the strip ends at the window's edge.
 - **What lies behind the glass** is in a `Box`: a RealityKit portal that both eyes see from their
   own angle. `BoxView` makes it once it's nearly in view, over the same thing flat, which shows
   until then. No clip shape cuts a portal's corners, so the card says how round it is

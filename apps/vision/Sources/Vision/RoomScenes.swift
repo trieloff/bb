@@ -8,6 +8,7 @@ struct RoomScenes: Scene {
         // One main window: a second would show the same server and threads.
         Window(Word.app, id: WindowID.main) {
             MainWindow()
+                .strewsStrips(as: .main)
                 .measuresWindow()
                 #if DEBUG
                     .modifier(Rehearsed(isMain: true))
@@ -19,6 +20,7 @@ struct RoomScenes: Scene {
 
         WindowGroup("Thread", id: WindowID.thread, for: ThreadReference.self) { reference in
             ThreadWindow(reference: reference.wrappedValue)
+                .strewsStrips(as: .beside)
                 .measuresWindow()
                 #if DEBUG
                     .modifier(Rehearsed())
@@ -31,6 +33,7 @@ struct RoomScenes: Scene {
 
         WindowGroup("Design", id: WindowID.design, for: RoomKey.self) { _ in
             DesignWindow()
+                .strewsStrips(as: .beside)
                 #if DEBUG
                     .modifier(Rehearsed())
                 #endif
