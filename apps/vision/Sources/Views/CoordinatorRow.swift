@@ -50,7 +50,8 @@ struct CoordinatorRow: View {
                 CoordinatorName(name: name)
                     .font(.headline)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                sign
+                // It's higher than the name beside it, and with a number a little more.
+                sign.frame(height: 0)
             }
             Text(words)
                 .font(.subheadline)
