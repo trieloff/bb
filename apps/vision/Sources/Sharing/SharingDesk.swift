@@ -99,19 +99,23 @@ final class SharingDesk: Identifiable {
 
     // MARK: - What they look like
 
-    private struct Wanted: Encodable { let threadIds: [String]? }
+    private struct Wanted: Encodable { let threadIds: [String] }
     private struct Covers: Decodable { let covers: [Cover] }
+    /// How many the plugin takes at a time.
+    private static let mostAsked = 500
 
     /// Asks for their colours and pictures. A server without them has none to say, and then a
     /// thread has the colour of its name, as in the app.
     func readLooks() async {
         guard phase == .ready, looks == nil else { return }
         let ids = threads.map(\.id)
-        let answer = try? await server.post(
-            "plugins/decisions/rpc/listCovers", JSONEncoder().encode(Wanted(threadIds: nil)))
-        let covers = answer.flatMap { try? PluginAnswer.result(Covers.self, $0) }?.covers ?? []
+        var covers: [Cover] = []
+        for start in stride(from: 0, to: ids.count, by: Self.mostAsked) {
+            let some = Wanted(threadIds: Array(ids[start..<min(start + Self.mostAsked, ids.count)]))
+            let answer = try? await server.post("plugins/decisions/rpc/listCovers", JSONEncoder().encode(some))
+            covers += answer.flatMap { try? PluginAnswer.result(Covers.self, $0) }?.covers ?? []
+        }
         looks = Dictionary(covers.map { ($0.threadId, $0.look) }) { first, _ in first }
-            .filter { ids.contains($0.key) }
     }
 
     /// Nil until it's known.

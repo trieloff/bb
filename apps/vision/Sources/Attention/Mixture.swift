@@ -71,11 +71,17 @@ extension TextureArt {
         [[0.58, 0.98], [0.26, 0.42], [0, 0.12]],
     ]
 
-    private func paint(of index: Int) -> Paint {
+    /// One of its parts over all of it, in the tones it has beside the others.
+    func part(_ index: Int) -> TextureArt {
         var art = self
         art.texture = parts[index].texture
         art.parts = []
         art.reach = Self.reaches[parts.count - 1][index]
+        return art
+    }
+
+    private func paint(of index: Int) -> Paint {
+        let art = part(index)
         if let texture = art.texture, !Texture.first.contains(texture) { return art.pattern() }
         let pixels = art.band(nil, bar: 0)
         let (right, bottom) = (pixels.width - 1, pixels.height - 1)

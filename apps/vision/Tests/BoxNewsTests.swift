@@ -16,9 +16,9 @@ struct BoxNewsTests {
     }
 
     private func names(
-        _ subjects: [BoxNews.Subject], isCrowded: Bool = false, hasWords: Bool = false
+        _ subjects: [BoxNews.Subject], isCrowded: Bool = false, isAsking: Bool = false, hasWords: Bool = false
     ) -> (head: String?, signs: [String]) {
-        let (head, signs) = BoxNews.arrange(subjects, isCrowded: isCrowded, hasWords: hasWords)
+        let (head, signs) = BoxNews.arrange(subjects, isCrowded: isCrowded, isAsking: isAsking, hasWords: hasWords)
         return (head?.name, signs.map(\.name))
     }
 
@@ -39,6 +39,21 @@ struct BoxNewsTests {
         // What only goes on has none, even if there's nothing else.
         let quiet = names([.jobs([]), agents])
         #expect(quiet.head == nil && quiet.signs == ["pill-jobs", "pill-agents"])
+    }
+
+    /// One question at a time. Whatever else needs the person keeps its line.
+    @Test func stepsBackWhileTheAgentAsks() {
+        let entry = Attention.Entry(
+            id: "q", kind: .question, threadID: "t", projectID: "p", title: "Harbor", since: .now, text: "Which teal?")
+        let waits = BoxNews.Subject.entry(entry, count: 6, hasFailed: false)
+        #expect(names([waits, agents]).head == "thread-strip")
+        let asked = names([waits, agents], isAsking: true)
+        #expect(asked.head == nil && asked.signs == ["thread-strip", "pill-agents"])
+        #expect(waits.label == "6")
+        for other in [BoxNews.Subject.talk, .cutOff, notice(isAlert: true)] {
+            let both = names([waits, other], isAsking: true)
+            #expect(both.head == other.name && both.signs == ["thread-strip"])
+        }
     }
 
     @Test func makesRoomForWhatIsWritten() {

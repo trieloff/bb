@@ -174,7 +174,7 @@ struct ThreadHeader: View {
                     chooseAsCover(picture)
                 }
                 if SkyBand.strip == 0 {
-                    upperEdge(width: width, height: height)
+                    upperEdge(width: width, height: height).inFront(3)
                 }
                 if !isWide, let texture = drawing.texture.shown(contrast), texture != .ribs {
                     Textured(
@@ -182,6 +182,7 @@ struct ThreadHeader: View {
                         size: CGSize(width: width, height: TextureArt.footHeight)
                     ) {
                     }
+                    .inFront(3)
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
                 }
@@ -608,7 +609,7 @@ struct CoverPicture: View {
     var body: some View {
         Group {
             if let open {
-                Button { open(image) } label: { picture }.buttonStyle(.plain).lightsUp(in: .rect)
+                Button { open(image) } label: { picture.glowsInFront(in: .rect) }.buttonStyle(.plain)
             } else {
                 picture
             }
@@ -627,6 +628,7 @@ struct CoverPicture: View {
             if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) }
         }
         .frame(width: size.width, height: size.height)
+        .lightbox(image)
         .clipped()
         .contentShape(.rect)
     }

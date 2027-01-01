@@ -14,6 +14,8 @@ struct KeepsEndTests {
         /// What the bar at the top takes, and the tab bar with what's always below it.
         var top = 82.0
         var bar = 83.0
+        /// Here the test says when, as a slow Mac may take longer for a few frames than the app waits.
+        @ObservationIgnored var hasBarsBack = false
     }
 
     private struct Room: View {
@@ -21,7 +23,10 @@ struct KeepsEndTests {
 
         var body: some View {
             List(0..<60, id: \.self) { Text("Row \($0)") }
-                .modifier(KeepsEnd(isCovered: place.isCovered))
+                .modifier(
+                    KeepsEnd(isCovered: place.isCovered) {
+                        while !place.hasBarsBack { try await Task.sleep(for: .milliseconds(20)) }
+                    })
                 .safeAreaPadding(.top, place.top)
                 .safeAreaPadding(.bottom, place.bar)
         }
@@ -63,6 +68,7 @@ struct KeepsEndTests {
         #expect(abs(list.contentOffset.y - before) < 0.5, "It moved as it came back")
 
         // From then on it goes by what's there again.
+        place.hasBarsBack = true
         #expect(await soon {
             place.bar = place.bar == 34 ? 35 : 34
             await frames(2)

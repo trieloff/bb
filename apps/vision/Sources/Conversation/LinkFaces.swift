@@ -97,6 +97,8 @@ struct LinkFace: View {
                     Image(systemName: "globe").font(.largeTitle).fontWeight(.light).foregroundStyle(.tertiary)
                 }
             }
+            .lightbox(picture, from: preview?.isPage == true ? .top : .center)
+            .environment(\.boxCorners, .init(topLeading: GalleryCard.corner, topTrailing: GalleryCard.corner))
             .frame(height: height * Self.pictureShare)
             .clipped()
     }
@@ -419,17 +421,20 @@ struct PostFace: View {
                     .overlay {
                         if let picture {
                             Image(uiImage: picture).resizable().scaledToFill()
-                                .overlay {
-                                    if isVideo {
-                                        Image(systemName: "play.circle.fill")
-                                            .font(.largeTitle)
-                                            .symbolRenderingMode(.palette)
-                                            .foregroundStyle(.white, .black.opacity(0.55))
-                                    }
-                                }
                         } else if isMissing {
                             Image(systemName: post.media == "video" ? "video" : "photo")
                                 .font(.title).fontWeight(.light).foregroundStyle(.tertiary)
+                        }
+                    }
+                    .lightbox(picture)
+                    .boxCorners(9)
+                    .overlay {
+                        if isVideo, picture != nil {
+                            Image(systemName: "play.circle.fill")
+                                .font(.largeTitle)
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, .black.opacity(0.55))
+                                .inFront()
                         }
                     }
                     .clipShape(.rect(cornerRadius: 9))

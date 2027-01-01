@@ -30,13 +30,16 @@ struct ThreadScreen: View {
                 .ignoresSafeArea(.container, edges: floatingRoom == nil ? [] : .horizontal)
                 .accessibilityHidden(look.isOpen)
                 .zIndex(1.2)
-            if let cover { ScreenEdge(colours: SkyColours(hue: cover.hue)).zIndex(0.4) }
+            if let cover {
+                ScreenEdge(colours: SkyColours(hue: cover.hue), hasWater: shell.model.board.water(of: [cover.threadId]) != nil)
+                    .zIndex(0.4)
+            }
             if let cover {
                 // A dialog of the page's lies over this as well.
                 ThreadSky(shell: shell, thread: thread, cover: cover, look: look)
                     .zIndex(look.isOpen ? 3 : isBelowPage ? 0.5 : 1.5)
             }
-            if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
+            if isOnShow { ToastLayer(notices: shell.notices).inFront(Lift.notice).zIndex(2) }
         }
         .background { ThreadGround(threadID: cover?.threadId) }
         .task(id: shell.coversBar) {
@@ -72,6 +75,7 @@ struct ThreadScreen: View {
             // Even hidden, a test finds it.
             .accessibilityIdentifier(needsPage ? "page-in-front" : "page")
             .modifier(PageServices(shell: shell))
+            .inFront(needsPage ? Lift.panel : 0)
         #if os(visionOS)
             view
         #else
@@ -101,6 +105,7 @@ struct ThreadScreen: View {
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
                 MessageBox(shell: shell, place: .thread(thread), outside: sendPlace(in: proxy, column))
+                    .inFront(Lift.box)
                     .padding(.horizontal, column.inset)
                     .padding(.vertical, 8)
                     .fadesWhatIsBehind()
@@ -154,29 +159,63 @@ private struct ScreenEdge: View {
     @Environment(\.floatingRoom) private var floatingRoom
     @Environment(\.barInsets) private var barInsets
     let colours: SkyColours
+    let hasWater: Bool
 
     var body: some View {
         GeometryReader { proxy in
-            EdgeLine(colours: colours)
-                .padding(.top, proxy.safeAreaInsets.top)
-                .padding(.leading, start(proxy.safeAreaInsets.leading))
+            let width = width(in: proxy.size.width)
+            line(width)
+                .padding(.top, top(proxy.safeAreaInsets.top))
+                .padding(.leading, start(proxy.safeAreaInsets.leading, width))
                 .ignoresSafeArea()
         }
         .allowsHitTesting(false)
     }
 
-    /// - Parameter inset: what the window keeps free there, which may only be for its camera.
-    private func start(_ inset: Double) -> Double {
+    /// The picture covers what of it lies under it, but not where the line stands out.
+    private func top(_ inset: Double) -> Double {
         #if os(visionOS)
-            0
-        #elseif targetEnvironment(macCatalyst)
+            SkyBand.end(under: inset, hasWater: hasWater)
+        #else
+            inset
+        #endif
+    }
+
+    private func line(_ width: Double) -> some View {
+        #if os(visionOS)
+            RoundLine(colours: colours, width: width).meetsWindow()
+        #else
+            EdgeLine(colours: colours, width: width)
+        #endif
+    }
+
+    /// Cut where it gets to a round corner of the window.
+    private struct RoundLine: View {
+        @Environment(\.boxCorners) private var corners
+        let colours: SkyColours
+        let width: Double
+
+        var body: some View { EdgeLine(colours: colours, width: width, corners: corners) }
+    }
+
+    /// A list's marks stand beside the words, which begin close to the line on a phone and beside a
+    /// sidebar.
+    private func width(in room: Double) -> Double {
+        let lead = ThreadColumn(in: room, beside: floatingRoom).lead
+        return floatingRoom?.isBeside == true || lead < 2 * ThreadColumn.margin - ThreadEdge.width
+            ? ThreadEdge.inRows : ThreadEdge.width
+    }
+
+    /// - Parameter inset: what the window keeps free there, which may only be for its camera.
+    private func start(_ inset: Double, _ width: Double) -> Double {
+        #if os(visionOS) || targetEnvironment(macCatalyst)
             inset
         #else
             if let floatingRoom {
                 // Between the sidebar and the words, where the numbers of a list may stand.
                 let isBesideList = floatingRoom.isBeside && barInsets.leading == floatingRoom.side
-                let gap = (FloatingRoom.margin - ThreadEdge.width) / 2
-                return isBesideList ? floatingRoom.side - gap - ThreadEdge.width : 0
+                let gap = (FloatingRoom.margin - width) / 2
+                return isBesideList ? floatingRoom.side - gap - width : 0
             }
             let isBesideList = !places.isStacked && places.showsList && places.listPlace != .over
             return isBesideList && inset > ListPlace.leastWidth ? inset : 0
@@ -200,6 +239,7 @@ struct ThreadStage: View {
                 let isShown = one === conversation
                 // In its own colours already, or all of it would be drawn anew as it comes.
                 OwnMessages(shell: shell, conversation: one, hue: (isShown ? cover : own(one))?.hue)
+                    .environment(\.boxDepth, isShown ? 1 : 0)
                     .opacity(isShown ? 1 : 0)
                     .allowsHitTesting(isShown)
                     .accessibilityHidden(!isShown)

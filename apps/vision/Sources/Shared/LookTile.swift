@@ -19,6 +19,8 @@ struct CornerSign: View {
     let side: Double
     /// The thread's colour.
     let own: Shade
+    /// How far before the tile it stands in the room, on Apple Vision Pro.
+    var front = 0.0
 
     /// Nothing shows through it, wherever it is.
     private static let ground = Shade(.white, dark: Color(hex: 0x1C1C1E), glass: Color(hex: 0x2C2D35))
@@ -30,6 +32,9 @@ struct CornerSign: View {
             .signed(in: sign.shade ?? own)
             .frame(width: size, height: size)
             .background(Self.ground, in: .circle)
+            #if os(visionOS)
+                .offset(z: front)
+            #endif
             .offset(x: size * 0.3, y: size * 0.3)
     }
 }

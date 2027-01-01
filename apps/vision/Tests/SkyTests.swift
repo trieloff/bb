@@ -61,24 +61,41 @@ struct SkyTests {
         for scheme in [ColorScheme.light, .dark] {
             for (own, other) in Self.hues.flatMap({ own in stride(from: 0, to: 360, by: 30).map { (own, $0) } }) {
                 let (ink, tint) = (SkyColours(hue: own).ink, SkyColours(hue: other).tint)
-                let contrast = ToneTests.contrast(ink.color(in: scheme), tint.color(in: scheme))
+                let contrast =
+                    scheme == .dark
+                    ? ToneTests.contrast(ink.dark, tint.dark) : ToneTests.contrast(ink.light, tint.light)
                 #expect(contrast >= 4.5, "\(own) on \(other), \(scheme): \(contrast)")
             }
         }
     }
 
-    /// On all that it lies on. With Increase Contrast it's the same.
+    /// As dark as elsewhere, and links in it stay links.
+    @Test("A question is legible on its band in every colour") func isLegibleOnItsBand() {
+        for scheme in [ColorScheme.light, .dark] {
+            func shade(_ shade: Shade) -> Color { scheme == .dark ? shade.dark : shade.light }
+            for hue in Self.hues {
+                let sky = SkyColours(hue: hue)
+                let band = shade(sky.band)
+                #expect(ToneTests.contrast(shade(.words), band) >= 7, "\(hue), \(scheme)")
+                #expect(ToneTests.contrast(shade(sky.accents().inWords), band) >= 4.5, "\(hue), \(scheme)")
+            }
+        }
+    }
+
+    /// On all that it lies on, in light and dark also where this device has glass. With Increase
+    /// Contrast it's the same.
     @Test("The line at a thread's edge is seen in every colour") func isSeenAtTheEdge() {
         for scheme in [ColorScheme.light, .dark] {
+            func shade(_ shade: Shade) -> Color { scheme == .dark ? shade.dark : shade.light }
             let chosen = scheme == .dark ? Color.white.opacity(0.14) : .black.opacity(0.07)
             for hue in Self.hues {
                 let sky = SkyColours(hue: hue)
-                let line = sky.strip.color(in: scheme)
+                let line = shade(sky.strip)
                 let paper: Color = scheme == .dark ? Color(hex: 0x1C1C1E) : .white
                 let lists: Color = scheme == .dark ? .black : Color(hex: 0xF2F2F7)
                 let grounds =
                     [paper, lists].flatMap { [$0, Self.over(chosen, $0)] }
-                    + [sky.ground, sky.glow, sky.letter].map { $0.color(in: scheme) }
+                    + [sky.ground, sky.glow, sky.letter].map(shade)
                 for ground in grounds {
                     let contrast = ToneTests.contrast(line, ground)
                     #expect(contrast >= 3, "\(hue), \(scheme): \(contrast)")

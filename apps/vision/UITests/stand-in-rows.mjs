@@ -25,6 +25,7 @@ const page = `<main style="padding: 20px; display: grid; gap: 14px">
 </main>`;
 
 const BROWSER = "0b8f6a52-3c1d-4e7f-9a20-5d6c7b8e9f01";
+const TOUR = "0b8f6a52-3c1d-4e7f-9a20-5d6c7b8e9f02";
 
 const answers = {
   code: [
@@ -42,6 +43,8 @@ The charts took the longest. Their labels were drawn with a fixed colour, so I m
 One thing is left for you: the icon in the header works in teal, blue and pink, and I'd like you to choose.`,
   page: `Here is how the contrast changed:\n\n\`\`\`inline-vis\n${page}\n\`\`\`\n\nThe whole report is in the thread's folder:\n\n::inline-vis{file=report.md source=thread-storage}`,
   browser: `I open the shop in a browser and try the cart there.\n\n::browser-preview{session="${BROWSER}"}\n\nThe cart keeps its coupons.`,
+  tour: `I go through the shop as a customer would.\n\n::browser-preview{session="${TOUR}"}`,
+  models: `Both as solids:\n\n![The lamp](/demo/pictures/lamp.glb)\n![The crate](/demo/pictures/crate.glb)\n\nThe lid comes next.`,
   compared: `Here is the home page in both themes:
 
 ![Light](/demo/pictures/home-light.png)
@@ -239,22 +242,29 @@ export function detailOf(callId) {
   return row ? { rows: [row], olderCursor: null } : null;
 }
 
+const shop = [
+  { title: "The shop", path: "cart", look: "home-light" },
+  { title: "The shop at night", path: "night", look: "home-dark" },
+  { title: "Beans", path: "beans", look: "home-light" },
+  { title: "Checkout", path: "checkout", look: "home-dark" },
+];
+
 export const browserAnswers = {
   preview: async ({ sessionId, afterSequence }) => {
     if (afterSequence > 0) await setTimeout(1000);
+    const page = (sessionId === TOUR ? shop : shop.slice(0, 1))[afterSequence];
     return {
       session: { id: sessionId, backend: "local", state: "ready" },
-      frame:
-        afterSequence > 0
-          ? null
-          : {
-              sequence: 1,
-              data: pictureAt("/demo/pictures/home-light.png").toString(
-                "base64",
-              ),
-              title: "The shop",
-              url: "https://example.com/cart",
-            },
+      frame: page
+        ? {
+            sequence: afterSequence + 1,
+            data: pictureAt(`/demo/pictures/${page.look}.png`).toString(
+              "base64",
+            ),
+            title: page.title,
+            url: `https://example.com/${page.path}`,
+          }
+        : null,
     };
   },
 };

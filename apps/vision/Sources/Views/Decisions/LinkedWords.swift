@@ -8,19 +8,28 @@ struct LinkedWords: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var needsMoreThanColour
     private let text: String
     private let links: CardLinks?
+    /// What stands on a band, in the colour of words.
+    private let marked: [Range<String.Index>]
+    private let band: Shade
 
-    init(_ text: String, _ links: CardLinks?) { (self.text, self.links) = (text, links) }
+    init(_ text: String, _ links: CardLinks?, marking marked: [Range<String.Index>] = [], in band: Shade = .hollow) {
+        (self.text, self.links, self.marked, self.band) = (text, links, marked, band)
+    }
 
     var body: some View {
         let places = links?.places(in: text) ?? []
-        if places.isEmpty {
+        if places.isEmpty, marked.isEmpty {
             Text(text)
         } else {
             let drawn = drawn(places)
             Text(drawn).overlayPreferenceValue(Text.LayoutKey.self) { layouts in
                 let words = LinkedLayout(
                     text: drawn, links: places.map { (String(text[$0.range]), $0.url) }, layouts: layouts)
-                Color.clear.allowsHitTesting(false).preference(key: LinkedLayouts.self, value: [words])
+                Color.clear.allowsHitTesting(false)
+                    .preference(key: LinkedLayouts.self, value: places.isEmpty ? [] : [words])
+            }
+            .backgroundPreferenceValue(Text.LayoutKey.self) { layouts in
+                if !marked.isEmpty { Bands(text: drawn, layouts: layouts, shade: band) }
             }
         }
     }
@@ -37,7 +46,17 @@ struct LinkedWords: View {
             drawn += link
             end = place.range.upperBound
         }
-        return drawn + AttributedString(text[end...])
+        drawn += AttributedString(text[end...])
+        for (index, range) in marked.enumerated() {
+            let letters = drawn.characters
+            let start = letters.index(letters.startIndex, offsetBy: text.distance(from: text.startIndex, to: range.lowerBound))
+            let end = letters.index(start, offsetBy: text.distance(from: range.lowerBound, to: range.upperBound))
+            drawn[start..<end][MarkIndex.self] = index
+            for run in drawn[start..<end].runs where run.foregroundColor == nil {
+                drawn[run.range].foregroundColor = Shade.words.color(in: colorScheme)
+            }
+        }
+        return drawn
     }
 }
 

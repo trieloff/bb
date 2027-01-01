@@ -24,6 +24,7 @@ final class ThreadCovers {
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
     @ObservationIgnored private let thumbnails = NSCache<NSString, UIImage>()
     @ObservationIgnored private let textures = NSCache<NSString, UIImage>()
+    @ObservationIgnored private let cuts = NSCache<NSString, CutSheets>()
     @ObservationIgnored private let line = DrawingLine()
     /// One of a kind at a time, whoever asks.
     @ObservationIgnored private var reading: [String: Task<UIImage?, Never>] = [:]
@@ -47,6 +48,7 @@ final class ThreadCovers {
         thumbnails.totalCostLimit = 24_000_000
         // What a few threads on a large screen need.
         textures.totalCostLimit = 48_000_000
+        cuts.totalCostLimit = 48_000_000
     }
 
     func attach(_ session: ServerSession?) {
@@ -61,6 +63,7 @@ final class ThreadCovers {
         images.removeAllObjects()
         thumbnails.removeAllObjects()
         textures.removeAllObjects()
+        cuts.removeAllObjects()
         reading.values.forEach { $0.cancel() }
         reading = [:]
         folder = (session?.profile.id).map(Self.folder)
@@ -285,6 +288,25 @@ final class ThreadCovers {
             return image
         }
         return session === self.session ? image : nil
+    }
+
+    /// A drawing as sheets of paper. They wait in the same line, as they take twice as long.
+    func sheets(of art: TextureArt, for sight: DrawingLine.Sight? = nil) async -> Sheets? {
+        let name = "sheets \(art.name)"
+        if let known = cuts.object(forKey: name as NSString) { return known.sheets }
+        nonisolated(unsafe) let cache = cuts
+        _ = await line.draw(name, for: sight) {
+            guard let sheets = await Sheets.cut(art) else { return nil }
+            cache.setObject(CutSheets(sheets), forKey: name as NSString, cost: sheets.cost)
+            return nil
+        }
+        return cuts.object(forKey: name as NSString)?.sheets
+    }
+
+    /// For the cache, which only takes objects.
+    private final class CutSheets {
+        let sheets: Sheets
+        init(_ sheets: Sheets) { self.sheets = sheets }
     }
 
     /// The same if it's there already, to show it at once.

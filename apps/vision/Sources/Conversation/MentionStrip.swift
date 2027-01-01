@@ -49,7 +49,7 @@ private struct MentionCard: View {
                 .padding(.leading, 12)
                 .padding(.trailing, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .edge(ofThread: thread?.id, named: title)
+                .edge(ofThread: thread?.id, named: title, corner: GalleryCard.corner)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

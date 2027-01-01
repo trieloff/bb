@@ -369,6 +369,7 @@ private struct PinButtonCard: View {
                 isSelected: isSelected)
         }
         .buttonStyle(PinButtonStyle())
+        .shutsInCorners()
         .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
         .growsToThread(
             thread.id, isOpen: places.card == thread.id, in: cardSpace, corner: CardOutline.corner(height))

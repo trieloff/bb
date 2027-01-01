@@ -27,6 +27,10 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
 
     /// As it was when the strip came; what it's about may change while it's in view.
     @State private var beganAtEnd: Bool
+    #if os(visionOS)
+        /// The same strip beyond the window's edges.
+        @State private var beyond = RoomStrip()
+    #endif
 
     init(
         items: [Item], alignment: HorizontalAlignment = .leading, isLive: Bool = false, beginsAtEnd: Bool = false,
@@ -141,10 +145,19 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
                         Room(width: width(item)) {
                             if made.contains(item.id) || isSoon(item) || hasVoiceOver && !isOneStop { card(item).speaks(as: item.id) }
                         }
+                        #if os(visionOS)
+                            .inRoomStrip(beyond, item.id)
+                        #endif
                     }
                 }
                 .scrollTargetLayout()
+                #if os(visionOS)
+                    .background { RoomStripReader(strip: beyond, cards: cardsBeyond) }
+                #endif
             }
+            #if os(visionOS)
+                .goesIntoRoom(beyond)
+            #endif
             .scrollTargetBehavior(.viewAligned)
             .onScrollGeometryChange(for: [Item.ID].self) { near($0.visibleRect) } action: { _, near in
                 made.formUnion(near)
@@ -173,11 +186,32 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
                 guard !new.isAtEnd, following.isUnderWay else { return }
                 goToEnd(reader, isAnimated: new.count > old.count && !reducesMotion)
             }
-            .onAppear { if staysAtEnd { following.begin { goToEnd(reader) } } }
+            .onAppear {
+                if staysAtEnd { following.begin { goToEnd(reader) } }
+                #if os(visionOS)
+                    // Not the strip itself, which has this.
+                    beyond.onPull = { [following, atEnd = $isAtEnd] in
+                        following.end()
+                        atEnd.wrappedValue = $0
+                    }
+                #endif
+            }
         }
         .padding(.leading, -column.lead)
         .padding(.trailing, -column.trail)
     }
+
+    #if os(visionOS)
+        private var cardsBeyond: [RoomStrip.Card] {
+            var start = 0.0
+            // With the strip itself in them, it would stay for good: it has the cards.
+            return items.map { [card] item in
+                let own = width(item)
+                defer { start += own + GalleryCard.gap }
+                return .init(id: item.id, start: start, width: own) { AnyView(card(item)) }
+            }
+        }
+    #endif
 
     /// Unless the person has it, or left it elsewhere.
     private func goToEnd(_ reader: ScrollViewProxy, isAnimated: Bool = false) {

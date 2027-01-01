@@ -132,7 +132,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   and its title; the newest unread one goes across, with what it says. A dot is news, and
   an orange or red sign means that it waits for you. At work, the more a thread did since you
   read it, the larger its tile: with lines changed, commits, calls of tools, and a bar for
-  each stretch of that time, as high as it was busy. The numbers need bb-decisions with
+  each stretch of that time, as high as it was busy. Pinned ones are small whatever they did,
+  three to a row on a phone, and say all of it but the commits. The numbers need bb-decisions with
   `listSinceRead`; without it the tiles have only the time. The rows are full however many
   tiles there are (`Model/WallPlan.swift`), and none moves while you look: they're arranged
   anew when you come back to the tab or the app. Hold a tile for its menu; "Select" there turns
@@ -278,7 +279,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   most agents can't open them. They keep their size, but not where they were taken.
 - **What agents ask**: a question, a command or edit to approve or a plan to
   review takes the message box's place until you answer it. Several questions
-  are answered in one go.
+  are answered in one go. What else waits is a sign with its number meanwhile.
 - **Secrets**: when an agent needs a key or a password, a card says what for, and
   a sheet takes it in fields that hide what you enter and can fill it in from
   Passwords. bb puts it into the file the agent named; the agent isn't shown it.
@@ -507,6 +508,45 @@ Push notifications aren't supported: bb sends them to its official app only.
 - **Glass**: the page's backdrop is clear, so the window looks like the
   system's, and always dark, as windows are there. One tint is behind all of it, as text
   on plain glass is hard to read. The sliders turn the glass off.
+
+### Depth
+
+- **Cut paper**: a thread's drawing is up to four sheets of paper, one behind the other, in an
+  opening of the window: on Work, on a coordinator's card, behind the bar and in the open header.
+  In a thumbnail they stand out of the window a little. `Sheets` cuts them where the drawing has
+  its tones and its parts, and `Papercut` hangs them up. With Increase Contrast there's no
+  drawing, and nothing to cut. Nothing in here moves, so Reduce Motion changes nothing.
+- **Lightboxes**: a picture stands at the back of a shallow box, whose four sides have the light of
+  its edges (`Lightbox`, `BoxWalls`). So do the pictures, links and films in a thread and on a card,
+  those to choose from, screenshots on the page for a new thread, and a thread's own picture on its
+  card, on Work and behind its bar. One that's clear in places stays flat, as do two to compare,
+  which have to lie in the same place, and all that's as small as a sign. They don't move either.
+- **Strips go on in the room**: where a strip of cards gets to the window's edge, the cards beyond it
+  stand beside the window, turned towards the person (`RoomStrip`). They open there, and a pull at
+  them moves the strip. Nothing stands where the list, the details or the tabs are, nor between the
+  main window and a thread's own. The system fades a window that another one reaches into, and it
+  goes by all that an ornament has in it, so there's one only while cards are out, and they have no
+  boxes. With Reduce Motion the strip ends at the window's edge.
+- **3D models** step out of their tile (`ModelInBox`): in a thread, in a surface, and among the
+  pictures to choose from. They stand partly before the glass and sway from side to side. It's the
+  same file and the same angle as the still, which shows until the model is there, and stays for one
+  that would only come when asked for, has more than 400,000 triangles, or a colour for each corner.
+  With Reduce Motion the model stands still.
+- **What waits next** in the Inbox stands behind the one to answer in the message box, one further
+  back than the other, each in its thread's colour (`NextBehind`). Once that's answered, they all come
+  a place forward. Choosing another one in the list has it come from there, too. With Reduce Motion
+  it fades in.
+- **What lies behind the glass** is in a `Box`: a RealityKit portal that both eyes see from their
+  own angle. `BoxView` makes it once it's nearly in view, over the same thing flat, which shows
+  until then. No clip shape cuts a portal's corners, so the card says how round it is
+  (`boxCorners`). At the window's edge it's as round as the window (`meetsWindow`).
+- **A box shuts** where nothing would cut it (`boxShare`): a tile or a pinned card in a round corner
+  of the window (`shutsInCorners`), and a strip's card where the list or the details begin. It gets
+  flat on the way there, and the same thing flat shows. What lies on it comes back to the glass.
+- **What lies on it** has to stand before it in the room (`inFront`), as the opening is a hair
+  before the glass: words and signs on a card, and over the messages the box to write in, the
+  header, the line in a thread's colour and whatever else (`Lift`). Without that it's there, but
+  behind the box.
 
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.
@@ -1646,6 +1686,10 @@ as the window.
 - The card begins as only its name, as most in a thread are of browsers long gone. With the first
   picture it gets its height and keeps that. The last picture stays, paler, once the browser is
   gone, for as long as the app has it (`BrowserFeeds`).
+- On Apple Vision Pro the page stands a little before the glass, in an opening of the window. The
+  last three the agent was on are behind it, each further back and darker (`BrowserTunnel`). A new
+  one comes from the front while the others go back; with Reduce Motion it fades in, and they're
+  there at once. Elsewhere the feed doesn't keep them.
 
 ## Surfaces that calculate
 
@@ -1720,8 +1764,8 @@ the a2ui plugin's, in its `spec/README.md`.
 - What stands for one thread has a line in its colour at the leading edge (`ThreadEdge`): the
   thread's own screen, rows (`rowEdge`), its card in a message, what another thread wrote, the Live
   Activity and the widgets. It says which thread, never how that stands, so it's the same for each
-  state. Decision cards have none, nor has what is the thread's picture already: tiles and pinned
-  cards.
+  state. Decision cards and the to-dos between them have none, nor has what is the thread's picture
+  already: tiles and pinned cards.
 - The suggested answer to a question is in the colours of the thread that asks, everywhere it
   can be given (`Entry.asker`).
 - Widgets, the Lock Screen, the watch and CarPlay know nothing of the app's covers. The queue
@@ -1913,6 +1957,18 @@ says which files that takes and where their names have to be. They're `FiraCodeN
 release 3.5.1; its other weights aren't in the app. Web pages get small ones of their own,
 which `Scripts/page-fonts.sh` makes. Tests print a widget, the Live Activity and a watch
 face and read which fonts are in them (`Tests/PrintedFonts.swift`).
+
+## Sizes and distances
+
+Inbox, Work, Projects, Talk and the question in a thread keep to these. What changes elsewhere can
+follow, but nothing is changed for that alone.
+
+- **Distances**: 4, 8, 12, 16, 24 and 32 points. 4 and 8 within what belongs together, 12 and 16
+  around it, 24 and 32 between groups. A screen has a margin of 16, a thread 20 for the marks of its
+  lists. One to three points more or less are corrections by eye.
+- **Text**: the system's Large Title for a tab's name, Title for the one thing that's asked, Title 3
+  for the headings of groups, Headline and Body for names and what's read, Subheadline for second
+  lines, and Footnote for figures. Regular and bold, nothing between.
 
 ## Words
 

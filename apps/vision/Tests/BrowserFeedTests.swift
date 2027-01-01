@@ -35,13 +35,15 @@ struct BrowserFeedTests {
         #"{"ok":true,"result":{"session":{"id":"one","state":"\#(state)","backend":"local"},"frame":\#(frame)}}"#
     }
 
-    private static func frame(_ sequence: Int, width: Double, title: String = "The shop") -> String {
+    private static func frame(
+        _ sequence: Int, width: Double, title: String = "The shop", path: String = "cart"
+    ) -> String {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let picture = UIGraphicsImageRenderer(size: CGSize(width: width, height: 20), format: format)
             .jpegData(withCompressionQuality: 0.5) { $0.fill(CGRect(x: 0, y: 0, width: width, height: 20)) }
         return answer(
-            frame: #"{"sequence":\#(sequence),"mimeType":"image/jpeg","data":"\#(picture.base64EncodedString())","width":1280,"height":720,"title":"\#(title)","url":"https://example.com/cart"}"#)
+            frame: #"{"sequence":\#(sequence),"mimeType":"image/jpeg","data":"\#(picture.base64EncodedString())","width":1280,"height":720,"title":"\#(title)","url":"https://example.com/\#(path)"}"#)
     }
 
     private func follow(_ feed: BrowserFeed, _ plugin: Plugin, _ size: BrowserFeed.Size = .thumbnail) async {
@@ -63,6 +65,17 @@ struct BrowserFeedTests {
         // One that's gone doesn't come back.
         await follow(feed, plugin)
         #expect(plugin.asked.count == 4)
+    }
+
+    @Test func keepsThePagesBefore() async {
+        let pages = ["", "list", "list#end", "list?page=2", "item", "cart", "list?page=2"]
+        let plugin = Plugin(pages.enumerated().map { .success(Self.frame($0.offset + 1, width: 40, path: $0.element)) })
+        let feed = BrowserFeed(Self.place, memory: 3)
+        await follow(feed, plugin)
+        #expect(feed.frame?.url == "https://example.com/list?page=2")
+        // Of one page the last picture, and none of the one that's on show.
+        #expect(feed.earlier.map(\.url) == ["cart", "item", "list#end"].map { "https://example.com/\($0)" })
+        #expect(feed.earlier.map(\.sequence) == [6, 5, 3])
     }
 
     @Test func givesUpUntilSomebodyLooksAgain() async {

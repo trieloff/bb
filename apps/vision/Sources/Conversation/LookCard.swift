@@ -166,6 +166,7 @@ struct LookColumns<Picture: View, Words: View>: View {
                 .frame(width: Self.side * min(max(scale, 1), 1.25))
                 .frame(maxHeight: .infinity)
                 .clipped()
+                .environment(\.boxCorners, .init(topLeading: GalleryCard.corner, bottomLeading: GalleryCard.corner))
             VStack(alignment: .leading, spacing: 4) { words }
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, 12)

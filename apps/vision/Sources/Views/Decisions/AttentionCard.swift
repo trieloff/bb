@@ -3,6 +3,8 @@ import SwiftUI
 /// What waits, as one card: sign and name, what, what's at stake, and the water.
 /// The answers stand below it. Its links open with `opensLinks` around it.
 struct AttentionCard: View {
+    @Environment(AppModel.self) private var model
+
     enum Size {
         /// For the inbox on a phone.
         case regular
@@ -10,6 +12,8 @@ struct AttentionCard: View {
         case large
         /// For a strip or a menu: no water.
         case compact
+        /// For a talk on the flat half of a folded iPhone Duo, where there's little height.
+        case low
     }
 
     let stop: Attention.Stop
@@ -26,12 +30,16 @@ struct AttentionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: isLow ? 4 : 8) {
                 header
                 if let title = stop.title {
-                    LinkedWords(title, stop.links)
-                        .font(titleFont)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let band {
+                        AskedText(title, stop.links ?? CardLinks(), band: band)
+                    } else {
+                        LinkedWords(title, stop.links)
+                            .font(size == .compact ? .title3.bold() : .title2.bold())
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 if case .one(let entry) = stop {
                     if entry.kind == .approval, let command = entry.detail {
@@ -51,12 +59,12 @@ struct AttentionCard: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 13)
+            .padding(.top, isLow ? 13 : 16)
             .accessibilityElement(children: .combine)
             if size != .compact, let water {
-                WaterPiece(part: water).frame(height: size == .large ? 64 : 48).padding(.top, 6)
+                WaterPiece(part: water).frame(height: waterHeight).padding(.top, isLow ? 6 : 8)
             } else {
-                Color.clear.frame(height: 14)
+                Color.clear.frame(height: isLow ? 14 : 16)
             }
         }
         .foregroundStyle(tone.words)
@@ -65,12 +73,20 @@ struct AttentionCard: View {
         .clipShape(.rect(cornerRadius: 22, style: .continuous))
     }
 
-    private var titleFont: Font {
-        switch size {
-        case .regular: .title2.bold()
-        case .large: .title.bold()
-        case .compact: .title3.bold()
-        }
+    private var isLow: Bool { size == .low }
+
+    /// What there is to look at needs the room more than the water does.
+    private var waterHeight: Double {
+        if isLow { return 48 }
+        guard size == .large, case .one(let entry) = stop else { return 32 }
+        return entry.hasPictures || entry.questionPictures != nil ? 32 : 64
+    }
+
+    /// For the question, in the colour of the thread whose name it has. Nil where there's only room
+    /// for all of it in one size.
+    private var band: Shade? {
+        guard size == .regular || size == .large, let id = stop.paceID else { return nil }
+        return SkyColours(hue: model.board.cover(of: id, named: stop.name).hue).band
     }
 
     private var header: some View {
@@ -99,7 +115,7 @@ struct AttentionCard: View {
                     .fixedSize()
             }
         }
-        .font(.headline)
+        .font(isLow ? .headline : .subheadline.bold())
     }
 }
 
@@ -121,19 +137,18 @@ struct StopTile: View {
 /// One of the things that wait, small, to go to it.
 struct AttentionChip: View {
     let stop: Attention.Stop
-    var water: WaterPart?
     var isSelected = false
 
-    static let height = 74.0
+    static let height = 56.0
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             // Beside both lines, for the sign at its corner to cover neither.
-            HStack(spacing: 11) {
+            HStack(spacing: 12) {
                 StopTile(stop: stop, side: 32)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(stop.label).bold().frame(maxWidth: 150, alignment: .leading)
+                    Text(stop.label).bold(isSelected).frame(maxWidth: 150, alignment: .leading)
                     TimelineView(.everyMinute) { time in
                         let brief = stop.brief(at: time.date)
                         Text(brief)
@@ -148,17 +163,14 @@ struct AttentionChip: View {
             Spacer(minLength: 0)
         }
         .font(.body)
-        // Two lines and the drawing are all there's room for.
+        // Two lines are all there's room for.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .lineLimit(1)
         .foregroundStyle(Shade.words)
-        .padding(.horizontal, 11)
-        .padding(.top, 8)
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
         .frame(minWidth: 96, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
         .fixedSize(horizontal: true, vertical: false)
-        .background(alignment: .bottom) {
-            if let water { WaterPiece(part: water).frame(height: 22) }
-        }
         .background(Shade.paper)
         .clipShape(shape)
         .overlay { if isSelected { shape.strokeBorder(Shade.link, lineWidth: 2) } }
@@ -171,11 +183,10 @@ struct AttentionChip: View {
 /// The coordinators that want nothing, all in one chip at the end.
 struct OthersChip: View {
     let paces: [Pace]
-    let water: WaterPart?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(paces.count == 1 ? "1 other" : "\(paces.count) others").bold()
+            Text(paces.count == 1 ? "1 other" : "\(paces.count) others")
             Text(Word.atWork(paces.count { $0.state == .working })).foregroundStyle(Shade.softWords)
             Spacer(minLength: 0)
         }
@@ -183,12 +194,9 @@ struct OthersChip: View {
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .lineLimit(1)
         .foregroundStyle(Shade.words)
-        .padding(.horizontal, 11)
-        .padding(.top, 8)
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
         .frame(width: 140, height: AttentionChip.height, alignment: .leading)
-        .background(alignment: .bottom) {
-            if let water { WaterPiece(part: water).frame(height: 24) }
-        }
         .background(Shade.paper)
         .clipShape(.rect(cornerRadius: 16, style: .continuous))
         .contentShape(.rect(cornerRadius: 16, style: .continuous))

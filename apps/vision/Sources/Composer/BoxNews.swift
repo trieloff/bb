@@ -74,11 +74,13 @@ struct BoxNews {
 
     /// - Parameters:
     ///   - isCrowded: whether the person writes where there's little room.
+    ///   - isAsking: whether the agent asks something in the box's place, which is the one thing to
+    ///     answer then.
     ///   - hasWords: whether something is written there.
     ///   - known: what waited for an answer here, to know which one to take back.
     ///   - lifted: a notice the person wants to read.
     init(
-        _ shell: WebShell, at place: MessageBox.Place, isCrowded: Bool, hasWords: Bool,
+        _ shell: WebShell, at place: MessageBox.Place, isCrowded: Bool, isAsking: Bool, hasWords: Bool,
         known: Set<Attention.Entry.ID>, lifted: PageNotices.Notice.ID?
     ) {
         self.shell = shell
@@ -117,13 +119,13 @@ struct BoxNews {
             subjects.insert(subjects.remove(at: index), at: 0)
         }
         if place != .newThread { subjects += shell.background }
-        (head, signs) = Self.arrange(subjects, isCrowded: isCrowded, hasWords: hasWords)
+        (head, signs) = Self.arrange(subjects, isCrowded: isCrowded, isAsking: isAsking, hasWords: hasWords)
     }
 
     static func arrange(
-        _ subjects: [Subject], isCrowded: Bool, hasWords: Bool
+        _ subjects: [Subject], isCrowded: Bool, isAsking: Bool = false, hasWords: Bool
     ) -> (head: Subject?, signs: [Subject]) {
-        let place = subjects.firstIndex { $0.canLead(isCrowded: isCrowded) }
+        let place = subjects.firstIndex { $0.canLead(isCrowded: isCrowded) && !(isAsking && $0.onlyWaits) }
         var signs = subjects
         let head = place.map { signs.remove(at: $0) }
         // What is being written needs the room.
@@ -142,6 +144,9 @@ extension BoxNews.Subject {
         }
     }
 
+    /// Whether it's what waits, with all there is to answer.
+    var isUnfolded: Bool { if case .panel = self { true } else { false } }
+
     /// Whether it's worth a line of its own, if nothing before it has that.
     fileprivate func canLead(isCrowded: Bool) -> Bool {
         switch self {
@@ -149,6 +154,14 @@ extension BoxNews.Subject {
         case .panel, .undo, .cutOff, .entry, .asleep, .card: !isCrowded
         case .notice(let notice): !isCrowded || notice.isAlert == true && !notice.isShort
         case .queue, .jobs, .agents: false
+        }
+    }
+
+    /// Whether it's something else to answer, which nobody unfolded.
+    fileprivate var onlyWaits: Bool {
+        switch self {
+        case .entry, .card: true
+        default: false
         }
     }
 
