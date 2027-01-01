@@ -20,6 +20,8 @@ final class Conversation {
     final class Entry: Identifiable {
         nonisolated let id: String
         fileprivate(set) var row: TimelineRow
+        /// The pages it leads to without a card, as the one before shows them.
+        fileprivate(set) var repeatedPages: Set<URL> = []
 
         fileprivate init(_ row: TimelineRow) {
             id = row.id
@@ -185,6 +187,10 @@ final class Conversation {
     @ObservationIgnored private var preparing: Task<Bool, Never>?
     /// What the cards of calls said last, for those made again to say it at once.
     @ObservationIgnored private var contents: [AgentCall.ID: Said] = [:]
+    @ObservationIgnored private var cards = RepeatedCards()
+    @ObservationIgnored private var cardWishes: LinkPreviews.Wishes?
+    /// Whether to hear of what becomes known of links.
+    @ObservationIgnored private var hearsOfLinks = false
     /// Whether to look again if its place is still there.
     @ObservationIgnored private var doubtsPlace = true
     @ObservationIgnored private var knowsPlugins = false
@@ -594,6 +600,7 @@ final class Conversation {
             }
         }
         if let order = update.order { entries = order.compactMap { known[$0] } }
+        sortCards(after: update.rows, hasOrder: update.order != nil)
         sumUp(update)
         growth = isOpening ? .inside : .atEnd
         if working != update.working { working = update.working }
@@ -631,6 +638,60 @@ final class Conversation {
         if pieces != showpieces { showpieces = pieces }
         let traces = found.reduce(into: ServerTraces()) { $0.add($1.traces) }
         if traces != serverTraces { serverTraces = traces }
+    }
+
+    // MARK: - The same card again
+
+    /// The entries in view, where no card may come or go.
+    @ObservationIgnored var visible: () -> Set<Entry.ID> = { [] }
+    /// Told of the entries that have other cards now.
+    @ObservationIgnored var onCards: (Set<Entry.ID>) -> Void = { _ in }
+    /// Those that keep theirs only as they're in view.
+    var heldCards: Set<Entry.ID> { cards.held }
+
+    private func sortCards(after rows: [TimelineRow], hasOrder: Bool) {
+        hearOfLinks()
+        let isNew = cardWishes != session.links.wishes
+        cardWishes = session.links.wishes
+        let isChanged = cards.take(isNew ? entries.map(\.row) : rows) {
+            session.links.cards(for: $0, on: session.profile.serverURL)
+        }
+        if isChanged || hasOrder { sortCards() }
+    }
+
+    /// Has each page show once among cards that follow each other.
+    func sortCards() {
+        let answers = session.links.answers
+        let known = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        let sorted = cards.sort(
+            entries.map(\.id), isPlain: { answers[$0] == LinkPreviews.Answer.none },
+            repeated: { known[$0]?.repeatedPages ?? [] }, visible: visible)
+        var changed: Set<Entry.ID> = []
+        for entry in entries where entry.repeatedPages != sorted[entry.id] ?? [] {
+            entry.repeatedPages = sorted[entry.id] ?? []
+            changed.insert(entry.id)
+        }
+        if !changed.isEmpty { onCards(changed) }
+    }
+
+    /// A call's own card shows a page as large as a link's does.
+    func note(_ page: URL, of call: AgentCall) {
+        if cards.take(page, of: call.id) { sortCards() }
+    }
+
+    private func hearOfLinks() {
+        guard !hearsOfLinks else { return }
+        hearsOfLinks = true
+        let links = session.links
+        withObservationTracking {
+            _ = (links.answers, links.wishes)
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.hearsOfLinks = false
+                self.sortCards(after: [], hasOrder: true)
+            }
+        }
     }
 
     private func noticeSent() {

@@ -100,6 +100,9 @@ struct GitHubLook: View {
                 await previews.load(url, conversation.session)
             }
         }
+        .onChange(of: isOne ? subjects.first?.url : nil, initial: true) { _, url in
+            if let url { conversation.note(url, of: call) }
+        }
         .task(id: avatar) {
             guard let avatar else { return }
             face = await previews.image(avatar, fitting: 34 * displayScale, conversation.session)

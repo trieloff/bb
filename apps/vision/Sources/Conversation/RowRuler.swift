@@ -22,7 +22,7 @@ final class RowRuler {
 
     let setting: Setting
     /// Whether there are cards below a message for the pages it leads to.
-    var hasCards: (MessageText) -> Bool = { _ in false }
+    var hasCards: (MessageText, _ leavingOut: Set<URL>) -> Bool = { _, _ in false }
     private let fonts: Fonts
 
     init(_ setting: Setting) {
@@ -32,7 +32,8 @@ final class RowRuler {
 
     // MARK: - Entries
 
-    func height(of row: TimelineRow) -> Double {
+    /// - Parameter repeated: the pages it leads to without a card.
+    func height(of row: TimelineRow, repeated: Set<URL> = []) -> Double {
         switch row {
         case .message(let message):
             let words = height(
@@ -40,7 +41,7 @@ final class RowRuler {
             return stack([
                 attachments(message.attachments),
                 message.text.source.isEmpty ? 0 : Self.folded(words, most: 320) + 22,
-                cards(message.text),
+                cards(message.text, repeated),
                 message.label == nil ? 0 : fonts.caption.line,
             ], 8)
         case .answer(let answer):
@@ -51,14 +52,14 @@ final class RowRuler {
                 isLive ? 0 : players(answer.text.linkedRecordings),
                 attachments(answer.attachments),
                 answer.threads?.isEmpty == false ? 60 * fonts.cardScale : 0,
-                isLive ? 0 : cards(answer.text),
+                isLive ? 0 : cards(answer.text, repeated),
             ], Rhythm.part)
         case .notice(let notice) where notice.isLetter:
             let width = setting.width - 2 * GalleryCard.margin
             let words = height(of: notice.text, in: width, fonts.small, isNarrow: true)
             let letter = Reach.hand + 12
                 + stack([Self.folded(words, most: 170), attachments(notice.attachments)], 8)
-            return stack([letter, cards(notice.text)], GalleryCard.gap)
+            return stack([letter, cards(notice.text, repeated)], GalleryCard.gap)
         case .notice(let notice):
             guard notice.isOpen else { return TitleLine.height }
             return TitleLine.height + 8 + height(of: notice.text, in: setting.width - 14, fonts.small, isNarrow: true)
@@ -88,8 +89,8 @@ final class RowRuler {
         height > most * 1.25 ? most + 34 : height
     }
 
-    private func cards(_ text: MessageText) -> Double {
-        !text.links.isEmpty && hasCards(text) ? LinkCard.height(fonts.smallScale) : 0
+    private func cards(_ text: MessageText, _ repeated: Set<URL>) -> Double {
+        !text.links.isEmpty && hasCards(text, repeated) ? LinkCard.height(fonts.smallScale) : 0
     }
 
     private func attachments(_ all: TimelineAttachments) -> Double {

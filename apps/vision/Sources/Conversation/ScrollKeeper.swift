@@ -204,6 +204,8 @@ final class ScrollKeeper {
         self.scroll = scroll
         guard let scroll else { return }
         sight.conversation?.whereabouts = { [weak self] in self?.whereabouts }
+        sight.conversation?.visible = { [weak self] in self?.sight.visible ?? [] }
+        sight.conversation?.onCards = { [weak self] in self?.sight.guessAgain($0) }
         sight.onGrowthAbove = { [weak self] in self?.place?.setNeedsLayout() }
         observations = [
             scroll.observe(\.contentSize, options: [.old, .new]) { [weak self] scroll, change in

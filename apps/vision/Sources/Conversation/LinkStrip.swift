@@ -6,6 +6,7 @@ struct LinkStrip: View {
     @Environment(Conversation.self) private var conversation
     @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
     @Environment(\.threadColumn) private var column
+    @Environment(\.repeatedPages) private var repeated
     private let letters: [Notice]
     private let texts: [MessageText]
     private let alignment: HorizontalAlignment
@@ -44,7 +45,7 @@ struct LinkStrip: View {
         return texts.enumerated().flatMap { index, text in
             let pages = previews.cards(for: text, on: conversation.session.profile.serverURL)
                 .filter { previews.answers[$0] != LinkPreviews.Answer.none || plain.contains($0) }
-                .filter { known.insert($0).inserted }
+                .filter { !repeated.contains($0) && known.insert($0).inserted }
             return (letters.isEmpty ? [] : [.letter(letters[index])]) + pages.map(Card.page)
         }
     }
