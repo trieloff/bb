@@ -457,7 +457,7 @@ extension MessageText {
 extension MessageText.Block {
     fileprivate var canStandApart: Bool {
         switch self {
-        case .page, .unfinishedPage, .surface, .unfinishedSurface: false
+        case .page, .unfinishedPage, .surface, .unfinishedSurface, .browser: false
         case .quote(let blocks): blocks.allSatisfy(\.canStandApart)
         case .list(let items): items.allSatisfy { $0.blocks.allSatisfy(\.canStandApart) }
         default: true
