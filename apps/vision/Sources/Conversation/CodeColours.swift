@@ -98,28 +98,31 @@ actor CodeReader {
 extension CodeRun.Kind {
     var color: Color? { Self.colors[self] }
 
+    /// For a ground that's always dark, as a terminal's is.
+    var dark: UInt32? { shades?.dark }
+
     /// Made once, however much code there is.
     private static let colors = Dictionary(
-        uniqueKeysWithValues: allCases.compactMap { kind in kind.shade.map { (kind, $0) } })
+        uniqueKeysWithValues: allCases.compactMap { kind in kind.shades.map { (kind, color($0.light, $0.dark)) } })
 
     /// GitHub's, which one knows and can read on either ground.
-    private var shade: Color? {
+    private var shades: (light: UInt32, dark: UInt32)? {
         switch self {
         case .plain: nil
-        case .keyword: Self.color(0xCF222E, 0xFF7B72)
-        case .string: Self.color(0x0A3069, 0xA5D6FF)
+        case .keyword: (0xCF222E, 0xFF7B72)
+        case .string: (0x0A3069, 0xA5D6FF)
         case .comment:
             // The glass of Apple Vision Pro is lighter than GitHub's ground.
             #if os(visionOS)
-                Color(hex: 0xC3C9D1)
+                (0xC3C9D1, 0xC3C9D1)
             #else
-                Self.color(0x59636E, 0x9198A1)
+                (0x59636E, 0x9198A1)
             #endif
-        case .value, .attribute: Self.color(0x0550AE, 0x79C0FF)
-        case .name: Self.color(0x8250DF, 0xD2A8FF)
-        case .type: Self.color(0x953800, 0xFFA657)
-        case .tag, .added: Self.color(0x116329, 0x7EE787)
-        case .removed: Self.color(0x82071E, 0xFFA198)
+        case .value, .attribute: (0x0550AE, 0x79C0FF)
+        case .name: (0x8250DF, 0xD2A8FF)
+        case .type: (0x953800, 0xFFA657)
+        case .tag, .added: (0x116329, 0x7EE787)
+        case .removed: (0x82071E, 0xFFA198)
         }
     }
 
@@ -131,20 +134,28 @@ extension CodeRun.Kind {
 
 extension String {
     /// More than this in one piece is for no one to read.
-    private static let mostColoured = 20_000
+    static let mostColoured = 20_000
 
     /// With its pieces in their colours, as far as they're known.
     func coloured(_ runs: [CodeRun]) -> AttributedString {
         guard !runs.isEmpty, utf16.count <= Self.mostColoured else { return AttributedString(self) }
-        var result = AttributedString()
+        return pieces(runs).reduce(into: AttributedString()) { result, piece in
+            var part = AttributedString(piece.text)
+            part.foregroundColor = piece.kind.color
+            result += part
+        }
+    }
+
+    /// What comes after the last run is plain.
+    func pieces(_ runs: [CodeRun]) -> [(text: Substring, kind: CodeRun.Kind)] {
+        var pieces: [(text: Substring, kind: CodeRun.Kind)] = []
         var start = startIndex
         for run in runs where start < endIndex {
             guard let end = utf16.index(start, offsetBy: run.length, limitedBy: endIndex) else { break }
-            var piece = AttributedString(self[start..<end])
-            piece.foregroundColor = run.kind.color
-            result += piece
+            pieces.append((self[start..<end], run.kind))
             start = end
         }
-        return result + AttributedString(self[start...])
+        if start < endIndex { pieces.append((self[start...], .plain)) }
+        return pieces
     }
 }

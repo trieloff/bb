@@ -123,7 +123,7 @@ struct InboxPanel: View {
     private func step(_ title: String, _ symbol: String, to index: Int) -> some View {
         Button(title, systemImage: symbol) {
             guard let thread = shell.thread, entries.indices.contains(index) else { return }
-            withAnimation(reducesMotion ? nil : .snappy) {
+            withAnimation(reducesMotion ? nil : .place) {
                 focus.turn(to: entries[index], in: thread.threadID)
             }
         }
@@ -132,7 +132,7 @@ struct InboxPanel: View {
         .opacity(entries.indices.contains(index) ? 1 : 0.35)
     }
 
-    private func fold() { withAnimation(reducesMotion ? nil : .snappy) { focus.fold() } }
+    private func fold() { withAnimation(reducesMotion ? nil : .place) { focus.fold() } }
 
     @ViewBuilder
     private var words: some View {

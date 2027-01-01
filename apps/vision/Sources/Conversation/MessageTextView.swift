@@ -53,7 +53,7 @@ struct MarkdownDocument: View {
                 guard let name else { return }
                 heading = nil
                 guard let place = text.place(of: name) else { return }
-                withAnimation(.unlessStill()) { scroll.scrollTo(place, anchor: .top) }
+                withAnimation(.unlessStill(.large)) { scroll.scrollTo(place, anchor: .top) }
             }
         }
         .environment(\.threadColumn, column)
@@ -157,6 +157,8 @@ private struct MessageBlock: View {
             DiagramInMessage(dot: dot)
         case .unfinishedDiagram(let dot):
             DiagramBeingWritten(dot: dot)
+        case .browser(let session):
+            BrowserInMessage(session: session)
         case .rule:
             Divider().padding(.vertical, 4)
         }

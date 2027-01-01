@@ -23,7 +23,7 @@ struct ComesIn: ViewModifier {
             .opacity(isThere ? 1 : Self.faint)
             .onAppear {
                 guard !isThere else { return }
-                withAnimation(reducesMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.25)) { isThere = true }
+                withAnimation(reducesMotion ? .swap : .place) { isThere = true }
             }
     }
 }

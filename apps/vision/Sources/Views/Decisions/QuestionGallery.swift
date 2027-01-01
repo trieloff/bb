@@ -156,7 +156,7 @@ struct PicturePlace: View {
                     Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Shade.softWords)
                         .accessibilityLabel("Picture unavailable")
                 } else {
-                    ProgressView()
+                    PatientProgress()
                 }
             }
     }

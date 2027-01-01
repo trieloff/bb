@@ -42,7 +42,7 @@ struct WaitingPile: View {
                         Text(model.board.told(words)).learnsNames(in: words)
                     }
                 } else {
-                    Text(top.text ?? top.title)
+                    UnsentText(words: top.text ?? top.title)
                 }
             }
             .lineLimit(4)

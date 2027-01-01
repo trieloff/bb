@@ -149,7 +149,7 @@ private struct EndTalkStyle: ButtonStyle {
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
             .background(Shade.hangUp, in: .capsule)
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .givesWay(configuration.isPressed)
             .contentShape(.rect.inset(by: -4))
             .lightsUp(in: .capsule)
     }

@@ -32,6 +32,7 @@ struct PageMenuTests {
     private let inbox = Inbox()
     private let webView: WKWebView
     private let staged: Staged
+    private let turn: PageTurn
 
     /// The page opens menus with `openMenu(items, trigger)` and records clicks.
     private static let page = """
@@ -165,6 +166,7 @@ struct PageMenuTests {
         """
 
     init() async throws {
+        turn = await PageTurn()
         let source = try #require(Bundle.main.url(forResource: "menus", withExtension: "js"))
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(inbox, name: WebShell.menuHandlerName)

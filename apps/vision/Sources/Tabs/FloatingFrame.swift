@@ -70,7 +70,7 @@
                         // It would show around the edges.
                         .opacity(isMaximized ? 0 : 1)
                         .accessibilityHidden(isMaximized)
-                    if !room.isBeside, showsList || showsDetails { veil }
+                    if !room.isBeside, showsList || showsDetails { SidebarVeil(close: places.uncoverThread) }
                     FloatingCard(edge: .leading, isShown: showsList, isCovered: isMaximized) { lists }
                     FloatingCard(
                         edge: .trailing, isShown: showsDetails,
@@ -79,8 +79,8 @@
                     ) { details }
                 }
                 .background { Ground() }
-                .animation(.unlessStill(.snappy), value: showsList)
-                .animation(.unlessStill(.snappy), value: showsDetails)
+                .animation(.unlessStill(.large), value: showsList)
+                .animation(.unlessStill(.large), value: showsDetails)
                 .environment(\.floatingRoom, room)
                 .onChange(of: room, initial: true) { _, room in
                     places.floatSidebars(beside: room.isBeside)
@@ -96,19 +96,6 @@
             showsDetails && places.thread.map { shell.side.room(for: $0).isMaximized } == true
         }
 
-        /// Closes what lies over the thread with a tap beside it.
-        private var veil: some View {
-            Rectangle().fill(.black.opacity(0.16)).ignoresSafeArea()
-                .contentShape(.rect)
-                .onTapGesture { places.uncoverThread() }
-                .accessibilityElement()
-                .accessibilityLabel("Close sidebar")
-                .accessibilityAddTraits(.isButton)
-                // Its middle may be under a sidebar.
-                .accessibilityAction { places.uncoverThread() }
-                .transition(.opacity)
-        }
-
         @ViewBuilder
         private var details: some View {
             if let thread = places.thread { RightSidebar(shell: shell, thread: thread) } else { Color.clear }
@@ -119,13 +106,32 @@
         init(shell: WebShell, tab: AppTab) { self.init(shell: shell, tab: tab) { EmptyView() } }
     }
 
+    /// Closes what lies over the thread with a tap beside it.
+    struct SidebarVeil: View {
+        let close: () -> Void
+
+        var body: some View {
+            Rectangle().fill(.black.opacity(0.16)).ignoresSafeArea()
+                .contentShape(.rect)
+                .onTapGesture(perform: close)
+                .accessibilityElement()
+                .accessibilityLabel("Close sidebar")
+                .accessibilityAddTraits(.isButton)
+                // Its middle may be under a sidebar.
+                .accessibilityAction(.default, close)
+                .transition(.opacity)
+        }
+    }
+
     /// One sidebar. Out of sight it's kept as it was.
-    private struct FloatingCard<Content: View>: View {
+    struct FloatingCard<Content: View>: View {
         let edge: HorizontalEdge
         let isShown: Bool
         /// Whether the other one is over it.
         var isCovered = false
         var width = FloatingRoom.sidebar
+        /// Where it goes on to the edge of the window.
+        var edges = Self.edges
         @ViewBuilder let content: Content
 
         var body: some View {
@@ -138,7 +144,7 @@
                 .overlay { shape.strokeBorder(.quaternary, lineWidth: 0.5).allowsHitTesting(false) }
                 .shadow(color: .black.opacity(isShown ? 0.16 : 0), radius: 18, y: 6)
                 .padding(FloatingRoom.margin)
-                .ignoresSafeArea(.container, edges: Self.edges)
+                .ignoresSafeArea(.container, edges: edges)
                 .ignoresSafeArea(.keyboard)
                 .frame(maxWidth: .infinity, alignment: edge == .leading ? .leading : .trailing)
                 .offset(x: isShown ? 0 : edge == .leading ? -Self.way : Self.way)

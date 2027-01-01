@@ -27,7 +27,7 @@ struct RunningRow: View {
                     if let working = conversation.working {
                         title(working)
                             .opacity(isQuiet ? 0 : 1)
-                            .animation(.default, value: isQuiet)
+                            .animation(.swap, value: isQuiet)
                             .allowsHitTesting(!isQuiet)
                             .accessibilityHidden(isQuiet)
                     }

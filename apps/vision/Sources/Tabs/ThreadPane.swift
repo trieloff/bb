@@ -22,10 +22,10 @@ struct ThreadPane<Page: View>: View {
             .modifier(ClearOfInspector())
         #endif
         .colours(of: sky)
-        .transaction(value: sky) { if look.fades { $0.animation = .easeOut(duration: 0.3) } }
+        .transaction(value: sky) { if look.fades { $0.animation = .swap } }
         .onChange(of: Beside(isOnShow: isOnShow, sky: sky), initial: true) { _, beside in
             guard beside.isOnShow, shell.sky != beside.sky else { return }
-            withAnimation(look.fades ? .easeOut(duration: 0.3) : nil) { shell.sky = beside.sky }
+            withAnimation(look.fades ? .swap : nil) { shell.sky = beside.sky }
         }
         .onChange(of: places.pose, initial: true) { shell.isFoldedAcross = places.pose == .across }
         .modifier(

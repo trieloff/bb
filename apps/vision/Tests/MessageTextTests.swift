@@ -282,6 +282,19 @@ struct MessageTextTests {
         }
     }
 
+    @Test func findsTheBrowserOfAnAgent() {
+        let id = "0b8f6a52-3c1d-4e7f-9a20-5d6c7b8e9f01"
+        let text = MessageText("I look at it:\n::browser-preview{session=\"\(id)\"}\nThen I go on.")
+        #expect(text.blocks.count == 3 && text.blocks[1] == .browser(id))
+        #expect(plain(text.blocks[2]) == "Then I go on.")
+        #expect(MessageText("It opens.\n::browser-preview{session=\"0b8f").blocks.map(plain) == ["It opens."])
+        // Neither one that names none nor an example is one.
+        let others = ["::browser-preview{session=mine}", "```\n::browser-preview{session=\"\(id)\"}\n```"]
+        for other in others {
+            #expect(!MessageText(other).blocks.contains { if case .browser = $0 { true } else { false } })
+        }
+    }
+
     @Test func waitsForTheEndOfAPage() {
         #expect(
             MessageText("```inline-vis\n<p>Hi").blocks.last == .unfinishedPage("<p>Hi"))

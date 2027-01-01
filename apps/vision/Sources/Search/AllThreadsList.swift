@@ -12,7 +12,7 @@ struct AllThreadsList: View {
     var body: some View {
         let days = days
         let rowPlaces = rowPlaces
-        ThreadList(tab: .search, families: days.families, onRefresh: restart, onLeave: forget) {
+        ThreadList(tab: .search, families: days.families, onRefresh: { await restart() }, onLeave: forget) {
             top
             ForEach(days.days) { day in
                 Section {
@@ -27,7 +27,8 @@ struct AllThreadsList: View {
             if days.days.isEmpty, !hasArchive || !hasMore { nothing.modifier(ListRemark()) }
         }
         .listStyle(.sidebar)
-        .task(id: filter) { await restart() }
+        // Also when the list is back from a thread, and then it's where it was.
+        .task(id: filter) { await restart(keepsPages: true) }
     }
 
     // MARK: - What's listed
@@ -71,12 +72,12 @@ struct AllThreadsList: View {
         Dictionary(model.board.projects.map { ($0.id, $0.name) }) { first, _ in first }
     }
 
-    private func restart() async {
+    private func restart(keepsPages: Bool = false) async {
         guard let send = model.board.sending else { return }
         // Projects have names once the list is there.
         let isReady = filter.threadIDs != nil && model.board.hasLoaded
         if !isReady { await model.board.refresh() }
-        await archive.restart(filter, names: names, send: send)
+        await archive.restart(filter, keepsPages: keepsPages, names: names, send: send)
         // A topic is shown all at once, and doesn't wait for more than its own threads.
         if isReady { await model.board.refresh() }
     }
@@ -99,7 +100,7 @@ struct AllThreadsList: View {
             } else if !isBeforeWeek {
                 HStack {
                     Spacer()
-                    ProgressView()
+                    PatientProgress()
                     Spacer()
                 }
                 .accessibilityElement()
@@ -130,14 +131,14 @@ struct AllThreadsList: View {
                 "Couldn’t load threads", systemImage: "wifi.exclamationmark",
                 description: Text(failure))
         } else {
-            ProgressView()
+            PatientProgress()
         }
     }
 
     /// They may be in the archive now, further down.
     private func forget(_ threads: [ThreadSummary]) {
         for thread in threads { archive.forget(thread.id) }
-        Task { await restart() }
+        Task { await restart(keepsPages: true) }
     }
 }
 

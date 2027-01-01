@@ -438,7 +438,7 @@ private struct SurfaceIcon: View {
 /// that says "Sent".
 private struct SurfaceButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
+        configuration.label.givesWay(configuration.isPressed)
     }
 }
 

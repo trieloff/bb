@@ -90,6 +90,19 @@ extension SmokeTests {
         XCTAssertTrue(close.goes(), "It stays large")
     }
 
+    func testShowsAnAgentsBrowser() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["browser"]))
+        let browser = conversation.buttons["browser"].firstMatch
+        expect(browser, "The browser isn't there")
+        XCTAssertTrue(until { browser.value as? String == "Live" }, "It isn't live")
+        XCTAssertEqual(browser.label, "Browser, The shop, example.com")
+        browser.tap()
+        expect(app.images["large-browser"].firstMatch, "It doesn't open large")
+        let close = app.buttons["close-browser"].firstMatch
+        close.tap()
+        XCTAssertTrue(close.goes(), "It stays large")
+    }
+
     func testRepliesToAMessage() throws {
         try begin(in: .search, waitingWith: Pending(rows: ["news"]))
         let answer = conversation.staticTexts.matching(

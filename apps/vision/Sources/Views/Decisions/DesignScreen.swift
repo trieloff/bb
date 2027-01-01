@@ -214,7 +214,7 @@ private struct DesignPage: View {
                 Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Shade.softWords)
                     .accessibilityLabel("Picture unavailable")
             } else {
-                ProgressView()
+                PatientProgress()
             }
         }
         .accessibilityElement(children: .contain)

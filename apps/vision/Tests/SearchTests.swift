@@ -611,6 +611,44 @@ struct ThreadArchiveTests {
         #expect(archive.threads.count == 130 && archive.failure != nil)
     }
 
+    /// A list that comes back from a thread is as long as it was, and goes on from there.
+    @Test func keepsItsPagesAsItReadsTheLatest() async {
+        func page(_ ids: [Int]) -> String {
+            let rows = ids.map {
+                """
+                {"id":"s\($0)","projectId":"a","title":"Old","runtime":{"displayStatus":"idle"},
+                 "latestAttentionAt":1,"updatedAt":1,"archivedAt":\(1_700_000_000_000 - $0)}
+                """
+            }
+            return "[\(rows.joined(separator: ","))]"
+        }
+        func ids(_ range: Range<Int>) -> [String] { range.map { "s\($0)" } }
+        let server = Server(["threads": .success(page(Array(0..<100)))])
+        let archive = ThreadArchive()
+        await archive.restart(names: [:], send: server.send)
+        server.set("threads", .success(page(Array(100..<200))))
+        await archive.more(names: [:], send: server.send)
+
+        // One was settled since, and another taken up again.
+        server.set("threads", .success(page([-1] + (0..<100).filter { $0 != 7 })))
+        await archive.restart(keepsPages: true, names: [:], send: server.send)
+        #expect(archive.threads.map(\.id) == ["s-1"] + ids(0..<200).filter { $0 != "s7" })
+        #expect(archive.hasMore)
+        server.set("threads", .success(page(Array(200..<210))))
+        await archive.more(names: [:], send: server.send)
+        #expect(server.paths.last?.contains("offset=200") == true)
+        #expect(archive.threads.count == 210 && !archive.hasMore)
+        // The end stays known.
+        server.set("threads", .success(page(Array(-1..<99))))
+        await archive.restart(keepsPages: true, names: [:], send: server.send)
+        #expect(archive.threads.count == 211 && !archive.hasMore)
+
+        // With so many new ones, others may be missing before those that were there.
+        server.set("threads", .success(page(Array(-200 ..< -100))))
+        await archive.restart(keepsPages: true, names: [:], send: server.send)
+        #expect(archive.threads.map(\.id) == ids(-200 ..< -100) && archive.hasMore)
+    }
+
     @Test func readsTheThreadsOfATopicAtOnce() async {
         func rows(_ ids: [String]) -> String {
             let rows = ids.map {

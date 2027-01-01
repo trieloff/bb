@@ -100,7 +100,7 @@ struct SaidOverlay: ViewModifier {
                     .transition(.opacity)
             }
         }
-        .animation(.default, value: Said(model.board))
+        .animation(.swap, value: Said(model.board))
     }
 }
 

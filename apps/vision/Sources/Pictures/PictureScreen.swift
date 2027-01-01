@@ -149,7 +149,7 @@ private struct PictureScreen: View {
                     showing: slide.showing, file: show.files[slide.id], state: state(of: slide),
                     isInFront: slide.id == show.current
                 ) {
-                    withAnimation(.easeOut(duration: 0.2)) { isBare.toggle() }
+                    withAnimation(.swap) { isBare.toggle() }
                 } onZoom: { isClose in
                     if slide.id == show.current { self.isClose = isClose }
                 } load: {
@@ -162,7 +162,7 @@ private struct PictureScreen: View {
                     picture: look, isInFront: slide.id == show.current,
                     readsWords: readsWords && slide.id == show.current
                 ) {
-                    withAnimation(.easeOut(duration: 0.2)) { isBare.toggle() }
+                    withAnimation(.swap) { isBare.toggle() }
                 } onZoom: { isClose in
                     guard slide.id == show.current else { return }
                     self.isClose = isClose
@@ -175,7 +175,7 @@ private struct PictureScreen: View {
                     .foregroundStyle(Shade.softWords)
                     .accessibilityLabel("Picture unavailable")
             } else {
-                ProgressView()
+                PatientProgress()
             }
         }
         // A film has the system's buttons in it.
@@ -223,8 +223,8 @@ private struct PictureScreen: View {
     /// For a keyboard, which the buttons say nothing of.
     private var keys: some View {
         ZStack {
-            Button("Previous") { withAnimation(.unlessStill()) { show.go(-1) } }.keyboardShortcut(.leftArrow, modifiers: [])
-            Button("Next") { withAnimation(.unlessStill()) { show.go(1) } }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Previous") { withAnimation(.unlessStill(.large)) { show.go(-1) } }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("Next") { withAnimation(.unlessStill(.large)) { show.go(1) } }.keyboardShortcut(.rightArrow, modifiers: [])
             Button("Close") { show.close() }.keyboardShortcut(.space, modifiers: [])
         }
         .opacity(0)

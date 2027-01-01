@@ -1,5 +1,7 @@
+import { setTimeout } from "node:timers/promises";
 import { calls } from "./stand-in-calls.mjs";
 import { looks } from "./stand-in-looks.mjs";
+import { pictureAt } from "./stand-in-pictures.mjs";
 import { surfaceAnswers } from "./stand-in-surfaces.mjs";
 import { tableAnswers } from "./stand-in-tables.mjs";
 
@@ -22,6 +24,8 @@ const page = `<main style="padding: 20px; display: grid; gap: 14px">
   <button onclick="this.textContent = 'Shown'">Show the pages</button>
 </main>`;
 
+const BROWSER = "0b8f6a52-3c1d-4e7f-9a20-5d6c7b8e9f01";
+
 const answers = {
   code: [
     "`AB12-34CD` is the code to enter at [GitHub](https://github.com/login/device). Once you approve it, `harbor/docs` is next.",
@@ -37,6 +41,7 @@ The charts took the longest. Their labels were drawn with a fixed colour, so I m
 
 One thing is left for you: the icon in the header works in teal, blue and pink, and I'd like you to choose.`,
   page: `Here is how the contrast changed:\n\n\`\`\`inline-vis\n${page}\n\`\`\`\n\nThe whole report is in the thread's folder:\n\n::inline-vis{file=report.md source=thread-storage}`,
+  browser: `I open the shop in a browser and try the cart there.\n\n::browser-preview{session="${BROWSER}"}\n\nThe cart keeps its coupons.`,
   compared: `Here is the home page in both themes:
 
 ![Light](/demo/pictures/home-light.png)
@@ -233,6 +238,26 @@ export function detailOf(callId) {
   const row = wholeRows.get(callId);
   return row ? { rows: [row], olderCursor: null } : null;
 }
+
+export const browserAnswers = {
+  preview: async ({ sessionId, afterSequence }) => {
+    if (afterSequence > 0) await setTimeout(1000);
+    return {
+      session: { id: sessionId, backend: "local", state: "ready" },
+      frame:
+        afterSequence > 0
+          ? null
+          : {
+              sequence: 1,
+              data: pictureAt("/demo/pictures/home-light.png").toString(
+                "base64",
+              ),
+              title: "The shop",
+              url: "https://example.com/cart",
+            },
+    };
+  },
+};
 
 export const previews = {
   preparePreview: ({ file }) =>

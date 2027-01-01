@@ -20,7 +20,7 @@ struct ModelPage: View {
             } else if let failure {
                 MediaNote(showing: .model, words: failure)
             } else {
-                ProgressView()
+                PatientProgress()
             }
         }
         .task(id: isInFront) {

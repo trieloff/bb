@@ -78,7 +78,7 @@ struct ChipRow: Layout {
 struct ChipStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.modifier(ChipShape(isButton: true))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .givesWay(configuration.isPressed)
     }
 }
 

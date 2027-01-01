@@ -89,7 +89,7 @@ struct FaultRow: View {
             Image(systemName: "chevron.forward")
                 .font(.caption.bold())
                 .foregroundStyle(.tertiary)
-                .rotationEffect(.degrees(isOpen ? 90 : 0))
+                .modifier(Turns(isOpen))
                 .accessibilityHidden(true)
         }
         .font(.subheadline)
