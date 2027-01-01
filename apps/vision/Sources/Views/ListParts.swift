@@ -51,7 +51,7 @@ struct ListStatus<Placeholder: View>: View {
                 "Couldn't load threads", systemImage: "wifi.exclamationmark",
                 description: Text(failure))
         } else {
-            ProgressView()
+            PatientProgress()
         }
     }
 }

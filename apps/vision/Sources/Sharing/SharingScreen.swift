@@ -113,7 +113,7 @@ struct SharingScreen: View {
     @ViewBuilder
     private var state: some View {
         switch desk.phase {
-        case .loading: ProgressView()
+        case .loading: PatientProgress()
         case .failed(let reason):
             ContentUnavailableView {
                 Label("Couldn’t reach bb", systemImage: "wifi.exclamationmark")

@@ -34,7 +34,7 @@ struct QuestionForm: View {
     }
 
     private func change(_ change: (inout InboxDraft) -> Void) {
-        withAnimation(reducesMotion ? nil : .snappy) { focus.change(entry, change) }
+        withAnimation(reducesMotion ? nil : .place) { focus.change(entry, change) }
     }
 
     // MARK: - The one to answer now

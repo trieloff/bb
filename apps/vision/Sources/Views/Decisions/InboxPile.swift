@@ -103,7 +103,7 @@ struct PileStrip: View {
                     }
                     .padding(.horizontal, Self.margin)
                     // One that's back pushes the others aside.
-                    .animation(.unlessStill(.snappy(duration: 0.25)), value: focus.returned)
+                    .animation(.unlessStill(), value: focus.returned)
                 }
                 .scrollPosition($position)
                 .scrollIndicators(.hidden)
@@ -114,14 +114,14 @@ struct PileStrip: View {
                 } action: { _, x in place.x = x }
                 .onChange(of: focus.selection, initial: true) { _, id in
                     guard let id, id != place.selection else { return }
-                    withAnimation(place.selection == nil || reducesMotion ? nil : .smooth) {
+                    withAnimation(place.selection == nil || reducesMotion ? nil : .large) {
                         strip.scrollTo(id, anchor: .center)
                     }
                     place.selection = id
                 }
                 .onChange(of: focus.returned) { _, id in
                     guard let id else { return }
-                    withAnimation(.unlessStill(.smooth)) { strip.scrollTo(id, anchor: .center) }
+                    withAnimation(.unlessStill(.large)) { strip.scrollTo(id, anchor: .center) }
                 }
             }
         }

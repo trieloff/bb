@@ -20,7 +20,7 @@ struct ToastLayer: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.unlessStill(.snappy(duration: 0.3)), value: notices.state.toasts.map(\.id))
+        .animation(.unlessStill(), value: notices.state.toasts.map(\.id))
     }
 
     /// Goes the way it came.
@@ -194,7 +194,7 @@ private struct NoticeContent: View {
                             Image(systemName: "chevron.forward")
                                 .font(.footnote.bold())
                                 .foregroundStyle(.tertiary)
-                                .rotationEffect(.degrees(notice.isOpen == true ? 90 : 0))
+                                .modifier(Turns(notice.isOpen == true))
                                 .accessibilityHidden(true)
                         }
                         .frame(minHeight: ButtonSize.side)

@@ -196,7 +196,7 @@ struct RoundButtonStyle: ButtonStyle {
             .background {
                 Circle().fill(isMain ? .suggestion : ground ?? (isInPanel ? .hollow : .paper)).padding(isMain ? 5 : 0)
             }
-            .opacity(configuration.isPressed ? 0.6 : 1)
+            .givesWay(configuration.isPressed)
             .contentShape(.circle)
             .lightsUp(in: .circle)
     }

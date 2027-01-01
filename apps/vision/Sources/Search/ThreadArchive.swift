@@ -47,8 +47,13 @@ final class ThreadArchive {
 
     func hasMore(for filter: Filter) -> Bool { hasMore || filter.threadIDs != self.filter.threadIDs }
 
-    /// Begins anew. What's there stays until the answer.
-    func restart(_ filter: Filter = Filter(), names: [String: String], send: @escaping Send) async {
+    /// Reads the latest. What's there stays until the answer.
+    /// - Parameter keepsPages: whether the older ones stay after that, too, for a list that's
+    ///   scrolled down to them.
+    func restart(
+        _ filter: Filter = Filter(), keepsPages: Bool = false, names: [String: String],
+        send: @escaping Send
+    ) async {
         round += 1
         isLoading = false
         if filter != self.filter {
@@ -58,7 +63,7 @@ final class ThreadArchive {
             pages = 0
         }
         self.filter = filter
-        await load(from: 0, names: names, send: send)
+        await load(from: 0, keepsPages: keepsPages, names: names, send: send)
     }
 
     func more(names: [String: String], send: @escaping Send) async {
@@ -68,7 +73,9 @@ final class ThreadArchive {
 
     func forget(_ id: String) { threads.removeAll { $0.id == id } }
 
-    private func load(from start: Int, names: [String: String], send: @escaping Send) async {
+    private func load(
+        from start: Int, keepsPages: Bool = false, names: [String: String], send: @escaping Send
+    ) async {
         guard !isLoading else { return }
         isLoading = true
         let round = round
@@ -88,17 +95,32 @@ final class ThreadArchive {
             let next = page.map {
                 $0.summary(projectName: names[$0.projectId] ?? "Another project", at: .now)
             }
-            let before = start == 0 ? [] : threads
-            let known = Set(before.map(\.id))
-            threads = before + next.filter { !known.contains($0.id) }
-            offset = start + page.count
-            hasMore = filter.threadIDs == nil && page.count == Self.pageSize
+            let isWhole = filter.threadIDs != nil || page.count < Self.pageSize
+            let older = keepsPages && !isWhole ? older(than: next) : []
+            if older.isEmpty {
+                let before = start == 0 ? [] : threads
+                let known = Set(before.map(\.id))
+                threads = before + next.filter { !known.contains($0.id) }
+                offset = start + page.count
+                hasMore = !isWhole
+            } else {
+                threads = next + older
+                offset = threads.count
+            }
             failure = nil
             pages += 1
         } catch {
             guard round == self.round, !Task.isCancelled, !(error is CancellationError) else { return }
             failure = Searcher.words(for: error)
         }
+    }
+
+    /// What's there already and goes on after the first page. Nothing if there may be others
+    /// between the two.
+    private func older(than page: [ThreadSummary]) -> [ThreadSummary] {
+        let known = Set(page.map(\.id))
+        guard let last = threads.lastIndex(where: { known.contains($0.id) }) else { return [] }
+        return threads[(last + 1)...].filter { !known.contains($0.id) }
     }
 
     /// One page, or all with these ids.

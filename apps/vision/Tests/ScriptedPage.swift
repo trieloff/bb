@@ -42,6 +42,20 @@ final class StagedWindow {
     }
 }
 
+/// A turn with WebKit, for as long as this lives. All tests run at once, and on a slow Mac all
+/// their pages together take minutes to load. A few at a time are each there in a moment.
+@MainActor
+final class PageTurn {
+    private static var taken = 0
+
+    init() async {
+        _ = await soon(within: .seconds(300)) { Self.taken < 4 }
+        Self.taken += 1
+    }
+
+    isolated deinit { Self.taken -= 1 }
+}
+
 /// A real web view with some of the app's page scripts, and what they report.
 @MainActor
 final class ScriptedPage {
@@ -52,12 +66,14 @@ final class ScriptedPage {
     private(set) var sideMessages: [String] = []
     let webView: WKWebView
     private let staged: Staged
+    private let turn: PageTurn
 
     /// `scripts` are names of files, each with a function to install it, and
     /// what that takes, if anything: "conversation(true)". They find
     /// the bridge's `window.bb.native` there, as in the app, and what `earlier`
     /// does.
     init(_ html: String, earlier: String = "", scripts: String...) async throws {
+        turn = await PageTurn()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         webView = WKWebView(

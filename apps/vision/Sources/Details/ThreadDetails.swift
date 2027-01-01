@@ -216,7 +216,7 @@ struct ThreadDetails: View {
                         HStack(spacing: 8) {
                             Text(pages.count, format: .number).monospacedDigit()
                                 .foregroundStyle(Shade.softWords)
-                            DetailsChevron().rotationEffect(.degrees(room.showsPages ? 90 : 0))
+                            DetailsChevron().modifier(Turns(room.showsPages))
                         }
                     }
                     .accessibilityValue(room.showsPages ? "Expanded" : "Collapsed")
@@ -242,7 +242,7 @@ struct ThreadDetails: View {
         ) {
             HStack(spacing: 8) {
                 Text(commits.count, format: .number).monospacedDigit().foregroundStyle(Shade.softWords)
-                DetailsChevron().rotationEffect(.degrees(showsCommits ? 90 : 0))
+                DetailsChevron().modifier(Turns(showsCommits))
             }
         }
         .accessibilityValue(showsCommits ? "Expanded" : "Collapsed")

@@ -73,7 +73,7 @@ struct SideFilesView: View {
             } else if let found, found.isEmpty {
                 ContentUnavailableView.search(text: words)
             } else if entries == nil {
-                ProgressView()
+                PatientProgress()
             } else if found == nil, entries?.isEmpty == true, stored.isEmpty {
                 ContentUnavailableView("No files", systemImage: "folder")
             }

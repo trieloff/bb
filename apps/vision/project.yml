@@ -190,6 +190,7 @@ targets:
       - Sources/Layout/Reach.swift
       - Sources/Layout/RowEdge.swift
       - Sources/Sky/Cover.swift
+      - Sources/Views/PatientProgress.swift
       - path: Sources/Model
         includes:
           - MessageFile.swift

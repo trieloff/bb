@@ -93,7 +93,7 @@ struct PinCard: View {
                 }
                 PinWriting(face: face, name: name).id(face.look).transition(.opacity)
             }
-            .animation(.easeInOut(duration: 0.3), value: face.look)
+            .animation(.swap, value: face.look)
         }
         .clipShape(CardOutline())
         .overlay {

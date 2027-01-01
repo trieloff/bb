@@ -79,8 +79,8 @@
                     ) { details }
                 }
                 .background { Ground() }
-                .animation(.unlessStill(.snappy), value: showsList)
-                .animation(.unlessStill(.snappy), value: showsDetails)
+                .animation(.unlessStill(.large), value: showsList)
+                .animation(.unlessStill(.large), value: showsDetails)
                 .environment(\.floatingRoom, room)
                 .onChange(of: room, initial: true) { _, room in
                     places.floatSidebars(beside: room.isBeside)

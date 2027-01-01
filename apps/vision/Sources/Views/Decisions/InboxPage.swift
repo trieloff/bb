@@ -52,7 +52,7 @@ struct InboxPage: View {
                 Button("Try again") { Task { await board.refreshAll() } }
             }
         } else {
-            ProgressView()
+            PatientProgress()
         }
     }
 }

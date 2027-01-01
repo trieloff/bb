@@ -61,7 +61,7 @@ struct SecretEntrySheet: View {
                 }
             }
         case nil:
-            ProgressView().task { found = await look() }
+            PatientProgress().task { found = await look() }
         }
     }
 

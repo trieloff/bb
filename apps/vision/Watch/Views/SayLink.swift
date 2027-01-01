@@ -75,7 +75,7 @@ private struct HoldStyle: ButtonStyle {
             .background(
                 isMain ? AnyShapeStyle((accents?.suggestion ?? .suggestion).dark) : AnyShapeStyle(Color(white: 0.25)),
                 in: .rect(cornerRadius: 22))
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .givesWay(configuration.isPressed)
             .contentShape(.rect(cornerRadius: 22))
             .onChange(of: configuration.isPressed) { press(configuration.isPressed) }
     }

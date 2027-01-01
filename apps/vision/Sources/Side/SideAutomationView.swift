@@ -161,7 +161,7 @@ struct SideAutomationView: View {
                     .textSelection(.enabled)
                     .learnsNames(in: one.isScript ? nil : words)
                 if isLong {
-                    Button(showsAllText ? "Less" : "More") { withAnimation { showsAllText.toggle() } }
+                    Button(showsAllText ? "Less" : "More") { withAnimation(.unlessStill()) { showsAllText.toggle() } }
                         .foregroundStyle(Shade.link)
                 }
             }

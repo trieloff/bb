@@ -262,7 +262,7 @@ struct CallSheet: View {
         NavigationStack {
             TerminalScreen(text: text, size: size, isEnd: call.state == .running)
                 .ignoresSafeArea(edges: .bottom)
-                .overlay { if isLoading { ProgressView() } }
+                .overlay { if isLoading { PatientProgress() } }
                 .background { TerminalText.Paper.color.ignoresSafeArea() }
                 .navigationTitle(call.title)
                 .navigationBarTitleDisplayMode(.inline)

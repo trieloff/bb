@@ -524,7 +524,7 @@ extension UIView {
     func fade(_ isSlow: Bool, _ change: @escaping () -> Void) {
         guard isSlow, window != nil else { return change() }
         UIView.transition(
-            with: self, duration: 0.3, options: [.transitionCrossDissolve, .allowUserInteraction],
+            with: self, duration: Tempo.swap, options: [.transitionCrossDissolve, .allowUserInteraction],
             animations: change)
     }
 }
