@@ -182,9 +182,20 @@ enum RoomModels {
         let look = part.material
         let tint = look.colour * (part.mesh.colours.first ?? SIMD4(repeating: 1))
         let picture = await texture(look.picture, .color)
+        // What's mirrored has its front where the back was.
+        let isMirrored = simd_determinant(part.turn) < 0
+        let showsBack = look.hasBack || isMirrored
+        let opacity: PhysicallyBasedMaterial.Opacity? =
+            look.isClear || look.cutoff != nil
+            ? .init(scale: tint.w, texture: await texture(look.picture, .color, .alpha)) : nil
         if look.isUnlit {
             var material = UnlitMaterial(applyPostProcessToneMap: false)
             material.color = .init(tint: colour(tint), texture: picture)
+            if let opacity {
+                material.blending = .transparent(opacity: opacity)
+                material.opacityThreshold = look.cutoff
+            }
+            material.faceCulling = showsBack ? .none : .back
             return material
         }
         var material = PhysicallyBasedMaterial()
@@ -196,14 +207,11 @@ enum RoomModels {
         material.emissiveColor = .init(
             color: colour(SIMD4(look.glow, 1)), texture: await texture(look.glowing, .color))
         material.emissiveIntensity = 1
-        if look.isClear || look.cutoff != nil {
-            material.blending = .transparent(
-                opacity: .init(scale: tint.w, texture: await texture(look.picture, .color, .alpha)))
+        if let opacity {
+            material.blending = .transparent(opacity: opacity)
             material.opacityThreshold = look.cutoff
         }
-        // What's mirrored has its front where the back was.
-        let isMirrored = simd_determinant(part.turn) < 0
-        material.faceCulling = look.hasBack || isMirrored ? .none : .back
+        material.faceCulling = showsBack ? .none : .back
         return material
     }
 
