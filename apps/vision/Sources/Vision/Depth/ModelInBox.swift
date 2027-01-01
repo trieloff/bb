@@ -178,7 +178,7 @@ enum RoomModels {
         return try await MeshResource(from: [mesh])
     }
 
-    private static func material(_ part: ModelParts.Part) async -> any RealityKit.Material {
+    static func material(_ part: ModelParts.Part) async -> any RealityKit.Material {
         let look = part.material
         let tint = look.colour * (part.mesh.colours.first ?? SIMD4(repeating: 1))
         let picture = await texture(look.picture, .color)
