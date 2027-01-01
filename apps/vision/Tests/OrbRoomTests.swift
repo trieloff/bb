@@ -169,6 +169,7 @@ struct OrbRoomTests {
 
 /// The orb's mesh, as the GPU makes it.
 @MainActor
+@Suite(.serialized)
 struct OrbBodyTests {
     private struct Mesh {
         var places: [SIMD3<Float>] = []
@@ -291,7 +292,7 @@ struct OrbBodyTests {
     }
 
     /// Also with all fingers on it and shouted at.
-    @Test(arguments: OrbState.allCases) func holdsTogetherWhenPlayedWith(_ state: OrbState) throws {
+    @Test(arguments: OrbState.allCases) func holdsTogetherWhenPlayedWith(_ state: OrbState) async throws {
         let play = OrbPlay()
         for (index, way) in [[0.0, 0, 1], [0.8, 0.6, 0], [-0.6, 0, -0.8], [0, -1, 0]].enumerated() {
             play.touch(at: [way[0] * 0.6, way[1] * 0.6], on: SIMD3(way[0], way[1], way[2]), strength: 1, time: 0.01 * Double(index))
@@ -303,6 +304,7 @@ struct OrbBodyTests {
             if frame == 14 { play.release(at: time) }
             var life = play.life(level: 1, at: time)
             guard frame % 6 == 3 else { continue }
+            await Task.yield()
             if frame > 20 { life.spin = SIMD4<Float>(simd_quatf(angle: 2, axis: normalize([1, 1, 0])).vector) }
             let mesh = try mesh(alive(state, life, level: 1), life, cells: OrbBody.finest)
             #expect(mesh.open == 0, "It has a gap after \(frame) frames")

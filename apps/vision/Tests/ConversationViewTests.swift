@@ -261,16 +261,18 @@ struct ConversationViewTests {
                 String(describing: type(of: $0)).contains("ScrollIndicator") && $0.frame.height > $0.frame.width
             })
         var glances: [Glance] = []
-        var end = ContinuousClock.now + (time ?? .seconds(40))
-        while ContinuousClock.now < end {
+        var waited = WaitingTime()
+        var end = time ?? .seconds(40)
+        while waited.passed < end {
             let now = Glance(height: scroll.contentSize.height, below: try below, bar: bar.frame.maxY - scroll.bounds.minY)
             if glances.last != now {
                 if time == nil, let last = glances.last, last.height != now.height {
-                    end = min(end, .now + .seconds(1.5))
+                    end = min(end, waited.passed + .seconds(1.5))
                 }
                 glances.append(now)
             }
             try await Task.sleep(for: .milliseconds(8))
+            waited.look()
         }
         return glances
     }

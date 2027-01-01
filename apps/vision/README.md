@@ -1181,6 +1181,12 @@ part of the system, such as Photos, its pickers or the share sheet.
 None waits for a fixed time and then looks: GitHub's Macs are often five times slower.
 `Tests/Waiting.swift` has `soon` for what is to happen, `rest` for what is to stand still, and
 `frames` for what is to be there right away. Only that something does not happen takes a time.
+`soon` and `rest` count only the time in which they get to look, so a test that had no turn for a
+minute hasn't lost it.
+
+A test that computes or draws for more than a moment says `await Task.yield()` between its
+pieces, and a suite full of them is `.serialized`. GitHub's Macs have three cores, and without
+that nobody else has a turn.
 
 There are about 80 on the iPhone, with one accessibility audit for each screen, and at most
 15 on each other device: what's laid out, touched or opened differently there, listed as

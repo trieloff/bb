@@ -3,7 +3,9 @@ import Testing
 
 @testable import BBVision
 
-/// Judged by numbers, as nobody should hear a test.
+/// Judged by numbers, as nobody should hear a test. One after the other, as each would keep a
+/// thread while it waits for the sound they share.
+@Suite(.serialized)
 struct OrbSongTests {
     private static let hum = OrbSong.own.hum()
     private static let tone = OrbSong.own.tone()

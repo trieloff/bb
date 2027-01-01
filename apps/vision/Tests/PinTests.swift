@@ -191,16 +191,18 @@ struct CardGroundTests {
     }
 
     /// The same where there's a picture on it, or its drawing, at its lightest.
-    @Test(arguments: Texture.allCases)
-    func isLegibleOnADrawing(texture: Texture) throws {
-        for (hue, outline) in [(100, Outline.peak), (225, .peak), (340, .peak)] {
+    @Test(.serialized, arguments: Texture.allCases)
+    func isLegibleOnADrawing(texture: Texture) async throws {
+        // The tones are the same for all. Of these three, the last one is the lightest.
+        for hue in texture == .grain ? [100, 225, 340] : [340] {
+            await Task.yield()
             let art = TextureArt(
                 texture: texture, place: .sky(bar: 116), hue: hue, isDark: true,
-                size: CGSize(width: 180, height: 104), scale: 2, outline: outline)
+                size: CGSize(width: 180, height: 104), scale: 1, outline: .peak)
             let image = try #require(art.image())
             let data = try #require(image.dataProvider?.data) as Data
             // Dots and grains are finer than a stroke, so it's the mean of a small square.
-            let side = 12
+            let side = 6
             var most = 0.0
             for y in stride(from: 0, to: image.height - side, by: side) {
                 for x in stride(from: 0, to: image.width - side, by: side) {

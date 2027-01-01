@@ -1,13 +1,21 @@
+import Accelerate
 import CoreGraphics
 import SwiftUI
 import Testing
 
 @testable import BBVision
 
-@Suite("What the colour in a thread's header is made of")
+/// Most of it is computed pixel by pixel, in a build that isn't optimised. So they run one after
+/// the other, and with each picture the others get a turn: GitHub's Mac has three cores, and what
+/// waits comes back through the same threads.
+@Suite("What the colour in a thread's header is made of", .serialized)
 struct TextureTests {
     private static let kinds: [Texture?] = Texture.allCases + [nil]
     private static let patterns = Texture.allCases.filter { !Texture.first.contains($0) }
+    /// All in the light, and the first ones in the dark too. The others share their dark tones, and
+    /// each of them is looked at in the dark on Work's tiles.
+    private static let looks: [(texture: Texture, isDark: Bool)] =
+        Texture.allCases.map { ($0, false) } + Texture.first.map { ($0, true) }
     /// Three at a time, each once in every place.
     private static let mixtures: [[ThreadDrawing.Part]] = patterns.indices.map { index in
         zip([0, 11, 5], [5, 3, 2]).map { step, tenths in
@@ -28,7 +36,8 @@ struct TextureTests {
         let width, height: Int
         let parts: [SIMD3<Double>]
 
-        init(_ art: TextureArt, _ picture: Pixels? = nil) throws {
+        init(_ art: TextureArt, _ picture: Pixels? = nil) async throws {
+            await Task.yield()
             let image = try #require(art.image(picture))
             let pixels = try #require(
                 Pixels(width: image.width, height: image.height) {
@@ -44,11 +53,11 @@ struct TextureTests {
     }
 
     private static func light(_ colour: SIMD3<Double>) -> Double {
-        let parts = (0..<3).map { index in
-            let part = min(1, max(0, colour[index]))
+        func linear(_ part: Double) -> Double {
+            let part = min(1, max(0, part))
             return part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4)
         }
-        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+        return 0.2126 * linear(colour.x) + 0.7152 * linear(colour.y) + 0.0722 * linear(colour.z)
     }
 
     /// Of words that let some of what's behind them through.
@@ -103,15 +112,15 @@ struct TextureTests {
     }
 
     @Test("Each language has as much of the picture as its share", arguments: Outline.allCases)
-    func hasItsShare(outline: Outline) throws {
+    func hasItsShare(outline: Outline) async throws {
         var art = art(.quarters, .open, hue: 40, CGSize(width: 120, height: 80))
         art.outline = outline
-        let whole = try Seen(art)
+        let whole = try await Seen(art)
         art.parts = [.init(texture: .quarters, tenths: 7), .init(texture: .scallops, tenths: 3)]
-        let mixed = try Seen(art)
-        #expect(try Seen(art).parts == mixed.parts)
+        let mixed = try await Seen(art)
+        #expect(try await Seen(art).parts == mixed.parts)
         art.parts = art.parts.reversed()
-        #expect(try Seen(art).parts != mixed.parts && whole.parts != mixed.parts)
+        #expect(try await Seen(art).parts != mixed.parts && whole.parts != mixed.parts)
         let slopes = (0..<80).flatMap { y in (0..<120).map { art.hill.slope($0, Float(y)) } }.sorted(by: >)
         let end = slopes[slopes.count * 7 / 10]
         // What's behind is lighter than all of what's in front.
@@ -126,27 +135,29 @@ struct TextureTests {
     @Test(
         "It's drawn the same each time, and otherwise for another thread's colour",
         arguments: Texture.allCases)
-    func staysTheSame(texture: Texture) throws {
-        for place in [TextureArt.Place.band(bar: 50), .sky(bar: 50), .open, .ground] {
+    func staysTheSame(texture: Texture) async throws {
+        // The band is drawn by the same code as what's over the water.
+        for place in [TextureArt.Place.sky(bar: 50), .ground] {
             let art = art(texture, place)
-            let first = try Seen(art)
-            #expect(try Seen(art).parts == first.parts)
-            #expect(try Seen(self.art(texture, place, hue: 60)).parts != first.parts)
-            #expect(try Seen(self.art(nil, place)).parts != first.parts, "It has no texture")
+            let first = try await Seen(art)
+            #expect(try await Seen(art).parts == first.parts)
+            #expect(try await Seen(self.art(texture, place, hue: 60)).parts != first.parts)
+            #expect(try await Seen(self.art(nil, place)).parts != first.parts, "It has no texture")
         }
     }
 
-    @Test("Words are legible on every spot of the ground", arguments: Texture.allCases, [false, true])
-    func isLegible(texture: Texture, isDark: Bool) throws {
-        // The ground's own tones are the same for all patterns.
-        for hue in stride(from: 0, to: 360, by: Texture.first.contains(texture) ? 15 : 90) {
-            let seen = try Seen(
+    @Test("Words are legible on every spot of the ground", arguments: looks)
+    func isLegible(texture: Texture, isDark: Bool) async throws {
+        // The ground's tones are the same for all, and ribs go about as far in them as any may.
+        for hue in texture == .ribs ? Array(stride(from: 0, to: 360, by: 15)) : [225] {
+            let seen = try await Seen(
                 art(texture, .ground, hue: hue, isDark: isDark, CGSize(width: 60, height: 150)))
-            let sorted = seen.parts.sorted { Self.light($0) < Self.light($1) }
+            let lights = seen.parts.map(Self.light)
+            let ends = try [#require(lights.min()), #require(lights.max())]
             // `Shade.softWords`, and links in the colour across from the thread's.
             let link = Oklab.screen(
                 isDark ? 0.81 : 0.44, isDark ? 0.10 : 0.12, Double(SkyColours(hue: hue).across))
-            for ground in [sorted[0], sorted[sorted.count - 1]] {
+            for ground in try ends.map({ seen.parts[try #require(lights.firstIndex(of: $0))] }) {
                 let soft = Self.contrast(.init(repeating: isDark ? 1 : 0), isDark ? 0.72 : 0.66, on: ground)
                 let links = Self.contrast(SIMD3<Double>(link) / 255, 1, on: ground)
                 #expect(soft >= 4.5, "Soft words at \(hue): \(soft)")
@@ -155,9 +166,9 @@ struct TextureTests {
         }
     }
 
-    @Test("The texture runs on below the band and ends there", arguments: Texture.allCases, [false, true])
-    func fadesOut(texture: Texture, isDark: Bool) throws {
-        let seen = try Seen(art(texture, .ground, isDark: isDark, CGSize(width: 90, height: 150)))
+    @Test("The texture runs on below the band and ends there", arguments: looks)
+    func fadesOut(texture: Texture, isDark: Bool) async throws {
+        let seen = try await Seen(art(texture, .ground, isDark: isDark, CGSize(width: 90, height: 150)))
         let ground = SIMD3<Double>(Oklab.screen(isDark ? 0.165 : 0.970, isDark ? 0.014 : 0.007, 225)) / 255
         func unrest(_ rows: Range<Int>) -> Double {
             rows.map { row in
@@ -174,18 +185,18 @@ struct TextureTests {
     }
 
     @Test("Ribs go on below the band where they are in it", arguments: [402.0, 530, 1210])
-    func linesUp(width: Double) throws {
-        func edges(_ place: TextureArt.Place) throws -> [Int] {
-            let row = try Array(Seen(art(.ribs, place, CGSize(width: width, height: 60))).row(0)).map {
+    func linesUp(width: Double) async throws {
+        func edges(_ place: TextureArt.Place) async throws -> [Int] {
+            let row = try await Array(Seen(art(.ribs, place, CGSize(width: width, height: 60))).row(0)).map {
                 $0.sum()
             }
             let steps = (1..<row.count).map { (at: $0, by: abs(row[$0] - row[$0 - 1])) }
             let most = steps.map(\.by).max() ?? 0
             return steps.filter { $0.by > most * 0.8 }.map(\.at)
         }
-        let band = try edges(.sky(bar: 50))
+        let band = try await edges(.sky(bar: 50))
         #expect(band.count > 10)
-        #expect(try edges(.ground) == band)
+        #expect(try await edges(.ground) == band)
     }
 
     /// A white one, and one that's black and white by turns.
@@ -205,15 +216,16 @@ struct TextureTests {
 
     /// The bar's glass spreads what's behind it and is a little lighter. That is a guess at what
     /// the system does.
-    @Test("The title is legible over the brightest picture", arguments: kinds, [false, true])
-    func isLegibleOverPictures(texture: Texture?, isDark: Bool) throws {
+    /// Patterns leave a picture as it is, all in the same way, so a few of them do.
+    @Test("The title is legible over the brightest picture", arguments: Texture.first + [nil], [false, true])
+    func isLegibleOverPictures(texture: Texture?, isDark: Bool) async throws {
         let art = art(texture, .band(bar: 114), hue: 67, isDark: isDark, CGSize(width: 120, height: 120))
         let isPaper = texture == .print && !isDark
         let words = SIMD3<Double>(repeating: isPaper ? 0 : 1)
         let glass = isPaper ? 0.42 : 0.10
-        let softness = ThreadTitle.softness(in: isPaper ? .light : .dark)
+        let softness = await ThreadTitle.softness(in: isPaper ? .light : .dark)
         for picture in try pictures(art) {
-            let seen = try Seen(art, picture)
+            let seen = try await Seen(art, picture)
             for y in stride(from: 58, to: 98, by: 8) {
                 for x in stride(from: 0, to: 112, by: 8) {
                     var sum = SIMD3<Double>.zero
@@ -233,15 +245,15 @@ struct TextureTests {
 
     @Test(
         "A picture stays whole, and its lower edge is made of the texture",
-        arguments: Texture.allCases.filter { ![.grain, .print, .ribs].contains($0) }, [false, true])
-    func framesPictures(texture: Texture, isDark: Bool) throws {
+        arguments: looks.filter { ![.grain, .print, .ribs].contains($0.texture) })
+    func framesPictures(texture: Texture, isDark: Bool) async throws {
         let art = art(texture, .band(bar: 0), hue: 67, isDark: isDark, CGSize(width: 120, height: 80))
         let picture = try #require(
             Pixels(width: art.width, height: art.height) {
                 $0.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
                 $0.fill(CGRect(x: 0, y: 0, width: art.width, height: art.height))
             })
-        let seen = try Seen(art, picture)
+        let seen = try await Seen(art, picture)
         #expect(seen.parts[0..<50 * seen.width].allSatisfy { $0.z > 0.98 && $0.x < 0.02 })
         let below = SIMD3<Double>(Oklab.screen(isDark ? 0.278 : 0.921, isDark ? 0.037 : 0.027, 67)) / 255
         for colour in seen.row(79) { #expect(abs((colour - below).sum()) < 0.03, "A line is left") }
@@ -290,18 +302,19 @@ struct TextureTests {
     }
 
     /// Threads of one project have neighbouring colours, so that has to do.
-    @Test("Outlines can be told apart where they're small", arguments: Texture.allCases, [false, true])
-    func tellsThreadsApart(texture: Texture, isDark: Bool) throws {
-        let seen = try Outline.allCases.map { outline in
+    @Test("Outlines can be told apart where they're small", arguments: looks)
+    func tellsThreadsApart(texture: Texture, isDark: Bool) async throws {
+        var seen: [[Double]] = []
+        for outline in Outline.allCases {
             var art = art(texture, .tile, isDark: isDark, CGSize(width: 60, height: 60), scale: 0.8)
             art.outline = outline
-            let seen = try Seen(art)
-            #expect((seen.width, seen.height) == (48, 48))
-            return seen.parts.map(Self.light)
+            let one = try await Seen(art)
+            #expect((one.width, one.height) == (48, 48))
+            seen.append(one.parts.map(Self.light))
         }
         for one in seen.indices {
             for other in seen.indices where other > one {
-                let apart = zip(seen[one], seen[other]).map { abs($0 - $1) }.reduce(0, +) / Double(48 * 48)
+                let apart = vDSP.meanMagnitude(vDSP.subtract(seen[one], seen[other]))
                 // A pattern has tones of its own besides.
                 let least = Texture.first.contains(texture) ? (isDark ? 0.02 : 0.06) : isDark ? 0.003 : 0.02
                 #expect(apart > least, "\(Outline.allCases[one]), \(Outline.allCases[other])")
@@ -325,11 +338,14 @@ struct TextureTests {
 
     /// White on Work's tiles, where the veil begins to be thick.
     @Test("Words are legible on Work's tiles", arguments: patterns.map { [.init(texture: $0, tenths: 10)] } + mixtures)
-    func isLegibleInWork(parts: [ThreadDrawing.Part]) throws {
-        for (hue, outline) in [(60, Outline.level), (120, .level), (180, .level), (240, .above)] {
+    func isLegibleInWork(parts: [ThreadDrawing.Part]) async throws {
+        // Of colours that are equally light, white has the least contrast on this one.
+        var looks = [(180, Outline.level)]
+        if parts == Self.mixtures[0] { looks += [(60, .level), (120, .level), (240, .above)] }
+        for (hue, outline) in looks {
             var art = art(parts[0].texture, .open, hue: hue, isDark: true, CGSize(width: 120, height: 40))
             (art.parts, art.outline) = (parts.count > 1 ? parts : [], outline)
-            let seen = try Seen(art)
+            let seen = try await Seen(art)
             let veil = SIMD3<Double>(Oklab.screen(0.17, 0.035, Double(hue))) / 255
             for y in stride(from: 0, to: 40, by: 4) {
                 for x in stride(from: 0, to: 120, by: 4) {

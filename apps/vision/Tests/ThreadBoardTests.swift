@@ -129,6 +129,8 @@ struct ThreadBoardTests {
         let profile = ServerProfile(
             id: "board", label: "Board", serverURL: URL(string: "http://\(BoardStub.host)")!,
             mode: .direct)
+        // No test takes as long, so only the one that wants it sees the offer go.
+        board.undoTime = .seconds(600)
         board.attach(
             ServerSession(
                 profile: profile, credentials: CredentialStore(service: "ThreadBoardTests"),
