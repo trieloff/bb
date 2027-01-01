@@ -20,9 +20,8 @@ import SwiftUI
         @Environment(\.dynamicTypeSize) private var typeSize
         let shell: WebShell
         let layout: Layout
-        /// Whether all else leaves no room for the orb with its word.
+        /// Whether all else leaves no room for the orb.
         @State private var isCramped = false
-        @ScaledMetric(relativeTo: .title3) private var word = 25.0
 
         private var talk: PageTalk { shell.talk }
 
@@ -55,7 +54,7 @@ import SwiftUI
                         TalkText(talk: talk).padding(.vertical, 12)
                     } else {
                         ScrollView {
-                            TalkRoom(height: proxy.size.height - 28, word: word) {
+                            TalkRoom(height: proxy.size.height - 28) {
                                 orb
                                 // The keyboard leaves room for the question only.
                                 TalkSubject(
@@ -90,7 +89,7 @@ import SwiftUI
                             TalkText(talk: talk)
                         } else {
                             ScrollView {
-                                TalkRoom(height: proxy.size.height, word: word) {
+                                TalkRoom(height: proxy.size.height) {
                                     orb
                                     // The keyboard leaves room for the words only.
                                     VStack(spacing: 0) {
@@ -149,10 +148,8 @@ import SwiftUI
                     TalkText(talk: talk).frame(height: 420)
                 } else {
                     ViewThatFits(in: .vertical) {
-                        panelContent(.title2.bold())
-                        // An iPad on its side has less height below its bars.
-                        panelContent(.headline)
-                        ScrollView { panelContent(.headline) }.scrollIndicators(.hidden)
+                        panelContent
+                        ScrollView { panelContent }.scrollIndicators(.hidden)
                             .defaultScrollAnchor(.bottom, for: .sizeChanges)
                     }
                 }
@@ -162,14 +159,14 @@ import SwiftUI
             .environment(\.sideRoom, 20)
         }
 
-        private func panelContent(_ font: Font) -> some View {
+        private var panelContent: some View {
             // It stays beside the app, so the orb is no larger than it has to be.
-            TalkRoom(word: word, most: 180) {
+            TalkRoom(most: 180) {
                 orb
                 VStack(alignment: .leading, spacing: 16) {
                     TalkSubject(shell: shell)
                     receipts
-                    captions(font)
+                    captions
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -236,7 +233,7 @@ import SwiftUI
             } else {
                 HStack(alignment: .top, spacing: 16) {
                     if hasDeskOrb {
-                        TalkOrb(talk: talk)
+                        TalkOrb(talk: talk, hasWord: true)
                             // Its square has room to spare around it, but beside a question the
                             // clock is above it.
                             .padding(.top, asked == nil ? -30 : 40)
@@ -350,24 +347,24 @@ import SwiftUI
         }
 
         private var words: some View {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 receipts
-                captions(.title2.bold())
+                captions
             }
         }
 
-        /// What was said last, and faintly what came before.
-        private func captions(_ font: Font) -> some View {
+        /// What was said last, and faintly what came before. What's asked is larger than that.
+        private var captions: some View {
             let lines = Array((talk.staged?.lines ?? []).suffix(2))
-            return VStack(alignment: .leading, spacing: 14) {
+            return VStack(alignment: .leading, spacing: 16) {
                 ForEach(lines) { line in
                     let isLast = line.id == lines.last?.id
-                    TalkCaption(line: line, font: isLast ? font : .body.bold())
+                    TalkCaption(line: line, font: .body)
                         .opacity(isLast ? 1 : 0.65)
                 }
                 // The orb says all else.
                 if lines.isEmpty, OrbState(talk.staged) == .listening {
-                    Text("Say something").font(font).foregroundStyle(Shade.softWords)
+                    Text("Say something").foregroundStyle(Shade.softWords)
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { time in
                     if let call = talk.staged, call.isConnected {

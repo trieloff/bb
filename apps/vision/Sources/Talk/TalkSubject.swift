@@ -46,7 +46,7 @@ struct TalkSubject: View {
                         QuestionRecordings(board: board, question: question).environment(\.isInPanel, true)
                             .colours(of: entry)
                     }
-                    TalkChoices(entry: entry, board: board) { act($0, on: entry) }.colours(of: entry)
+                    TalkChoices(entry: entry, board: board, pictureHeight: isBelow ? 66 : 104) { act($0, on: entry) }.colours(of: entry)
                 }
             } else if let id = talk.staged?.subject?.threadId, let thread = board.thread(id) {
                 Button {
@@ -152,6 +152,7 @@ private struct TalkChoices: View {
     @Environment(\.dynamicTypeSize) private var textSize
     let entry: Attention.Entry
     let board: ThreadBoard
+    let pictureHeight: Double
     let act: (AttentionChoice) -> Void
     @State private var pictures: [Attention.Entry.Option.ID: UIImage] = [:]
 
@@ -216,7 +217,7 @@ private struct TalkChoices: View {
     private func label(_ choice: AttentionChoice) -> some View {
         VStack(spacing: 8) {
             if hasPictures {
-                Color.clear.frame(height: 66)
+                Color.clear.frame(height: pictureHeight)
                     .overlay {
                         if let picture = pictures[choice.id] {
                             Image(uiImage: picture).resizable().scaledToFill()
