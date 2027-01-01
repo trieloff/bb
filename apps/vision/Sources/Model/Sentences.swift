@@ -49,6 +49,7 @@ struct Sentences: Equatable, Sendable {
     /// Whether the dot before it ended no sentence.
     private static func goesOn(_ before: Substring, _ between: Substring, _ next: Substring) -> Bool {
         if between.contains(where: \.isNewline) { return false }
+        if let end = before.last, "?？！。｡".contains(end) { return false }
         if between.isEmpty || next.first?.isLowercase == true { return true }
         let word = before.split(whereSeparator: \.isWhitespace).last ?? ""
         return Self.shortened.contains(word.trimmingPrefix(while: { !$0.isLetter }).lowercased())

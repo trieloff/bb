@@ -25,6 +25,13 @@ struct SentencesTests {
         #expect(asked("Nothing is asked.") == [])
     }
 
+    /// Some have no space between them, and some go on small.
+    @Test func endsOneAtItsQuestionMark() {
+        #expect(all("準備ができました。公開しますか？はい。") == ["準備ができました。", "公開しますか？", "はい。"])
+        #expect(asked("準備ができました。公開しますか？") == ["公開しますか？"])
+        #expect(asked("Which one? it's for today.") == ["Which one?"])
+    }
+
     @Test func setsTheFirstAsTheHeadline() throws {
         let words = AskedWords("Links have no preview. May I show the amount? It needs a token.", CardLinks())
         #expect(words.lead == .init(text: "Links have no preview."))
