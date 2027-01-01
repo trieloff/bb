@@ -46,7 +46,6 @@ struct LooseEnds<Card: View>: View {
                     Section {
                         ForEach(entries) { entry in
                             LooseEndRow(focus: focus, entry: entry).modifier(arriving)
-                                .edge(ofThread: entry.paceID, named: entry.name, inList: true)
                         }
                     } footer: {
                         if entries.contains(where: focus.isTicked) { clear }
@@ -58,7 +57,6 @@ struct LooseEnds<Card: View>: View {
                             Section {
                                 ForEach(focus.elsewhere) { entry in
                                     LooseEndRow(focus: focus, entry: entry)
-                                        .edge(ofThread: entry.paceID, named: entry.name, inList: true)
                                 }
                             }
                         }
