@@ -3,15 +3,23 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// A picture in a format anyone can open. An iPhone takes them as HEIC, which bb
-/// turns away, since agents can't look at it.
+/// turns away, since agents can't look at it, and a Mac copies them as TIFF.
 struct SharedPicture: Sendable {
     let data: Data
     let type: UTType
 
     var ending: String { type.preferredFilenameExtension ?? "jpeg" }
 
+    private static let known: [UTType] = [.png, .jpeg, .gif, .webP, .svg]
+
     static func isNeeded(for type: UTType) -> Bool {
-        type.preferredMIMEType?.hasPrefix("image/hei") == true
+        type.conforms(to: .image) && !known.contains { type.conforms(to: $0) }
+    }
+
+    /// Which of a picture's forms to take: rather one that says its format than any picture.
+    static func best(of types: [UTType]) -> UTType? {
+        types.first { $0.conforms(to: .image) && $0.preferredMIMEType != nil }
+            ?? types.first { $0.conforms(to: .image) }
     }
 
     /// Its name, ending in what it is now rather than in what it was.
@@ -25,12 +33,24 @@ struct SharedPicture: Sendable {
         return "\(stem).\(type.preferredFilenameExtension ?? "bin")"
     }
 
+    /// What a Mac shares from a screenshot's window is an archive of its `NSImage`, with the
+    /// picture in it.
+    static func source(_ data: Data) -> CGImageSource? {
+        func known(_ data: Data) -> CGImageSource? {
+            CGImageSourceCreateWithData(data as CFData, nil).flatMap { CGImageSourceGetType($0) == nil ? nil : $0 }
+        }
+        if let source = known(data) { return source }
+        let archive = try? PropertyListSerialization.propertyList(from: data, format: nil)
+        let objects = (archive as? [String: Any])?["$objects"] as? [Any]
+        return objects?.lazy.compactMap { $0 as? Data }.compactMap(known).first
+    }
+
     /// As large as it was, but upright, as not everyone turns it by what the
     /// camera noted. That stays behind, and with it where the picture was taken.
     /// - Parameter side: how long its sides may be at most.
     @concurrent
     static func converting(_ data: Data, side: Int? = nil) async -> SharedPicture? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        guard let source = source(data) else { return nil }
         let index = CGImageSourceGetPrimaryImageIndex(source)
         guard
             let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil)

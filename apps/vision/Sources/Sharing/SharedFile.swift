@@ -38,7 +38,9 @@ struct SharedItems {
         let media = types.first { type in
             [UTType.image, .audiovisualContent].contains { type.conforms(to: $0) }
         }
-        if let media { return .file(media) }
+        if let media {
+            return .file(media.conforms(to: .image) ? SharedPicture.best(of: types) ?? media : media)
+        }
         let content = types.first { $0.conforms(to: .data) && !$0.conforms(to: .url) }
         if types.contains(.fileURL) { return content.map { .file($0) } ?? .place }
         if types.contains(where: { $0.conforms(to: .url) }) { return .link }
@@ -116,7 +118,8 @@ extension NSItemProvider {
         guard type.conforms(to: .image) else { return nil }
         return await withCheckedContinuation { continuation in
             _ = loadFileRepresentation(for: type) { url, _, _ in
-                let source = url.flatMap { CGImageSourceCreateWithURL($0 as CFURL, nil) }
+                let data = url.flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
+                let source = data.flatMap(SharedPicture.source)
                 let options: [CFString: Any] = [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: true,

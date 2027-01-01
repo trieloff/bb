@@ -276,7 +276,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **Videos** and screen recordings larger than the 35 MB bb takes are made smaller
   on the device.
 - **HEIC pictures** are converted to JPEG before they leave the device, as bb and
-  most agents can't open them. They keep their size, but not where they were taken.
+  most agents can't open them. They keep their size, but not where they were taken. So is
+  what a Mac hands over as TIFF or as an archive of its own, or to PNG if one can see through it.
 - **What agents ask**: a question, a command or edit to approve or a plan to
   review takes the message box's place until you answer it. Several questions
   are answered in one go. What else waits is a sign with its number meanwhile.
