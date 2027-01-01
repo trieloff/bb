@@ -99,7 +99,9 @@ private struct QuestionPicture: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         Button { open(image) } label: {
-            PicturePlace(image: image, isMissing: isMissing, showing: showing, still: still)
+            PicturePlace(
+                image: image, isMissing: isMissing, showing: showing, still: still, model: board.model(item, still)
+            )
                 .boxCorners(22)
                 .frame(width: size.width, height: size.height)
                 .clipShape(shape)
@@ -144,13 +146,14 @@ struct PicturePlace: View {
     var showing = Showing.picture
     /// What's known of a film or a model by now.
     var still: Still?
+    var model: (() async -> URL?)?
 
     var body: some View {
         Rectangle().fill(Shade.hollow)
             .overlay {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFit()
-                        .lightbox(image)
+                        .lightbox(image, model: model)
                         .overlay { ShowingSign(showing: showing, seconds: still?.seconds, hasStill: true).inFront() }
                 } else if showing != .picture, let still, still.file == nil {
                     ShowingSign(showing: showing, seconds: still.seconds, hasStill: false)

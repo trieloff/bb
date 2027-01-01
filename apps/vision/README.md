@@ -527,6 +527,11 @@ Push notifications aren't supported: bb sends them to its official app only.
   main window and a thread's own. The system fades a window that another one reaches into, and it
   goes by all that an ornament has in it, so there's one only while cards are out, and they have no
   boxes. With Reduce Motion the strip ends at the window's edge.
+- **3D models** step out of their tile (`ModelInBox`): in a thread, in a surface, and among the
+  pictures to choose from. They stand partly before the glass and sway from side to side. It's the
+  same file and the same angle as the still, which shows until the model is there, and stays for one
+  that would only come when asked for, has more than 400,000 triangles, or a colour for each corner.
+  With Reduce Motion the model stands still.
 - **What lies behind the glass** is in a `Box`: a RealityKit portal that both eyes see from their
   own angle. `BoxView` makes it once it's nearly in view, over the same thing flat, which shows
   until then. No clip shape cuts a portal's corners, so the card says how round it is

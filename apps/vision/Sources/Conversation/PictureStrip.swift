@@ -61,6 +61,12 @@ extension Conversation {
         return .there(file, shape: await draw(file, of: source).shape)
     }
 
+    /// What brings a model's file for its tile; nil for anything else, or one that can't be drawn.
+    func model(_ source: String, _ still: Still?) -> (() async -> URL?)? {
+        guard Showing(source) == .model, still?.file != nil else { return nil }
+        return { try? await self.fetchLarge(source, isAsked: false) }
+    }
+
     /// Makes the stills that are missing, once nobody looks at a film or a model any more.
     func drawStills() async {
         while let (source, file) = pictures.undrawn.popFirst() { _ = await draw(file, of: source) }
@@ -197,6 +203,7 @@ struct PictureStrip: View {
 }
 
 struct PictureCard: View {
+    @Environment(Conversation.self) private var conversation
     @Environment(\.displayScale) private var displayScale
     let picture: PictureStrip.Picture
     let fate: PictureFates.Fate?
@@ -232,7 +239,7 @@ struct PictureCard: View {
                         Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
                     }
                 }
-                .lightbox(image)
+                .lightbox(image, model: conversation.model(picture.source, still))
                 .overlay {
                     ShowingSign(
                         showing: picture.showing, seconds: still?.seconds, bytes: bytes, hasStill: image != nil

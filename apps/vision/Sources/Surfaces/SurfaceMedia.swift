@@ -378,7 +378,9 @@ struct SurfaceMoving: View {
                     Button {
                         OpensSlide(conversation: conversation, surface: surface, show: show, place: place)(slide, look)
                     } label: {
-                        tile(slide.showing, conversation.pictures.stills[source], conversation.pictures.shape(of: source), fate)
+                        tile(
+                            source, slide.showing, conversation.pictures.stills[source],
+                            conversation.pictures.shape(of: source), fate)
                     }
                     .buttonStyle(.plain)
                     .grows(slide.id)
@@ -395,7 +397,7 @@ struct SurfaceMoving: View {
     }
 
     private func tile(
-        _ showing: Showing, _ still: Still?, _ shape: Double, _ fate: PictureFates.Fate?
+        _ source: String, _ showing: Showing, _ still: Still?, _ shape: Double, _ fate: PictureFates.Fate?
     ) -> some View {
         let bytes: Int? = if case .waits(let bytes) = fate { bytes } else { nil }
         let width = Self.height * shape
@@ -403,7 +405,10 @@ struct SurfaceMoving: View {
             .aspectRatio(shape, contentMode: .fit)
             .overlay {
                 Rectangle().fill(Shade.hollow)
-                if let look { Image(uiImage: look).resizable().scaledToFill().lightbox(look) }
+                if let look {
+                    Image(uiImage: look).resizable().scaledToFill()
+                        .lightbox(look, model: conversation.model(source, still))
+                }
                 ShowingSign(showing: showing, seconds: still?.seconds, bytes: bytes, hasStill: look != nil).inFront()
             }
             .boxCorners(GalleryCard.corner)
