@@ -56,6 +56,27 @@
             #expect(strip.depth(of: 2) == 0 && strip.depth(of: 1) == 1)
         }
 
+        private final class Token {}
+        private struct Piece: Identifiable { let id: Int }
+
+        @Test("It goes with its gallery, though it has the cards") func isGoneWithItsGallery() async throws {
+            weak var kept: Token?
+            var hasCards = false
+            try await {
+                let token = Token()
+                kept = token
+                let staged = try StagedWindow(size: CGSize(width: 600, height: 300))
+                staged.window.rootViewController = UIHostingController(
+                    rootView: GalleryStrip(items: (0..<3).map { Piece(id: $0) }) { _ in 200 } card: { [token] _ in
+                        Color.clear.onAppear { withExtendedLifetime(token) { hasCards = true } }
+                    })
+                staged.window.isHidden = false
+                #expect(await soon { hasCards })
+                await frames(5)
+            }()
+            #expect(await soon(within: .seconds(10)) { kept == nil })
+        }
+
         @Test("Let go, it comes to rest with a card where the first one begins") func comesToRest() {
             let cards = strip().cards
             #expect(RoomStrip.rest(near: 180, in: -100...640, of: cards) == 210)

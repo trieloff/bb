@@ -124,6 +124,11 @@ final class RoomStrips {
     func remove(_ strip: RoomStrip) { all.removeAll { $0 === strip } }
 }
 
+extension EnvironmentValues {
+    /// Those of the window; nil where none may go beyond it.
+    @Entry fileprivate var roomStrips: RoomStrips?
+}
+
 /// The app's windows that are open. A thread's opens on the right of the main one, and what would
 /// reach from the one into the other makes the system fade one of them.
 @MainActor
@@ -162,7 +167,7 @@ extension View {
 }
 
 private struct GoesIntoRoom: ViewModifier {
-    @Environment(RoomStrips.self) private var strips: RoomStrips?
+    @Environment(\.roomStrips) private var strips
     @Environment(\.windowSize) private var window
     /// None for a thread that waits unseen behind the one that shows.
     @Environment(\.boxDepth) private var depth
@@ -254,7 +259,7 @@ private struct StrewsStrips: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(strips)
+            .environment(\.roomStrips, strips)
             // Even a hidden one would take the room, and the system fades what stands there.
             .background {
                 if isOut(.trailing) {

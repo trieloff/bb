@@ -189,9 +189,10 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             .onAppear {
                 if staysAtEnd { following.begin { goToEnd(reader) } }
                 #if os(visionOS)
-                    beyond.onPull = {
+                    // Not the strip itself, which has this.
+                    beyond.onPull = { [following, atEnd = $isAtEnd] in
                         following.end()
-                        isAtEnd = $0
+                        atEnd.wrappedValue = $0
                     }
                 #endif
             }
@@ -203,7 +204,8 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     #if os(visionOS)
         private var cardsBeyond: [RoomStrip.Card] {
             var start = 0.0
-            return items.map { item in
+            // With the strip itself in them, it would stay for good: it has the cards.
+            return items.map { [card] item in
                 let own = width(item)
                 defer { start += own + GalleryCard.gap }
                 return .init(id: item.id, start: start, width: own) { AnyView(card(item)) }

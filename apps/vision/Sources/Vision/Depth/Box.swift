@@ -30,7 +30,7 @@ struct Box {
 
     /// Gives the opening its shape.
     func cut(_ corners: RectangleCornerRadii) {
-        guard let mesh = try? MeshResource.sheet(size, corners: corners) else { return }
+        guard let mesh = try? MeshResource.opening(size, corners: corners) else { return }
         opening.components.set(ModelComponent(mesh: mesh, materials: [PortalMaterial()]))
     }
 
@@ -160,7 +160,7 @@ extension RectangleCornerRadii {
 
 extension MeshResource {
     /// A flat sheet with a radius of its own for each corner, which looks to the front.
-    fileprivate static func sheet(_ size: CGSize, corners: RectangleCornerRadii) throws -> MeshResource {
+    fileprivate static func opening(_ size: CGSize, corners: RectangleCornerRadii) throws -> MeshResource {
         var places: [SIMD3<Float>] = [.zero]
         let middle = (x: size.width / 2, y: size.height / 2)
         BoxView.shape(corners).path(in: CGRect(origin: .zero, size: size)).cgPath.flattened(threshold: 0.1)
