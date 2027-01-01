@@ -222,6 +222,24 @@ struct SharingTests {
         #expect(desk.look(of: new)?.hue == Cover(threadID: "thr_new", name: "Web shop", isAlone: false).hue)
     }
 
+    /// The plugin takes no more than 500 at a time.
+    @Test func asksForTheLooksOfItsOwnThreads() async throws {
+        let stub = Stub()
+        let threads = (0..<501).map {
+            #"{"id":"thr_\#($0)","projectId":"proj_shop","title":"Old","runtime":{"displayStatus":"idle"},"latestAttentionAt":1,"updatedAt":\#(1000 - $0)}"#
+        }
+        stub.answers["sidebar-bootstrap"] = """
+            {"personalProject":{"id":"proj_personal","name":"Personal","threads":[]},"projects":[
+              {"id":"proj_shop","name":"Web shop","threads":[\(threads.joined(separator: ","))]}]}
+            """
+        let desk = SharingDesk(SharedMatter(text: "Look"), server: stub.server)
+        await desk.load()
+        await desk.readLooks()
+        let asked = stub.posts.map { $0.body["threadIds"] as? [String] ?? [] }
+        #expect(asked.map(\.count) == [500, 1])
+        #expect(asked.flatMap(\.self) == desk.threads.map(\.id))
+    }
+
     @Test func writesTheSameFormToAFile() throws {
         let file = MessageFile(name: "a \"b\".txt", type: "text/plain", data: Data("abc".utf8))
         let place = try file.writeForm("bb-1")
