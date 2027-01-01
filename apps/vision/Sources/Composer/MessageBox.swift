@@ -58,11 +58,11 @@ struct MessageBox: View {
     }
 
     var body: some View {
+        let content = content
         let news = isOnShow
             ? BoxNews(
-                shell, at: place, isCrowded: isCrowded, hasWords: composer.hasText,
+                shell, at: place, isCrowded: isCrowded, isAsking: content.isAsk, hasWords: composer.hasText,
                 known: known.entries(at: place), lifted: lifted) : nil
-        let content = content
         let scene = Scene(place: place, isOnShow: isOnShow)
         let isHere = scene == settled
         VStack(spacing: 8) {

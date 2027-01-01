@@ -9,7 +9,8 @@ struct AskCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header
+            // A question is its own headline.
+            if !isQuestion { header }
             FittingScroll(limit: max(120, shell.room * 0.4)) { content }
             if case .secrets(let secrets) = ask {
                 FlowLayout {
@@ -56,21 +57,16 @@ struct AskCard: View {
                 Image(systemName: kind.symbol).signed(in: kind.shade)
             }
             .font(.subheadline.bold())
-            if let count = pending.asks?.count, count > 1 {
-                Text("1 of \(count)").font(.footnote).foregroundStyle(Shade.softWords)
-            }
+            if let place { Text(place).font(.footnote).foregroundStyle(Shade.softWords) }
             Spacer(minLength: 0)
             Group {
                 switch ask {
-                case .questions:
-                    Button("Stop", systemImage: "stop.fill") { Task { await pending.stop() } }
-                        .accessibilityHint("Ends the run instead of answering")
                 case .plan(let ask):
                     Button("Read", systemImage: "arrow.up.left.and.arrow.down.right") {
                         guard let conversation = shell.conversation.current else { return }
                         shell.request = .text(ask.title, MessageText(ask.plan), shell.model, conversation)
                     }
-                case .approval, .secrets, .page: EmptyView()
+                case .questions, .approval, .secrets, .page: EmptyView()
                 }
             }
             .font(.footnote)
@@ -78,6 +74,11 @@ struct AskCard: View {
             .disabled(pending.isBusy(ask))
         }
     }
+
+    private var isQuestion: Bool { if case .questions = ask { true } else { false } }
+
+    /// Which it is, if there are more.
+    private var place: String? { pending.asks.flatMap { $0.count > 1 ? "1 of \($0.count)" : nil } }
 
     private var name: String {
         switch ask {
@@ -134,7 +135,10 @@ struct AskCard: View {
     private var content: some View {
         switch ask {
         case .questions(let inquiry):
-            InquiryQuestions(questions: inquiry.questions, isBusy: pending.isBusy(ask)) {
+            InquiryQuestions(
+                questions: inquiry.questions, isBusy: pending.isBusy(ask), place: place,
+                stop: { Task { await pending.stop() } }
+            ) {
                 shell.request = $0
             } send: {
                 await pending.answer(ask, with: $0)

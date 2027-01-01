@@ -8,6 +8,10 @@ struct InquiryQuestions: View {
 
     let questions: [Question]
     let isBusy: Bool
+    /// "1 of 2", if the agent asks more than this.
+    var place: String?
+    /// Ends the run instead of answering.
+    var stop: (() -> Void)?
     /// Has something shown that needs more room.
     let present: (DecisionRequest) -> Void
     /// Answers whether they arrived.
@@ -19,10 +23,8 @@ struct InquiryQuestions: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(questions) { question in
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(question.prompt)
-                        .font(.subheadline.bold())
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 12) {
+                    headline(question)
                     FlowLayout {
                         ForEach(question.options) { option in
                             let isChosen = answer(to: question).selected.contains(option.value)
@@ -49,6 +51,32 @@ struct InquiryQuestions: View {
         }
         .labelStyle(.titleAndIcon)
         .disabled(isBusy)
+    }
+
+    /// What's asked, and beside the first one what concerns all of them.
+    private func headline(_ question: Question) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: Attention.Entry.Kind.question.symbol).signed(in: .asking)
+                .accessibilityLabel(Attention.Entry.Kind.question.spoken)
+            Text(question.prompt)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if question.id == questions.first?.id {
+                Spacer(minLength: 0)
+                if let place { Text(place).font(.footnote).foregroundStyle(Shade.softWords).fixedSize() }
+                if let stop {
+                    Button("Stop", systemImage: "stop.fill", action: stop)
+                        .labelStyle(.iconOnly)
+                        .font(.subheadline)
+                        .buttonStyle(RoomyButtonStyle(width: InboxSize.target, height: InboxSize.target))
+                        .foregroundStyle(Shade.link)
+                        .padding(-12)
+                        .padding(.leading, 4)
+                        .accessibilityHint("Ends the run instead of answering")
+                }
+            }
+        }
+        .font(.title3.bold())
     }
 
     @ViewBuilder
