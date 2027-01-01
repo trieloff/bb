@@ -35,7 +35,7 @@ private struct RowGround: UIViewRepresentable {
 
         required init?(coder: NSCoder) { nil }
 
-        override func fit(_ row: CGRect) { fill.frame = row }
+        override func fit(_ row: CGRect, in list: CGRect) { fill.frame = row }
     }
 }
 
@@ -58,9 +58,6 @@ private struct RowEdge: UIViewRepresentable {
         private let border = CALayer()
         private var isRightToLeft = false
 
-        /// How far the words are from the line's outer edge. Only a Mac's rows go on beyond that.
-        private static let margin = 20.0
-
         override init(frame: CGRect) {
             super.init(frame: frame)
             border.backgroundColor = UIColor.white.cgColor
@@ -80,10 +77,9 @@ private struct RowEdge: UIViewRepresentable {
             setNeedsLayout()
         }
 
-        override func fit(_ row: CGRect) {
-            var row = row
+        override func fit(_ row: CGRect, in list: CGRect) {
             #if targetEnvironment(macCatalyst)
-                row = row.intersection(bounds.insetBy(dx: -Self.margin, dy: -.greatestFiniteMagnitude / 4))
+                let row = ThreadEdge.span(of: row, words: bounds, in: list)
             #endif
             func along(_ width: Double) -> CGRect {
                 CGRect(
@@ -108,8 +104,8 @@ private class InRow: UIView {
 
     required init?(coder: NSCoder) { nil }
 
-    /// Places its layers, for which the row is at this place.
-    func fit(_ row: CGRect) {}
+    /// Places its layers, for which the row and its list are at these places.
+    func fit(_ row: CGRect, in list: CGRect) {}
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -129,7 +125,10 @@ private class InRow: UIView {
         super.layoutSubviews()
         atOnce {
             layer.isHidden = row == nil
-            if let cell = row?.cell { fit(convert(cell.bounds, from: cell)) }
+            if let cell = row?.cell {
+                let list = cell.superview ?? cell
+                fit(convert(cell.bounds, from: cell), in: convert(list.bounds, from: list))
+            }
         }
     }
 

@@ -1092,6 +1092,11 @@ room in its metal. `Sources/Vision` has it, and [Orb](Orb/README.md) how it gets
   one chosen. A narrow window hides it. The inspector with the thread's details is always
   beside a thread and can be drawn wider. The thread goes on below it, and at times the system
   doesn't say how much is covered, so `ClearOfInspector` checks that by the inspector's width.
+- What the sidebar covers belongs to a list, too: the margins of its sections count from the
+  list's own edges, below the sidebar. `InboxColumn` adds that, so that the to-dos are in the
+  middle of what one sees.
+- The sidebar's rows begin only just before their words. A thread's line is at the sidebar's edge
+  there, or the dot for news would be on it (`ThreadEdge.span`).
 - At the bottom of the sidebar a line counts the open issues and pull requests, and the
   coordinators and workers at work (`StatusCounts.swift`), whichever place is chosen. It's
   hidden along with the sidebar. The Inbox's list has only the water of the other

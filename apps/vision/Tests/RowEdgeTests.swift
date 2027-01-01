@@ -27,6 +27,22 @@ struct RowEdgeTests {
         #expect(start >= ThreadEdge.inRows, "\(start)")
     }
 
+    /// In a Mac's sidebar it was 8 points before the words, with the dot on it.
+    @Test("On a Mac the line leaves the dot its room") func leavesRoomForTheDot() {
+        let words = CGRect(x: 18, y: 9, width: 234, height: 36)
+        let sidebar = ThreadEdge.span(
+            of: CGRect(x: 10, y: 0, width: 250, height: 54), words: words,
+            in: CGRect(x: 0, y: -100, width: 270, height: 600))
+        #expect(sidebar == CGRect(x: 0, y: 0, width: 270, height: 54))
+        // The dot is at most 12 wide, with its middle 7 before the words.
+        #expect(sidebar.minX + ThreadEdge.inRows <= words.minX - 7 - 6)
+        let wide = CGRect(x: -200, y: 0, width: 800, height: 54)
+        #expect(ThreadEdge.span(of: wide, words: words, in: wide).minX == -2)
+        // On a card it stays at the card's edge.
+        let card = CGRect(x: 2, y: 0, width: 266, height: 54)
+        #expect(ThreadEdge.span(of: card, words: words, in: wide).minX == 2)
+    }
+
     /// A row gets its height only after its words, so the line would end too soon.
     @Test("The line is as high as its row, also once that grows") func reachesTheEnd() async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)

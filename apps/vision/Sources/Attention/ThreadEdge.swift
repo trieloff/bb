@@ -10,6 +10,19 @@ enum ThreadEdge {
     /// Where something has its place between the line and the words: the dot for news in a list, and
     /// the numbers of a list in a thread.
     static let inRows = 4.0
+    /// How far the line and the dot for news reach before the words.
+    static let room = 16.0
+    /// How far the words are from the line's outer edge on a Mac at most.
+    static let margin = 20.0
+
+    /// From where to where the line may be on a Mac, whose rows may begin far before their words.
+    /// In a sidebar they begin only just before them, and the line is outside of the row then.
+    static func span(of row: CGRect, words: CGRect, in list: CGRect) -> CGRect {
+        let first = words.minX - row.minX < room ? list.minX : row.minX
+        let last = row.maxX - words.maxX < room ? list.maxX : row.maxX
+        let start = max(first, words.minX - margin), end = min(last, words.maxX + margin)
+        return CGRect(x: start, y: row.minY, width: max(0, end - start), height: row.height)
+    }
 }
 
 /// Along the leading edge of all the room there is.
