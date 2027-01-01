@@ -6,7 +6,10 @@ import UIKit
 
 /// Draws the widget in all its states. With TEST_RUNNER_BB_PICTURES set to a folder on
 /// this Mac, the pictures are kept there.
+///
+/// It takes the main thread for half a minute on GitHub's Mac, so others get a turn in between.
 @MainActor
+@Suite(.serialized)
 struct OneCardPictureTests {
     private typealias Stage = OneCardStage
     private static let now = OneCardStage.now
@@ -119,9 +122,10 @@ struct OneCardPictureTests {
         ("large", .large, CGSize(width: 338, height: 354)),
     ]
 
-    @Test func drawsEveryState() throws {
+    @Test func drawsEveryState() async throws {
         for (entryName, entry) in Self.states {
             for (sizeName, size, points) in Self.sizes {
+                await Task.yield()
                 let name = "\(entryName)-\(sizeName)"
                 for scheme in [ColorScheme.light, .dark] {
                     try draw(entry, size, points, scheme, "\(name)-\(scheme == .dark ? "dark" : "light")")
@@ -140,9 +144,10 @@ struct OneCardPictureTests {
     }
 
     /// A command is code.
-    @Test func isSetInSanFrancisco() {
+    @Test func isSetInSanFrancisco() async {
         for (name, entry) in Self.states {
             for (_, size, points) in Self.sizes {
+                await Task.yield()
                 let fonts = PrintedFonts(
                     OneCardBody(entry: entry, size: size).frame(width: points.width, height: points.height))
                 #expect(!fonts.names.isEmpty, "\(name)")
@@ -166,9 +171,10 @@ struct OneCardPictureTests {
 
     /// Wherever the Mac is, with "1:22 PM" and with "13:22".
     @Test(arguments: [DynamicTypeSize.xSmall, .large, .xxLarge, .xxxLarge], ["en_US", "en_GB"])
-    func fitsWhereThereIsLeastRoom(_ type: DynamicTypeSize, region: String) {
+    func fitsWhereThereIsLeastRoom(_ type: DynamicTypeSize, region: String) async {
         for (name, entry) in Self.states {
             for (size, width, height) in Self.least {
+                await Task.yield()
                 let view = OneCardBody(entry: entry, size: size)
                     .dynamicTypeSize(type)
                     .environment(\.locale, Locale(identifier: region))

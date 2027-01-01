@@ -400,8 +400,9 @@ struct FlockStateTests {
                 .sizeThatFits(in: CGSize(width: width, height: 1000)).height
         }
 
-        @Test func isNeverHigherThanIOSAllows() throws {
+        @Test func isNeverHigherThanIOSAllows() async throws {
             for moment in try moments() {
+                await Task.yield()
                 for size in [DynamicTypeSize.large, .xxxLarge, .accessibility3] {
                     for width in [340.0, 371, 408] {
                         let height = height(LockedFlock(news: moment.news), width: width, size)
@@ -421,8 +422,9 @@ struct FlockStateTests {
 
         /// An iPad has none, and other pixels to round to.
         @Test(.enabled(if: UIDevice.current.userInterfaceIdiom == .phone))
-        func fitsIntoTheIslandHeldOpen() throws {
+        func fitsIntoTheIslandHeldOpen() async throws {
             for moment in try moments() {
+                await Task.yield()
                 for size in [DynamicTypeSize.large, .accessibility3] {
                     // Of the 160 points, the row beside the camera takes the rest. The card goes
                     // to the lower edge.
@@ -431,8 +433,9 @@ struct FlockStateTests {
             }
         }
 
-        @Test func isSetInSanFrancisco() throws {
+        @Test func isSetInSanFrancisco() async throws {
             for moment in try moments() {
+                await Task.yield()
                 let news = moment.news
                 let fonts = PrintedFonts(
                     VStack {
@@ -452,7 +455,7 @@ struct FlockStateTests {
         }
 
         /// iOS asks for more sizes than it shows, and the widgets quit over a wrong one.
-        @Test func takesWhateverRoomIOSAsksAbout() throws {
+        @Test func takesWhateverRoomIOSAsksAbout() async throws {
             struct Room: Layout {
                 let proposal: ProposedViewSize
 
@@ -471,6 +474,7 @@ struct FlockStateTests {
                 .init(width: nil, height: 160), .init(width: 371, height: nil),
             ]
             for moment in try moments() {
+                await Task.yield()
                 for room in rooms {
                     let views = Room(proposal: room) {
                         LockedFlock(news: moment.news)
@@ -482,9 +486,10 @@ struct FlockStateTests {
             }
         }
 
-        @Test func drawsEveryMoment() throws {
+        @Test func drawsEveryMoment() async throws {
             let folder = ProcessInfo.processInfo.environment["BB_PICTURES"].map { URL(filePath: $0) }
             for moment in try moments() {
+                await Task.yield()
                 for scheme in [ColorScheme.light, .dark] {
                     let ground = LockedFlock.ground
                     let view = LockedFlock(news: moment.news)

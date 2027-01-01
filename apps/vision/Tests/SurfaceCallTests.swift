@@ -132,6 +132,9 @@ struct SurfaceScriptTests {
 /// How the values come into a surface.
 @MainActor
 struct SurfaceCallTests {
+    /// It goes by the clock, and ends as soon as everything is there.
+    private static let patience = Duration.seconds(120)
+
     private static func source(_ parts: String, data: String = #"{"n":1}"#) -> String {
         #"{"createSurface":{"surfaceId":"s","dataModel":\#(data),"components":[\#(parts)]}}"#
     }
@@ -161,7 +164,7 @@ struct SurfaceCallTests {
         for sample in try SurfaceTests.samples.get().surfaces {
             guard let results = sample.results else { continue }
             let surface = try surface(SurfaceTests.text(of: sample.file))
-            await surface.calls.settle(within: .seconds(10))
+            await surface.calls.settle(within: Self.patience)
             for (place, value) in results {
                 let words = place.split(separator: ".").map(String.init)
                 #expect(try part(words[0], of: surface).json(words[1]) == value, "\(place)")
@@ -172,12 +175,12 @@ struct SurfaceCallTests {
     @Test func keepsTheOldValueUntilTheNewOneIsThere() async throws {
         let surface = try surface(Self.source(Self.text("root", "(n) => `${n}!`")))
         #expect(try part("root", of: surface).string(for: "text") == nil)
-        await surface.calls.settle(within: .seconds(10))
+        await surface.calls.settle(within: Self.patience)
         let root = try part("root", of: surface)
         #expect(root.string(for: "text") == "1!")
         set("/n", 2, in: surface)
         #expect(root.string(for: "text") == "1!")
-        await surface.calls.settle(within: .seconds(10))
+        await surface.calls.settle(within: Self.patience)
         #expect(root.string(for: "text") == "2!")
         #expect(try part("root", of: surface).identity == root.identity)
         #expect(surface.isTouched)
@@ -193,7 +196,7 @@ struct SurfaceCallTests {
             try await Task.sleep(for: .milliseconds(3))
             if let now = root.string(for: "text").flatMap(Int.init), seen.last != now { seen.append(now) }
         }
-        await surface.calls.settle(within: .seconds(20))
+        await surface.calls.settle(within: Self.patience)
         #expect(root.string(for: "text") == "60")
         #expect(seen == seen.sorted(), "\(seen)")
     }
@@ -201,7 +204,7 @@ struct SurfaceCallTests {
     @Test func saysThatACallFailedUntilItWorks() async throws {
         let surface = try surface(
             Self.source(Self.text("root", "(n) => { if (n > 1) throw new Error(); return 'fine'; }")))
-        await surface.calls.settle(within: .seconds(10))
+        await surface.calls.settle(within: Self.patience)
         #expect(await soon { !surface.calls.isWaiting && !surface.calls.hasFailed })
         set("/n", 2, in: surface)
         #expect(await soon { surface.calls.hasFailed })
@@ -239,7 +242,7 @@ struct SurfaceCallTests {
         try await Task.sleep(for: .milliseconds(200))
         #expect(try part("root", of: surface).string(for: "text") == nil && !surface.calls.isSlow)
         surface.calls.isAwake = true
-        await surface.calls.settle(within: .seconds(10))
+        await surface.calls.settle(within: Self.patience)
         #expect(try part("root", of: surface).string(for: "text") == "1")
     }
 
@@ -263,7 +266,7 @@ struct SurfaceCallTests {
                     + Self.text("a", "(all) => Object.keys(all).join()") + ","
                     + Self.text("b", "(all) => Object.keys(all).join()", input: object),
                 data: #"{"n":\#(object)}"#))
-        await surface.calls.settle(within: .seconds(10))
+        await surface.calls.settle(within: Self.patience)
         #expect(try part("a", of: surface).string(for: "text") == keys.joined(separator: ","))
         #expect(try part("b", of: surface).string(for: "text") == keys.joined(separator: ","))
         let again = SurfaceSource.core(["mid": "x", "new": "y", "zeta": "z"], like: surface.surface?.dataModel.get("/n"))
@@ -278,7 +281,7 @@ struct SurfaceCallTests {
                 #"{"id":"root","component":"Column","children":["a","b"]},"#
                     + Self.text("a", code, input: #"{"x":1,"y":2}"#) + ","
                     + Self.text("b", code, input: #"{"y":2,"x":1}"#)))
-        await surface.calls.settle(within: .seconds(10))
+        await surface.calls.settle(within: Self.patience)
         #expect(try part("a", of: surface).string(for: "text") == "x,y")
         #expect(try part("b", of: surface).string(for: "text") == "y,x")
         #expect(surface.surface?.dataModel.get("/") == ["n": 1])
@@ -295,7 +298,7 @@ struct SurfaceCallTests {
                 {"id":"list","component":"List","children":{"path":"/all","componentId":"one"}},
                 {"id":"one","component":"Text","text":{"@call":"js","args":{"code":"(n) => { if (n > 2) throw 1; return `no ${n}`; }","input":{"@path":"n"}}}}
                 """#, data: #"{"all":[{"n":1},{"n":2},{"n":3}]}"#))
-        await surface.calls.settle(within: .seconds(10))
+        await surface.calls.settle(within: Self.patience)
         #expect(try await soon { try part("sum", of: surface).string(for: "text") == "sum 4" && surface.calls.hasFailed })
         let items = { try part("list", of: surface).children(for: "children").map { $0.string(for: "text") } }
         #expect(try items() == ["no 1", "no 2", nil])
@@ -407,7 +410,7 @@ struct SurfaceCallTests {
         let profile = ServerProfile(id: "p", label: "P", serverURL: URL(string: "http://127.0.0.1:9")!, mode: .direct)
         let conversation = Conversation(threadID: "thr_a", projectID: nil, session: model.session(for: profile))
         let surface = try surface(SurfaceTests.text(of: "calculator.a2ui.json"))
-        await surface.calls.settle(within: .seconds(10))
+        await surface.calls.settle(within: Self.patience)
         var heights: [Double] = []
         let staged = try StagedWindow(size: CGSize(width: 390, height: 900))
         staged.window.rootViewController = UIHostingController(
