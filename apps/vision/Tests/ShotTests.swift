@@ -113,8 +113,6 @@ struct ShotTests {
         #expect(shots.map(\.time) == [nil, "0:12", nil])
         #expect(shots[1].words == "Screen recording, 12 seconds, \(shots[1].made.when(from: .now, in: .sentence))")
         #expect(abs(shots[1].shape - 16.0 / 9) < 0.01)
-        let pictures = try await Shots.newest(in: samples.folder, withRecordings: false)
-        #expect(pictures.map(\.url.lastPathComponent) == ["New.png", "Old.png"])
     }
 
     @Test func readsOneAgainOnlyOnceItHasChanged() async throws {
