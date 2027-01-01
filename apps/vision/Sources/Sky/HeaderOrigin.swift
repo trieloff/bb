@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What a thread belongs to, below its title: the thread that started it, which a touch
-/// leads to, or else its project.
+/// leads to and which has its own colour, or else its project.
 struct HeaderOrigin: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
@@ -24,7 +24,7 @@ struct HeaderOrigin: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .modifier(Line(ink: sky?.ink ?? .link))
+            .modifier(Line(ink: origin.threadID.flatMap(model.board.colours)?.ink ?? .softWords))
             // Its words are no further from the others than a project's.
             .padding(.vertical, (22 - Reach.hand) / 2)
             .accessibilityLabel(origin.title)

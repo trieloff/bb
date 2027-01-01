@@ -399,10 +399,13 @@ private struct LatestWords: View {
             if let text, let conversation {
                 // The card is by the coordinator, and names it.
                 if entry.isWorkers {
-                    Text("\(entry.title) writes")
-                        .font(.headline)
-                        .foregroundStyle(Shade.softWords)
-                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 8) {
+                        ThreadTile(id: entry.threadID, name: entry.title, side: 24)
+                        Text("\(entry.title) writes")
+                            .font(.headline)
+                            .foregroundStyle(Shade.softWords)
+                            .accessibilityAddTraits(.isHeader)
+                    }
                 }
                 MessageTextView(text: text, isReport: true).environment(conversation)
                 Button("Open thread", systemImage: "arrow.up.right", action: open)

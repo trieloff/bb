@@ -92,10 +92,12 @@ struct ThreadDetails: View {
         if !entries.isEmpty {
             DetailsGroup(title: title, count: entries.count) {
                 ForEach(showsAll.wrappedValue ? entries : Array(entries.prefix(Self.most))) { entry in
+                    let isOwn = entry.threadID == shell.thread?.threadID
                     DetailsRow(
                         symbol: entry.kind.symbol, tint: entry.kind.shade,
-                        title: entry.short ?? entry.text,
-                        detail: entry.threadID == shell.thread?.threadID ? nil : entry.title
+                        thread: isOwn ? nil : board.anyThread(entry.threadID),
+                        sign: TileSign(symbol: entry.kind.symbol, shade: entry.kind.shade), edge: board.colours(of: entry),
+                        title: entry.short ?? entry.text, detail: isOwn ? nil : entry.title
                     ) {
                         onLeave()
                         shell.show(entry)
@@ -157,7 +159,7 @@ struct ThreadDetails: View {
                             member.isUnread && !how.isNews ? NewsSign.spoken : nil, how.spoken, age,
                         ].compactMap(\.self).joined(separator: ", ")
                         DetailsRow(
-                            thread: member, isNew: member.isUnread, title: member.title,
+                            thread: member, edge: board.colours(of: member), isNew: member.isUnread, title: member.title,
                             detail: [how.word, age].compactMap(\.self).joined(separator: ", ").nonEmpty,
                             spoken: "\(member.title), \(standing)"
                         ) { go(to: member.id) }

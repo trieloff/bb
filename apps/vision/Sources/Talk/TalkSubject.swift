@@ -53,7 +53,7 @@ struct TalkSubject: View {
                     open(id)
                 } label: {
                     TalkCalmCard(
-                        title: thread.title, detail: board.standing(of: thread).spoken, isLink: true)
+                        thread: thread, title: thread.title, detail: board.standing(of: thread).spoken, isLink: true)
                 }
                 .buttonStyle(.plain)
             } else if showsCalm, let attention {
@@ -112,6 +112,8 @@ struct TalkSubject: View {
 
 /// What to show when nothing on the card waits for an answer.
 private struct TalkCalmCard: View {
+    /// The one it's about; nil for how things are.
+    var thread: ThreadSummary?
     let title: String
     let detail: String
     var water: WaterPart?
@@ -120,6 +122,9 @@ private struct TalkCalmCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
+                if let thread {
+                    ThreadTile(id: thread.id, name: thread.title, side: 27).padding(.trailing, 4)
+                }
                 Text(title).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
                 if isLink {
                     Image(systemName: "chevron.forward").font(.caption.bold()).accessibilityHidden(true)

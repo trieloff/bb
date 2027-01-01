@@ -12,10 +12,12 @@ struct FindingRow: View {
             FoundThread(thread: thread, title: title)
                 .modifier(WithTile(thread: thread))
                 .modifier(FoundThreadActions(thread: thread))
+                .edge(ofThread: thread.id, named: thread.title, inList: true)
         case .message(let thread, let hit):
             FoundMessage(thread: thread, hit: hit)
                 .modifier(WithTile(thread: thread))
                 .modifier(FoundThreadActions(thread: thread))
+                .edge(ofThread: thread.id, named: thread.title, inList: true)
         case .work(let item, let title): FoundWork(item: item, title: title, shell: shell)
         case .file(let hit): FoundFile(hit: hit)
         }

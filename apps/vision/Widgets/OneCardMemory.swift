@@ -18,6 +18,8 @@ struct OneCardMemory: Codable, Sendable {
         var coordinatorID: String?
         /// Who asked.
         let name: String
+        /// The look of the thread with that name; nil if it isn't known.
+        var look: ThreadLook?
         /// "Teal sent".
         let words: String
         let sendsAt: Date
@@ -43,6 +45,8 @@ struct OneCardMemory: Codable, Sendable {
     /// Why the last tap came to nothing.
     struct Trouble: Codable, Equatable, Sendable {
         let name: String
+        /// Of the thread with that name; nil if it isn't known.
+        var look: ThreadLook?
         let words: String
         let reason: String
         let at: Date
@@ -241,10 +245,11 @@ actor OneCardReader {
                 return
             }
             trouble = .init(
-                name: entry.name, words: "Not sent",
+                name: entry.name, look: entry.shown, words: "Not sent",
                 reason: receipt.reason ?? "The server refused it.", at: .now)
         } catch {
-            trouble = .init(name: entry.name, words: "Not sent", reason: error.inShort, at: .now)
+            trouble = .init(
+                name: entry.name, look: entry.shown, words: "Not sent", reason: error.inShort, at: .now)
         }
         _ = change { $0.trouble = trouble }
     }
@@ -256,17 +261,20 @@ actor OneCardReader {
     }
 
     func takeBack(_ answerID: String) async {
-        let name = OneCardMemory.load().given.first { $0.answerID == answerID }?.name ?? ""
-        var trouble: OneCardMemory.Trouble?
+        let given = OneCardMemory.load().given.first { $0.answerID == answerID }
+        func trouble(_ words: String, _ reason: String) -> OneCardMemory.Trouble {
+            .init(name: given?.name ?? "", look: given?.look, words: words, reason: reason, at: .now)
+        }
+        var problem: OneCardMemory.Trouble?
         do {
             let receipt = try await TakeBack(answerID).send()
-            if !receipt.ok { trouble = .init(name: name, words: "Already sent", reason: "", at: .now) }
+            if !receipt.ok { problem = trouble("Already sent", "") }
         } catch {
-            trouble = .init(name: name, words: "Not undone", reason: error.inShort, at: .now)
+            problem = trouble("Not undone", error.inShort)
         }
         _ = change {
-            if trouble == nil { $0.given.removeAll { $0.answerID == answerID } }
-            $0.trouble = trouble
+            if problem == nil { $0.given.removeAll { $0.answerID == answerID } }
+            $0.trouble = problem
         }
     }
 }
@@ -302,7 +310,7 @@ extension OneCardMemory.Given {
         guard let answerID = receipt.answerId, let time = receipt.sendsAt else { return nil }
         self.init(
             answerID: answerID, entryID: entry.id, threadID: entry.threadID,
-            coordinatorID: entry.coordinator?.threadID, name: entry.name,
+            coordinatorID: entry.coordinator?.threadID, name: entry.name, look: entry.shown,
             words: choice.receipt.withoutColorCode, sendsAt: Date(timeIntervalSince1970: time / 1000),
             at: .now, thing: entry.kind == .loose ? .init(entry) : nil)
     }

@@ -58,11 +58,9 @@ struct ChoiceButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
+        Button { if !isBusy { action() } } label: {
             HStack(spacing: 6) {
-                if isBusy {
-                    ProgressView().controlSize(.mini)
-                } else if isChosen {
+                if isChosen {
                     Image(systemName: "checkmark").imageScale(.small)
                 } else if let symbol {
                     Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
@@ -70,10 +68,13 @@ struct ChoiceButton: View {
                 Text(title).multilineTextAlignment(.leading)
             }
             .font(.subheadline)
+            .modifier(Waits(isBusy: isBusy, tint: isProminent ? .white : nil))
         }
+        .accessibilityLabel(title)
         .modifier(Style(isProminent: isProminent))
         .buttonBorderShape(.roundedRectangle(radius: 16))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
+        .waits(isBusy)
     }
 
     private struct Style: ViewModifier {
@@ -203,7 +204,7 @@ struct DecisionFailure: View {
     let threadID: String
 
     var body: some View {
-        if let failure = board.decisionFailures[threadID] {
+        if let failure = board.cardFailure(of: threadID) {
             Label(failure, systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote)
                 .foregroundStyle(.red)

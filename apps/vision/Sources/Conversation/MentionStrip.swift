@@ -46,8 +46,10 @@ private struct MentionCard: View {
         let title = thread?.title ?? (model.board.others.gone.contains(id) ? "A thread that’s gone" : " ")
         Button(action: follow) {
             ThreadLine(thread: thread, title: title)
-                .padding(.horizontal, 8)
+                .padding(.leading, 12)
+                .padding(.trailing, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .edge(ofThread: thread?.id, named: title)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

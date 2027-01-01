@@ -141,7 +141,7 @@ extension SearchToken {
     }
 }
 
-/// A token's words, with the picture of a project in front.
+/// A token's words, with the picture of a project or a coordinator in front.
 struct SearchTokenLabel: View {
     let token: SearchToken
 
@@ -151,6 +151,8 @@ struct SearchTokenLabel: View {
         } icon: {
             if case .project(let id, let name) = token {
                 ProjectDisc(id: id, name: name, side: 20)
+            } else if case .coordinator(let id, let name) = token {
+                ThreadTile(id: id, name: name, side: 20)
             } else {
                 Image(systemName: token.symbol)
             }

@@ -81,9 +81,9 @@ struct PutOffList: View {
         NavigationStack {
             List(things) { thing in
                 HStack(spacing: 12) {
-                    Image(systemName: thing.entry.kind.symbol)
-                        .signed(in: thing.entry.kind.shade)
-                        .accessibilityHidden(true)
+                    ThreadTile(
+                        id: thing.entry.paceID, name: thing.entry.name, side: 30,
+                        sign: TileSign(symbol: thing.entry.kind.symbol, shade: thing.entry.kind.shade))
                     VStack(alignment: .leading, spacing: 2) {
                         LinkedWords(thing.entry.text, thing.entry.links)
                             .opensLinks(of: thing.entry, shell: focus.shell) { dismiss() }
@@ -94,7 +94,7 @@ struct PutOffList: View {
                     Spacer(minLength: 0)
                     Button("Wake") { wake(thing.entry) }
                         .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
-                        .disabled(model.board.deciding[thing.entry.threadID] != nil)
+                        .disabled(model.board.cardCalls.deciding(in: thing.entry.threadID) != nil)
                         .accessibilityLabel("Wake \(thing.entry.text)")
                 }
                 .accessibilityElement(children: .contain)
@@ -102,7 +102,7 @@ struct PutOffList: View {
                 .contentShape(.rect)
                 .contextMenu {
                     Button("Wake", systemImage: "alarm") { wake(thing.entry) }
-                        .disabled(model.board.deciding[thing.entry.threadID] != nil)
+                        .disabled(model.board.cardCalls.deciding(in: thing.entry.threadID) != nil)
                     PassingItems(parcel: Parcel(thing.entry, on: model.board), shell: focus.shell) {
                         open(thing.entry)
                     }
@@ -110,6 +110,7 @@ struct PutOffList: View {
                         Button("Open thread", systemImage: "arrow.up.right") { open(thing.entry) }
                     }
                 }
+                .edge(ofThread: thing.entry.paceID, named: thing.entry.name, inList: true)
             }
             .navigationTitle("Snoozed")
             .navigationBarTitleDisplayMode(.inline)

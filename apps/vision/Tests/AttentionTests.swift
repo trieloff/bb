@@ -376,6 +376,41 @@ struct AttentionDeskTests {
         #expect(desk.failure?.reason == "Someone else answered." && desk.undoable == nil)
     }
 
+    private func loose(_ id: String) -> Attention.Entry {
+        var entry = entry(id, .loose)
+        entry.source = .card(itemID: id)
+        return entry
+    }
+
+    /// The card itself has it as open until the server has let go of the answer.
+    @Test func remembersTicksUntilTheyWaitAgain() async {
+        let (one, two) = (loose("l1"), loose("l2"))
+        desk.receive(Attention(entries: [one, two]), asOf: .now)
+        await desk.answer(one.act(.done), saying: "Done")
+        await desk.answer(two.act(.done), saying: "Done")
+        #expect(desk.ticks.map(\.id) == ["l1", "l2"], "The second one didn't count")
+        desk.receive(Attention(), asOf: .now)
+        #expect(desk.ticks.count == 2)
+
+        server.refusal = "The card is gone."
+        desk.receive(Attention(entries: [loose("l3")]), asOf: .now)
+        await desk.answer(loose("l3").act(.done), saying: "Done")
+        #expect(desk.ticks.map(\.id) == ["l1", "l2"] && desk.failure?.reason == "The card is gone.")
+        desk.receive(Attention(entries: [one]), asOf: .now)
+        #expect(desk.ticks.map(\.id) == ["l2"])
+    }
+
+    @Test func takesTheFirstOfTwoTicksOffWhileTheServerHoldsIt() async {
+        let (one, two) = (loose("l1"), loose("l2"))
+        desk.receive(Attention(entries: [one, two]), asOf: .now)
+        await desk.answer(one.act(.done), saying: "Done")
+        await desk.answer(two.act(.done), saying: "Done")
+        #expect(await desk.takeOff(one))
+        #expect(server.asked == ["answerQueue", "answerQueue", "undoAnswer"])
+        #expect(desk.ticks.map(\.id) == ["l2"] && desk.attention?.entries.map(\.id) == ["l1"])
+        #expect(await !desk.takeOff(one), "It isn't held any more")
+    }
+
     /// What was read before the answer arrived still has the question.
     @Test func keepsAnAnsweredQuestionAwayFromAnOlderRead() async {
         let before = ContinuousClock.now
