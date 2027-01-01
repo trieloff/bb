@@ -254,9 +254,10 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   a line, Command-Return steers, the up arrow in an empty box brings back what you
   sent before, and bb's shortcuts work.
 - **A new thread** has its project, place, branch, agent and model in two rows of chips.
-  The rest of the page is one grid: the project's open issues and your latest screenshots,
-  the newest first, but no more than two of a kind in a row while there are others. Tap an
-  issue to name it in the message and a screenshot to attach it, and again to take it back.
+  The rest of the page is one grid: the project's open issues and your latest screenshots and
+  screen recordings, the newest first, but no more than two of a kind in a row while there are
+  others. Tap an issue to name it in the message and a screenshot or a recording to attach it,
+  and again to take it back.
   A fork without issues of its own shows those of the repository it was forked from. The
   screenshots come once you tap their tile: a Mac asks for the folder, the others for access to
   Photos. Without access to all of them the tile stays, for you to choose more, or to get to the
@@ -1949,8 +1950,9 @@ handed it, and it goes no further than this:
 
 The page for a new thread (`ThreadWall`) has them among issues, where the system's picker can't
 be. So `WallShots` reads Photos itself, for which the system asks, once the person tapped the
-tile that offers it. It looks for screenshots only, the latest 24, while the page is open. On a
-Mac it has the tray's folder.
+tile that offers it. It looks for screenshots and recordings of the screen only, the latest 24
+together, while the page is open. Of a recording that was trimmed, it sends what's left. On a Mac
+it has the tray's folder.
 
 The tray hangs over the messages as the suggestions do, so nothing moves. For the same reason
 the box shows a first attachment only once the tray is gone. It hangs above bb's page, too

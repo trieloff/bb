@@ -1,19 +1,14 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A picture or a recording of the screen, in the folder where a Mac puts them.
-struct ShotFile: Equatable, Identifiable, Sendable {
-    let url: URL
-    let made: Date
-    /// When something was last written to it.
-    let changed: Date?
-    /// How wide it is for its height.
-    let shape: Double
+/// A picture or a recording of the screen.
+protocol Shot {
+    var made: Date { get }
     /// How long it goes on; nil for a picture.
-    let length: Duration?
+    var length: Duration? { get }
+}
 
-    var id: String { url.path }
-
+extension Shot {
     /// What VoiceOver calls it. Its name only has the time of day.
     var words: String {
         let what = length.map {
@@ -26,6 +21,19 @@ struct ShotFile: Equatable, Identifiable, Sendable {
     var time: String? {
         length.map { $0.formatted(.time(pattern: $0 < .seconds(3600) ? .minuteSecond : .hourMinuteSecond)) }
     }
+}
+
+/// One in the folder where a Mac puts them.
+struct ShotFile: Shot, Equatable, Identifiable, Sendable {
+    let url: URL
+    let made: Date
+    /// When something was last written to it.
+    let changed: Date?
+    /// How wide it is for its height.
+    let shape: Double
+    let length: Duration?
+
+    var id: String { url.path }
 }
 
 /// The folder with a Mac's screenshots. The person chooses it once, and the app remembers
@@ -161,7 +169,7 @@ enum Shots {
     /// The newest first. Those that are `known` and haven't changed aren't read again.
     @concurrent
     static func newest(
-        in folder: URL, knowing known: [ShotFile] = [], most: Int = Shots.most, withRecordings: Bool = true
+        in folder: URL, knowing known: [ShotFile] = [], most: Int = Shots.most
     ) async throws -> [ShotFile] {
         let isIn = folder.startAccessingSecurityScopedResource()
         defer { if isIn { folder.stopAccessingSecurityScopedResource() } }
@@ -174,7 +182,7 @@ enum Shots {
                 let type = values.contentType
             else { return nil }
             let isMovie = type.conforms(to: .movie)
-            guard isMovie ? withRecordings : type.conforms(to: .image) else { return nil }
+            guard isMovie || type.conforms(to: .image) else { return nil }
             return (url, made, values.contentModificationDate, isMovie)
         }
         .sorted { $0.made > $1.made }

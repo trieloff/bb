@@ -3,18 +3,18 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One of the latest screenshots, wherever the device keeps them.
-struct WallShot: Equatable, Identifiable, Sendable {
+/// One of the latest screenshots and recordings, wherever the device keeps them.
+struct WallShot: Shot, Equatable, Identifiable, Sendable {
     /// The same as in the tray, so what's chosen there is marked here.
     let id: String
     let made: Date
-
-    var words: String { "Screenshot, " + made.when(from: .now, in: .sentence) }
+    let length: Duration?
 }
 
-/// The latest screenshots for the page of a new thread. It looks at nothing until the person
-/// asks for them there. A Mac has them in a folder; elsewhere they're in Photos, which the
-/// app needs access to, as the system's own picker can't stand among other things.
+/// The latest screenshots and recordings of the screen for the page of a new thread. It looks at
+/// nothing until the person asks for them there. A Mac has them in a folder; elsewhere they're in
+/// Photos, which the app needs access to, as the system's own picker can't stand among other
+/// things.
 @MainActor
 @Observable
 final class WallShots {
@@ -41,7 +41,7 @@ final class WallShots {
         self.settings = settings
         #if targetEnvironment(macCatalyst)
             folder = ShotFolder(settings: settings) {
-                try await Shots.newest(in: $0, knowing: $1, most: Self.most, withRecordings: false)
+                try await Shots.newest(in: $0, knowing: $1, most: Self.most)
             }
         #endif
     }
@@ -59,7 +59,7 @@ final class WallShots {
     }
 
     #if targetEnvironment(macCatalyst)
-        var shots: [WallShot] { folder.shots.map { WallShot(id: $0.id, made: $0.made) } }
+        var shots: [WallShot] { folder.shots.map { WallShot(id: $0.id, made: $0.made, length: $0.length) } }
 
         func open() async {
             guard isOn else { return access = .unasked }
@@ -140,16 +140,19 @@ final class WallShots {
             guard access == .open || access == .limited else { return }
             let options = PHFetchOptions()
             options.predicate = NSPredicate(
-                format: "(mediaSubtypes & %d) != 0", PHAssetMediaSubtype.photoScreenshot.rawValue)
+                format: "(mediaSubtypes & %d) != 0 OR (mediaSubtypes & %d) != 0",
+                PHAssetMediaSubtype.photoScreenshot.rawValue, PHAssetMediaSubtype.videoScreenRecording.rawValue)
             options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
             options.fetchLimit = Self.most
             var latest: [PHAsset] = []
-            PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { asset, _, _ in
+            PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
                 latest.append(asset)
             }
             assets = Dictionary(latest.map { ($0.localIdentifier, $0) }) { first, _ in first }
             let next = latest.map {
-                WallShot(id: $0.localIdentifier, made: $0.creationDate ?? .distantPast)
+                WallShot(
+                    id: $0.localIdentifier, made: $0.creationDate ?? .distantPast,
+                    length: $0.mediaType == .video ? .seconds(max(1, Int($0.duration.rounded()))) : nil)
             }
             if next != found { found = next }
         }
@@ -162,7 +165,9 @@ final class WallShots {
         func choose(_ shot: WallShot, in composer: Composer) {
             if composer.chosenShots.contains(shot.id) { return composer.putBack(shot: shot.id) }
             guard let asset = assets[shot.id] else { return }
-            composer.attach("Screenshot", shot: shot.id) { try await LibraryReader.file(asset) }
+            composer.attach(shot.length == nil ? "Screenshot" : "Screen recording", shot: shot.id) {
+                try await LibraryReader.file(asset)
+            }
         }
     #endif
 }
@@ -203,6 +208,7 @@ final class WallShots {
         }
 
         static func file(_ asset: PHAsset) async throws -> MessageFile {
+            if asset.mediaType == .video { return try await recording(asset) }
             let options = PHImageRequestOptions()
             options.deliveryMode = .highQualityFormat
             options.isNetworkAccessAllowed = true
@@ -219,6 +225,26 @@ final class WallShots {
             let name = PHAssetResource.assetResources(for: asset).first?.originalFilename
             return try await Shots.file(
                 read.data, name: name ?? "Screenshot.png", type: read.type.flatMap { UTType($0) } ?? .png)
+        }
+
+        private static func recording(_ asset: PHAsset) async throws -> MessageFile {
+            let all = PHAssetResource.assetResources(for: asset)
+            let original = all.first { $0.type == .video }
+            // One that was trimmed is there in full, too.
+            guard let shown = all.first(where: { $0.type == .fullSizeVideo }) ?? original else {
+                throw MessageFile.Unfit.unreadable
+            }
+            let type = UTType(shown.uniformTypeIdentifier) ?? .quickTimeMovie
+            let copy = URL.temporaryDirectory.appending(path: UUID().uuidString)
+                .appendingPathExtension(for: type)
+            defer { try? FileManager.default.removeItem(at: copy) }
+            let options = PHAssetResourceRequestOptions()
+            options.isNetworkAccessAllowed = true
+            try await PHAssetResourceManager.default().writeData(for: shown, toFile: copy, options: options)
+            try Task.checkCancellation()
+            // The trimmed one is called the same for every recording.
+            let name = ((original ?? shown).originalFilename as NSString).deletingPathExtension
+            return try await MessageFile.reading(copy, of: type, named: name)
         }
     }
 #endif
