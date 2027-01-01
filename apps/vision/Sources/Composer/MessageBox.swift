@@ -108,10 +108,11 @@ struct MessageBox: View {
                 .modifier(BoxGround(isSolid: news?.head?.isPanel == true || content.isAsk))
                 .background { BoxMark() }
                 .animation(
-                    isHere && !reducesMotion ? .place : nil,
+                    isHere && !reducesMotion && !comesForward ? .place : nil,
                     value: Shape(
                         head: news?.head?.id, ask: content.askID, isWriting: content.isWriting,
                         hasAttached: composer.showsAttached, hasProblem: composer.problem != nil))
+                .standsBeforeNext(of: shell, isUnfolded: news?.head?.isUnfolded == true)
                 .modifier(HoldsSuggestions(composer: composer))
                 .anchorPreference(key: OutsideArrow.self, value: .bounds) { box in
                     guard let outside, content.isWriting else { return nil }
@@ -130,6 +131,15 @@ struct MessageBox: View {
         .onChange(of: isOnShow && shell.box.state?.layers.isEmpty == false) { _, isCovered in
             composer.follow(.page, isOpen: isCovered)
         }
+    }
+
+    /// Whether all of it moves, as what waits next comes up. What's in it is there at once.
+    private var comesForward: Bool {
+        #if os(visionOS)
+            shell.inbox.bringsNext
+        #else
+            false
+        #endif
     }
 
     private var conversation: Conversation? { composer.conversation() }

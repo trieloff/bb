@@ -144,6 +144,9 @@ extension BoxNews.Subject {
         }
     }
 
+    /// Whether it's what waits, with all there is to answer.
+    var isUnfolded: Bool { if case .panel = self { true } else { false } }
+
     /// Whether it's worth a line of its own, if nothing before it has that.
     fileprivate func canLead(isCrowded: Bool) -> Bool {
         switch self {

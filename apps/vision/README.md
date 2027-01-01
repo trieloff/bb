@@ -532,6 +532,10 @@ Push notifications aren't supported: bb sends them to its official app only.
   same file and the same angle as the still, which shows until the model is there, and stays for one
   that would only come when asked for, has more than 400,000 triangles, or a colour for each corner.
   With Reduce Motion the model stands still.
+- **What waits next** in the Inbox stands behind the one to answer in the message box, one further
+  back than the other, each in its thread's colour (`NextBehind`). Once that's answered, they all come
+  a place forward. Choosing another one in the list has it come from there, too. With Reduce Motion
+  it fades in.
 - **What lies behind the glass** is in a `Box`: a RealityKit portal that both eyes see from their
   own angle. `BoxView` makes it once it's nearly in view, over the same thing flat, which shows
   until then. No clip shape cuts a portal's corners, so the card says how round it is

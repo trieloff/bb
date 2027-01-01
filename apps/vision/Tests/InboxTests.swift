@@ -83,6 +83,22 @@ struct InboxFocusTests {
         #expect(focus.arrival != nil && focus.arrival?.side == nil)
     }
 
+    /// In the order in which they come up as one after the other is answered.
+    @Test func knowsWhatComesNext() async {
+        #expect(focus.next(2).isEmpty)
+        focus.follow(Attention(entries: all), first: nil)
+        #expect(focus.next(2).map(\.id) == ["b", "c"])
+        #expect(focus.next(1).map(\.id) == ["b"])
+        focus.go(to: "b")
+        #expect(focus.next(2).map(\.id) == ["c", "a"])
+        // While the one that's answered is still there to see, the next one has its place.
+        focus.pause = .milliseconds(200)
+        focus.follow(Attention(entries: [all[0], all[2]]), first: nil)
+        #expect(focus.shown?.id == "b" && focus.next(2).map(\.id) == ["c", "a"])
+        #expect(await soon { focus.shown?.id == "c" })
+        #expect(focus.next(2).map(\.id) == ["a"])
+    }
+
     @Test func isThereAtOnceForTheKeys() {
         focus.follow(Attention(entries: all), first: nil)
         focus.go(to: "b")

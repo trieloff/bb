@@ -51,6 +51,9 @@ final class InboxFocus {
     /// name the thread has for it.
     private(set) var given: Set<String> = []
 
+    /// How high the message box is with the one in front, and was with the one before.
+    @ObservationIgnored var boxHeight = (now: 0.0, before: 0.0)
+
     @ObservationIgnored private var attention: Attention?
     /// Where the one in front was in the pile when it was last there.
     @ObservationIgnored private var lastPlace = 0
@@ -131,7 +134,10 @@ final class InboxFocus {
             arrival = isAtOnce || shown == nil ? nil : Arrival(side: place.map { $0 < lastPlace ? .before : .after })
         }
         shown = next
-        if isAnother { unfoldShown() }
+        if isAnother {
+            boxHeight.before = boxHeight.now
+            unfoldShown()
+        }
     }
 
     func isWaiting(_ id: Stop.ID) -> Bool { stops.contains { $0.id == id } }
@@ -155,6 +161,15 @@ final class InboxFocus {
             stops.indices.contains(index + steps)
         else { return nil }
         return stops[index + steps]
+    }
+
+    /// What comes up once the one in front is answered, and what after that.
+    func next(_ count: Int) -> [Stop] {
+        guard let shown else { return [] }
+        let others = stops.filter { $0.id != shown.id }
+        // One that's answered has left, and the next one has its place.
+        let place = min(stops.firstIndex { $0.id == shown.id } ?? lastPlace, others.count)
+        return Array((others[place...] + others[..<place]).prefix(count))
     }
 
     func move(by steps: Int, atOnce isAtOnce: Bool = false) {
