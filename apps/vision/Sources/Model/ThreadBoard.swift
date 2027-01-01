@@ -449,7 +449,8 @@ final class ThreadBoard {
     func cardFailure(of threadID: String) -> String? {
         if let failure = cardCalls.failures[threadID] { return failure }
         guard let failure = desk.failure, let attention = desk.attention else { return nil }
-        let isOnCard = (attention.entries + attention.elsewhere)
+        // A tick that couldn't be taken off doesn't wait any more.
+        let isOnCard = (attention.entries + attention.elsewhere + desk.ticks)
             .contains { $0.id == failure.entryID && $0.threadID == threadID && $0.isOnCard }
         return isOnCard ? failure.reason : nil
     }

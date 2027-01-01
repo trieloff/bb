@@ -59,6 +59,8 @@ struct DecisionCardItems: View {
             focus.tick(entry, on: board)
         } else if action == .reopen, let focus = shell?.inbox, let entry = board.desk.ticked(item.id, on: threadID) {
             focus.untick(entry, on: board)
+        } else if action == .done, board.desk.tickAgain(item.id, on: threadID) {
+            return
         } else {
             Task { await board.decide(.act(action, on: item, of: threadID)) }
         }
