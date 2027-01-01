@@ -540,9 +540,13 @@ Push notifications aren't supported: bb sends them to its official app only.
   own angle. `BoxView` makes it once it's nearly in view, over the same thing flat, which shows
   until then. No clip shape cuts a portal's corners, so the card says how round it is
   (`boxCorners`). At the window's edge it's as round as the window (`meetsWindow`).
+- **A box shuts** where nothing would cut it (`boxShare`): a tile or a pinned card in a round corner
+  of the window (`shutsInCorners`), and a strip's card where the list or the details begin. It gets
+  flat on the way there, and the same thing flat shows. What lies on it comes back to the glass.
 - **What lies on it** has to stand before it in the room (`inFront`), as the opening is a hair
   before the glass: words and signs on a card, and over the messages the box to write in, the
-  header and whatever else (`Lift`). Without that it's there, but behind the box.
+  header, the line in a thread's colour and whatever else (`Lift`). Without that it's there, but
+  behind the box.
 
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.

@@ -219,10 +219,10 @@ struct EventDisc: View {
 }
 
 extension View {
-    /// The line of a thread along a card, or for a row of a list. It's named as its `ThreadTile` is,
-    /// so both have the same colour.
-    func edge(ofThread id: String?, named name: String, inList: Bool = false) -> some View {
-        modifier(EdgeOfThread(id: id, name: name, isInList: inList))
+    /// The line of a thread along a card with this corner, or for a row of a list. It's named as its
+    /// `ThreadTile` is, so both have the same colour.
+    func edge(ofThread id: String?, named name: String, inList: Bool = false, corner: Double = 0) -> some View {
+        modifier(EdgeOfThread(id: id, name: name, isInList: inList, corner: corner))
     }
 }
 
@@ -231,10 +231,11 @@ private struct EdgeOfThread: ViewModifier {
     let id: String?
     let name: String
     let isInList: Bool
+    let corner: Double
 
     func body(content: Content) -> some View {
         let colours = id.map { SkyColours(hue: model.board.cover(of: $0, named: name).hue) }
-        if isInList { content.rowEdge(colours) } else { content.threadEdge(colours) }
+        if isInList { content.rowEdge(colours) } else { content.threadEdge(colours, corner: corner) }
     }
 }
 

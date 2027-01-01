@@ -81,6 +81,7 @@ struct WorkWall: View {
                 opened: family.contains(anyOf: opened) ? opened : [], size: size, height: height * room.scale,
                 lines: lines, isPinned: kind == .pinned, isSelected: isSelected)
         }
+        .shutsInCorners()
         .accessibilityIdentifier("work-tile")
     }
 }
@@ -104,7 +105,7 @@ struct SnoozedTiles: View {
                     HStack(alignment: .top, spacing: WallMeasure.gap) {
                         ForEach(row) { family in
                             tile(family, corner: 13, isCard: false) {
-                                SnoozedTile(family: family, scale: room.scale, isSelected: $0)
+                                SnoozedTile(family: family, scale: room.scale, isSelected: $0).shutsInCorners()
                             }
                             .accessibilityIdentifier("snoozed-tile")
                         }

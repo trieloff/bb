@@ -18,6 +18,18 @@
             #expect(BoxWalls(try picture { SIMD4(200, 200, 200, $0 < 4 ? 0 : 1) }) == nil)
         }
 
+        @Test("The window's round corners shut it, and its straight edges don't") func shutsInCorners() {
+            func share(_ x: Double, _ bottom: Double) -> Double {
+                WindowCorner.share(
+                    of: CGRect(x: x, y: bottom - 120, width: 180, height: 120), in: CGSize(width: 1000, height: 600))
+            }
+            #expect(share(16, 540) == 1)
+            #expect(share(16, 590) == 0, "The corner ends 11 points higher there")
+            #expect((0.1..<0.9).contains(share(16, 570)), "It opens bit by bit")
+            #expect(share(400, 660) == 1 && share(-20, 300) == 1)
+            #expect(share(16, 700) == 0 && share(810, 660) == 0)
+        }
+
         private func picture(_ colour: @escaping @Sendable (Int) -> SIMD4<Float>) throws -> CGImage {
             try #require(Pixels(width: 16, height: 16, hasAlpha: true) { x, _ in colour(x) }.image)
         }

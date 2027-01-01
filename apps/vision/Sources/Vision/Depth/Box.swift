@@ -79,7 +79,8 @@ struct BoxSheet {
 /// An opening in the window with a room behind it, while it's in view or close to that. It takes
 /// no touches: what it lies on does.
 struct BoxView: View {
-    @Environment(\.boxDepth) private var share
+    @Environment(\.boxDepth) private var depth
+    @Environment(\.boxShare) private var part
     @Environment(\.layoutDirection) private var direction
     @PhysicalMetric(from: .meters) private var metre = 1.0
     let size: CGSize
@@ -91,7 +92,7 @@ struct BoxView: View {
 
     var body: some View {
         ZStack {
-            if isNear, share > 0, size.width >= 1, size.height >= 1 {
+            if isNear, depth > 0, size.width >= 1, size.height >= 1 {
                 RealityView { content in
                     let box = Box(size: size, corners: cornersHere)
                     guard await fill(box) else { return }
@@ -122,6 +123,8 @@ struct BoxView: View {
         }
     }
 
+    private var share: Double { depth * part }
+
     private var cornersHere: RectangleCornerRadii { direction == .leftToRight ? corners : corners.mirrored }
 
     nonisolated static func shape(_ corners: RectangleCornerRadii) -> UnevenRoundedRectangle {
@@ -144,6 +147,7 @@ struct BoxView: View {
     /// A window that's moved away gets larger, and with it a point.
     private func set(_ box: Box) {
         box.root.scale = SIMD3(repeating: 1 / Float(metre))
+        box.root.isEnabled = share > 0
         box.inside.scale.z = max(0.02, Float(share))
     }
 }

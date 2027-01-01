@@ -27,6 +27,9 @@ final class RoomStrip: Identifiable {
     /// What the cards find around them in the window.
     fileprivate(set) var environment = EnvironmentValues()
     var sight = Sight() { didSet { look() } }
+    /// What of it is to be seen in the window, from where it begins: not what's below a list or the
+    /// details.
+    var clear = -Double.infinity...Double.infinity
     /// How far it's scrolled: what's where it begins.
     var offset = 0.0 { didSet { look() } }
     /// The sides where there are cards beside the window.
@@ -54,15 +57,21 @@ final class RoomStrip: Identifiable {
     }
 
     /// Outside, a card has no box. So the one in the window gets flat on its way out, for the two
-    /// parts to fit in the window's edge.
+    /// parts to fit in the window's edge. Where a list or the details begin, it has none any more:
+    /// it would be over them.
     func depth(of id: AnyHashable) -> Double {
-        guard !sight.edges.isEmpty, let card = cards.first(where: { $0.id == id }) else { return 1 }
+        guard let card = cards.first(where: { $0.id == id }) else { return 1 }
+        let left = card.start - offset
+        let within = min(
+            sight.edges.contains(.leading) ? .infinity : left - clear.lowerBound,
+            sight.edges.contains(.trailing) ? .infinity : clear.upperBound - left - card.width)
+        guard within > 0 else { return 0 }
         let crossed = [(HorizontalEdge.leading, Edge.Set.leading), (.trailing, .trailing)].map { edge, side in
             guard sight.edges.contains(side) else { return 0.0 }
             let place = beyond(card, edge)
             return max(0, min(-place.lowerBound, place.upperBound))
         }
-        return max(Self.flat, 1 - (crossed.max() ?? 0) / 40)
+        return min(max(Self.flat, 1 - (crossed.max() ?? 0) / 40), max(Self.flat, within / 16))
     }
     private static let flat = 0.02
 
@@ -182,17 +191,22 @@ private struct GoesIntoRoom: ViewModifier {
             } action: {
                 strip.sight = $0
             }
+            .onGeometryChange(for: ClosedRange<Double>.self) { proxy in
+                let start = proxy.safeAreaInsets.leading
+                return start...start + proxy.size.width
+            } action: {
+                strip.clear = $0
+            }
             .onAppear { strips?.add(strip) }
             .onDisappear { strips?.remove(strip) }
     }
 }
 
 private struct FlatInEdge: ViewModifier {
-    @Environment(\.boxDepth) private var depth
     let strip: RoomStrip
     let id: AnyHashable
 
-    func body(content: Content) -> some View { content.environment(\.boxDepth, depth * strip.depth(of: id)) }
+    func body(content: Content) -> some View { content.environment(\.boxShare, strip.depth(of: id)) }
 }
 
 /// Goes behind a strip's cards, to know what they have around them and what scrolls them.

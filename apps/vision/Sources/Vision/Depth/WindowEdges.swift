@@ -14,13 +14,42 @@ private struct MeasuresWindow: ViewModifier {
     }
 }
 
-/// Gives a box the window's own round corner wherever it lies in one, as the glass doesn't cut it.
+/// A window's round corners. The glass doesn't cut a box there.
+enum WindowCorner {
+    /// What the system gives every window.
+    static let radius = 46.0
+
+    /// How much of its depth a box has that scrolls through one, from 0 to 1.
+    static func share(of place: CGRect, in window: CGSize) -> Double {
+        let side = min(place.minX, window.width - place.maxX)
+        guard window != .zero, side < radius else { return 1 }
+        let across = radius - max(0, side)
+        let cut = radius - (radius * radius - across * across).squareRoot()
+        let room = min(place.minY, window.height - place.maxY) - cut
+        return min(1, max(0, room / 40))
+    }
+}
+
+/// While the window cuts it there, what lies below the box shows, which the glass does cut.
+struct ShutsInCorners: ViewModifier {
+    @Environment(\.windowSize) private var window
+    @State private var share = 1.0
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.boxShare, share)
+            .onGeometryChange(for: Double.self) { [window] in
+                WindowCorner.share(of: $0.frame(in: .global), in: window)
+            } action: {
+                share = $0
+            }
+    }
+}
+
+/// Gives a box the window's own round corner wherever it lies in one.
 private struct MeetsWindow: ViewModifier {
     @Environment(\.windowSize) private var window
     @State private var corners = RectangleCornerRadii()
-
-    /// What the system gives every window.
-    private static let radius = 46.0
 
     func body(content: Content) -> some View {
         content
@@ -30,7 +59,7 @@ private struct MeetsWindow: ViewModifier {
                 let place = proxy.frame(in: .global)
                 let (left, right) = (place.minX < 1, place.maxX > window.width - 1)
                 let (top, bottom) = (place.minY < 1, place.maxY > window.height - 1)
-                func radius(_ isThere: Bool) -> Double { isThere ? Self.radius : 0 }
+                func radius(_ isThere: Bool) -> Double { isThere ? WindowCorner.radius : 0 }
                 return .init(
                     topLeading: radius(top && left), bottomLeading: radius(bottom && left),
                     bottomTrailing: radius(bottom && right), topTrailing: radius(top && right))

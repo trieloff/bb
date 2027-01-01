@@ -40,6 +40,22 @@
             #expect(strip.depth(of: 3) < 0.1)
         }
 
+        @Test("Where a list or the details begin, a card has no box") func isFlatBelowAList() {
+            let strip = strip(edges: .trailing)
+            strip.clear = 100...1000
+            #expect(strip.depth(of: 0) < 0.1, "It begins where the list ends")
+            strip.offset = -120
+            #expect(strip.depth(of: 0) == 1)
+            strip.offset = -95
+            #expect(strip.depth(of: 0) == 0)
+            // Nothing stands beside it there.
+            strip.sight.edges = .horizontal
+            #expect(strip.depth(of: 0) > 0)
+            strip.sight.edges = []
+            strip.offset = -81
+            #expect(strip.depth(of: 2) == 0 && strip.depth(of: 1) == 1)
+        }
+
         @Test("Let go, it comes to rest with a card where the first one begins") func comesToRest() {
             let cards = strip().cards
             #expect(RoomStrip.rest(near: 180, in: -100...640, of: cards) == 210)
