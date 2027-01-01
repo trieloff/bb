@@ -1608,8 +1608,10 @@ after each. Older entries are asked for six screens before the first (`RowSight.
 The arrow goes to the end in 0.3 s from anywhere: at once to a screen before it, and from there with
 each frame to what's left of the way (`ScrollKeeper.Run`). The end itself moves on meanwhile, as
 guesses turn into heights and answers come in, and the system's own animation would have to begin
-anew each time. The last entries stay made for that, and older pages are only let go of once the
-bar is gone. To measure any of this, build optimised: a debug build is five to ten times slower.
+anew each time. An iPhone with 120 frames a second only gives them to it with
+`CADisableMinimumFrameDurationOnPhone`. The last entries stay made for the way there, and older
+pages are only let go of once the bar is gone. To measure any of this, build optimised: a debug
+build is five to ten times slower.
 
 The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
