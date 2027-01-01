@@ -18,6 +18,11 @@ struct LooseEnds<Card: View>: View {
         part == .all && focus.stops.count == 1 && entries.count <= 3 && places.inboxFirst == nil
     }
 
+    /// The pile has its name already, or the list beside it.
+    private var hasCard: Bool {
+        part == .card || part == .all && !isNearlyEmpty && pile == nil && !places.showsList
+    }
+
     /// Beside the column that the Inbox's other cards have too; nil where there's no room for
     /// more than that. The list itself is as wide as the screen, and its scroll bar at the edge.
     private var margin: CGFloat? {
@@ -34,7 +39,7 @@ struct LooseEnds<Card: View>: View {
                     .modifier(BareRow())
             }
             Group {
-                if part != .answers, !isNearlyEmpty {
+                if hasCard {
                     Section { card.modifier(arriving) }.modifier(BareRow()).modifier(dimming)
                 }
                 if part != .card {
