@@ -1102,6 +1102,13 @@ room in its metal. `Sources/Vision` has it, and [Orb](Orb/README.md) how it gets
   one chosen. A narrow window hides it. The inspector with the thread's details is always
   beside a thread and can be drawn wider. The thread goes on below it, and at times the system
   doesn't say how much is covered, so `ClearOfInspector` checks that by the inspector's width.
+- Words in the field lead to All Threads, where what's found is listed. Without them, whichever
+  way they went, the sidebar is back where the search began, and its list where it was
+  (`AppPlaces.beginSearch`). What one may look for is a list of our own. With `searchSuggestions`,
+  UIKit puts it in a menu and once more over the whole sidebar, and it stays there for good if the
+  sidebar is hidden meanwhile.
+- The button for the sidebar is ours, too. Once a thread was open, AppKit found nobody to answer
+  the system's, and disabled it.
 - What the sidebar covers belongs to a list, too: the margins of its sections count from the
   list's own edges, below the sidebar. `InboxColumn` adds that, so that the to-dos are in the
   middle of what one sees.

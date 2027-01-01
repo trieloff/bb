@@ -27,9 +27,9 @@ enum AppTab: String, CaseIterable, Codable, Identifiable, Sendable {
 
     /// Whether the field to search in is there whatever the tab, as in a Mac's sidebar.
     #if targetEnvironment(macCatalyst)
-        private static let hasFieldApart = true
+        static let hasFieldApart = true
     #else
-        private static let hasFieldApart = false
+        static let hasFieldApart = false
     #endif
 }
 
@@ -55,9 +55,19 @@ final class AppPlaces {
     var tab: AppTab {
         didSet {
             if tab != oldValue { keepThread(from: oldValue) }
+            if tab != .search { searchedFrom = nil }
             settle()
         }
     }
+    /// Where the person was as they began to search, for as long as they do. Nil if they had
+    /// chosen all threads themselves.
+    private(set) var searchedFrom: AppTab?
+    /// What was open then.
+    @ObservationIgnored private var openBeforeSearch: ThreadReference?
+    /// Whether the Inbox has a thread in place of its card, not on top of it: one that was found,
+    /// for as long as there's one. The navigation keeps its first screen then. With the card as a
+    /// new one it would take away the thread that comes along with that.
+    private(set) var hasFoundInInbox = false
     /// The last one that's not the Inbox.
     @ObservationIgnored private var lastList: AppTab?
     /// The thread open in each tab; none while its list shows. Beside a list there's
@@ -65,6 +75,7 @@ final class AppPlaces {
     var threads: [AppTab: ThreadReference] = [:] {
         didSet {
             trails = trails.filter { threads[$0.key] != nil }
+            if hasFoundInInbox, threads[.inbox] == nil { hasFoundInInbox = false }
             if let card, path(in: .projects).first?.threadID != card { self.card = nil }
             settle()
         }
@@ -430,6 +441,7 @@ final class AppPlaces {
     /// The person chose a tab. The one they're in goes back to its list.
     func choose(_ tab: AppTab) {
         origin = nil
+        searchedFrom = nil
         if tab == self.tab {
             // Beside its list a thread is in nobody's way.
             if isStacked || tab == .inbox && !answersInThreads { leave() }
@@ -446,14 +458,44 @@ final class AppPlaces {
     func search(_ scope: Scope) {
         if let goesElsewhere { return goesElsewhere(.search(scope)) }
         self.scope = scope
+        searchedFrom = nil
         // The threads found are in its place, unless they're beside it.
         if isStacked { threads[.search] = nil }
         tab = .search
         showsList = true
     }
 
+    /// There are words to look for now, in a field that's there whatever the tab.
+    func beginSearch() {
+        guard tab != .search else { return }
+        let from = tab
+        tab = .search
+        searchedFrom = from
+        openBeforeSearch = thread
+    }
+
+    /// There are none any more: back to where the person was. A thread they found stays.
+    func endSearch() {
+        guard let from = searchedFrom else { return }
+        let found = path(in: .search)
+        if from == .inbox, !found.isEmpty, found.last != openBeforeSearch {
+            setPath(found, in: .inbox)
+            hasFoundInInbox = true
+            // It only moved, which is no step to go back.
+            if let here = journey.here, here.thread == found.last {
+                journey.go(to: journey.index, as: .init(thread: here.thread, tab: .inbox))
+            }
+        }
+        tab = from
+    }
+
     /// To the search field, whatever tab shows.
     func askForSearch() {
+        if AppTab.hasFieldApart {
+            showsList = true
+            wantsSearchField = true
+            return
+        }
         if isStacked { threads[.search] = nil }
         showsList = true
         tab = .search
@@ -462,7 +504,7 @@ final class AppPlaces {
 
     /// To one of the four, from the menu bar or the palette.
     func visit(_ tab: AppTab) {
-        if tab == .search { return askForSearch() }
+        if tab == .search, !AppTab.hasFieldApart { return askForSearch() }
         showsList = true
         choose(tab)
     }
