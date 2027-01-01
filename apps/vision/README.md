@@ -1367,7 +1367,9 @@ GitHub's own Macs check each pull request that touches the app
 unit tests and eleven UI tests that together touch each tab, a thread, sending, the Inbox and
 the details. Those are `brief` in `Scripts/test.mjs`. A UI test that fails gets a second try,
 and the table says what it failed on at first. The other Mac builds for the Mac and Apple
-Vision Pro, and tests the scripts.
+Vision Pro, and tests the scripts. It also opens the Mac app, which no test drives: with
+`-looksAtItself YES` it looks at its own window and fails if that stays empty for a minute
+(`Scripts/look.mjs`, `FirstLook`).
 
 GitHub gives five Macs at once, for all pull requests together, so `Scripts/scope.mjs` says
 which a change needs:

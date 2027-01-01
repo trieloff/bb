@@ -28,6 +28,7 @@ import {
   stateOf,
   versionsFor,
 } from "./builds.mjs";
+import { looks } from "./look.mjs";
 import { homeOf, withPnpm } from "./packages.mjs";
 import { readPart, screenTestsIn, selectionOf } from "./parts.mjs";
 import { CACHE, inTurn } from "./queue.mjs";
@@ -955,7 +956,10 @@ const shared = chosenBuild ?? (await build());
 await holdOn(shared);
 const age = shared.built ? `, from ${dayAndTime(shared.built)}` : "";
 console.log(`Build ${shared.id}${age}.`);
-if (isBuildOnly) process.exit();
+if (isBuildOnly) {
+  const shows = !IN_CI || !platforms.includes(MACOS) || (await looks(shared));
+  process.exit(shows ? 0 : 1);
+}
 
 const { output: security } = await run("/usr/sbin/DevToolsSecurity", [
   "-status",
