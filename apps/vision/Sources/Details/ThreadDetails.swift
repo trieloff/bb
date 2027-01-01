@@ -96,7 +96,7 @@ struct ThreadDetails: View {
                     DetailsRow(
                         symbol: entry.kind.symbol, tint: entry.kind.shade,
                         thread: isOwn ? nil : board.anyThread(entry.threadID),
-                        sign: TileSign(symbol: entry.kind.symbol, shade: entry.kind.shade), edge: board.colours(of: entry),
+                        sign: TileSign(symbol: entry.kind.symbol, shade: entry.kind.shade),
                         title: entry.short ?? entry.text, detail: isOwn ? nil : entry.title
                     ) {
                         onLeave()
@@ -159,7 +159,7 @@ struct ThreadDetails: View {
                             member.isUnread && !how.isNews ? NewsSign.spoken : nil, how.spoken, age,
                         ].compactMap(\.self).joined(separator: ", ")
                         DetailsRow(
-                            thread: member, edge: board.colours(of: member), isNew: member.isUnread, title: member.title,
+                            thread: member, isNew: member.isUnread, title: member.title,
                             detail: [how.word, age].compactMap(\.self).joined(separator: ", ").nonEmpty,
                             spoken: "\(member.title), \(standing)"
                         ) { go(to: member.id) }

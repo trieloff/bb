@@ -283,7 +283,6 @@ struct ThreadRows: View {
             )
             .tag(row.id)
             // In front of the open one's ground.
-            .edge(ofThread: row.id, named: row.family.thread.title, inList: true)
             .modifier(RowPlace(id: row.id))
             .modifier(
                 ThreadSwipeActions(family: row.family, hand: hand) { order.next(after: row.id) })
