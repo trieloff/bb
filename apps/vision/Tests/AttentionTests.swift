@@ -341,6 +341,8 @@ struct AttentionDeskTests {
 
     init() {
         let server = server
+        // No test takes as long, so an answer only goes out by itself where one wants it to.
+        desk.holdTime = .seconds(600)
         desk.attach { try await server.send($0) }
         desk.receive(Attention(entries: [question, entry("r", .ready)]), asOf: .now)
     }
