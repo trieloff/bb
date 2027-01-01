@@ -232,16 +232,20 @@ struct PictureCard: View {
                         Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
                     }
                 }
+                .lightbox(image)
                 .overlay {
                     ShowingSign(
-                        showing: picture.showing, seconds: still?.seconds, bytes: bytes, hasStill: image != nil)
+                        showing: picture.showing, seconds: still?.seconds, bytes: bytes, hasStill: image != nil
+                    )
+                    .inFront()
                 }
                 .animation(isNew ? .swap : nil, value: image == nil)
+                .boxCorners(GalleryCard.corner)
                 .frame(width: size.width, height: size.height)
                 .clipShape(GalleryCard.shape)
                 .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
                 .contentShape(GalleryCard.shape)
-                .lightsUp(in: GalleryCard.shape)
+                .glowsInFront(in: GalleryCard.shape)
         }
         .buttonStyle(.plain)
         .disabled(!canOpen)

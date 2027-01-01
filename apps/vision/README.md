@@ -516,9 +516,15 @@ Push notifications aren't supported: bb sends them to its official app only.
   In a thumbnail they stand out of the window a little. `Sheets` cuts them where the drawing has
   its tones and its parts, and `Papercut` hangs them up. With Increase Contrast there's no
   drawing, and nothing to cut. Nothing in here moves, so Reduce Motion changes nothing.
+- **Lightboxes**: a picture stands at the back of a shallow box, whose four sides have the light of
+  its edges (`Lightbox`, `BoxWalls`). So do the pictures, links and films in a thread and on a card,
+  those to choose from, screenshots on the page for a new thread, and a thread's own picture on its
+  card, on Work and behind its bar. One that's clear in places stays flat, as do two to compare,
+  which have to lie in the same place, and all that's as small as a sign. They don't move either.
 - **What lies behind the glass** is in a `Box`: a RealityKit portal that both eyes see from their
   own angle. `BoxView` makes it once it's nearly in view, over the same thing flat, which shows
-  until then. No clip shape cuts a portal's corners, so the card says how round it is (`boxCorners`).
+  until then. No clip shape cuts a portal's corners, so the card says how round it is
+  (`boxCorners`). At the window's edge it's as round as the window (`meetsWindow`).
 - **What lies on it** has to stand before it in the room (`inFront`), as the opening is a hair
   before the glass: words and signs on a card, and over the messages the box to write in, the
   header and whatever else (`Lift`). Without that it's there, but behind the box.

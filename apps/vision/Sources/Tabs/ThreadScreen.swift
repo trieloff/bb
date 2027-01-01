@@ -211,6 +211,7 @@ struct ThreadStage: View {
                 let isShown = one === conversation
                 // In its own colours already, or all of it would be drawn anew as it comes.
                 OwnMessages(shell: shell, conversation: one, hue: (isShown ? cover : own(one))?.hue)
+                    .environment(\.boxDepth, isShown ? 1 : 0)
                     .opacity(isShown ? 1 : 0)
                     .allowsHitTesting(isShown)
                     .accessibilityHidden(!isShown)

@@ -326,7 +326,9 @@ private struct PictureTile: View {
             .overlay {
                 if let picture {
                     Image(uiImage: picture).resizable().scaledToFit()
-                        .overlay { ShowingSign(showing: showing, seconds: still?.seconds, hasStill: true) }
+                        .lightbox(picture)
+                        .boxCorners(10)
+                        .overlay { ShowingSign(showing: showing, seconds: still?.seconds, hasStill: true).inFront() }
                 } else if showing != .picture, let still, still.file == nil {
                     ShowingSign(showing: showing, seconds: still.seconds, hasStill: false)
                 } else if isMissing {

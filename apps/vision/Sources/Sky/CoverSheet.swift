@@ -54,11 +54,12 @@ struct CoverSheet: View {
                         hash: picture.hash, size: CGSize(width: Self.side, height: Self.side),
                         ground: SkyColours(hue: cover.hue).hills[2].dark
                     )
+                    .boxCorners(14)
                     .clipShape(.rect(cornerRadius: 14))
-                    .overlay(alignment: .bottomTrailing) { if index == 0 { Tick().padding(6) } }
+                    .glowsInFront(in: .rect(cornerRadius: 14))
+                    .overlay(alignment: .bottomTrailing) { if index == 0 { Tick().inFront().padding(6) } }
                 }
                 .buttonStyle(.plain)
-                .lightsUp(in: .rect(cornerRadius: 14))
                 .accessibilityLabel("Picture \(index + 1)")
                 .accessibilityAddTraits(index == 0 ? .isSelected : [])
             }
