@@ -374,9 +374,12 @@ struct PictureTriesTests {
         let start = Date.now
         previews.now = { start }
         await previews.load(url, session)
+        await previews.prepare(session)
         await previews.load(url, session)
-        #expect(previews.answers[url] == nil && previews.blanks == [url] && camera.tries == 1)
+        #expect(previews.answers[url] == LinkPreviews.Answer.none && previews.blanks == [url] && camera.tries == 1)
         previews.now = { start + 301 }
+        // Another thread opens.
+        await previews.prepare(session)
         await previews.load(url, session)
         #expect(previews.preview(of: url) != nil && previews.blanks.isEmpty && camera.tries == 2)
     }

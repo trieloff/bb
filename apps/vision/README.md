@@ -1552,11 +1552,12 @@ leaves out private addresses, those that look as if they were only good once, an
 sites the plugin knows better. `pagelook.js` tells it whether a page has settled and
 is worth showing, and hides a banner that asks for consent, without an answer to it. Only
 what the page itself says is kept: that it's a wall, or empty. With the app out of view no
-page is drawn, so the camera waits until it's back, and what failed for the network or the
-time is tried again when its card comes into view after five minutes. A page without a
-picture has its site's icon in that place. The plugin only knows that a post on X has a photo. So the camera
-opens X's embed of it, without cookies and asking not to be tracked, and cuts out what
-`postlook.js` finds: the photo and the picture of who wrote it.
+page is drawn, so the camera waits until it's back. What failed for the network or the time is
+tried again after five minutes, when its card comes into view. A page the plugin knows nothing
+of has no card meanwhile, and gets its next try with the next thread that opens. A page without
+a picture has its site's icon in that place. The plugin only knows that a post on X has a photo.
+So the camera opens X's embed of it, without cookies and asking not to be tracked, and cuts out
+what `postlook.js` finds: the photo and the picture of who wrote it.
 
 A table is measured before any of it is laid out. `TableCells.swift` sets each cell on one
 line with UIKit and finds its widest word, `TableWidths.swift` makes widths of that, and

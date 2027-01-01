@@ -115,6 +115,7 @@ final class LinkPreviews {
 
     /// Learns whether there is such a plugin, before the first message shows.
     func prepare(_ session: ServerSession) async {
+        forgetMissed()
         let isFirst = askedWishes == nil
         if let askedWishes, askedWishes.timeIntervalSinceNow > -300 { return }
         askedWishes = .now
@@ -130,6 +131,14 @@ final class LinkPreviews {
             }
         }
         if isFirst { await asking.value }
+    }
+
+    /// A page that only couldn't be seen gets another try in the next thread that opens, and not
+    /// where its card would come into view.
+    private func forgetMissed() {
+        for (url, date) in missed where answers[url] == Answer.none {
+            if now().timeIntervalSince(date) > Self.patience { answers[url] = nil }
+        }
     }
 
     /// Those a message has cards for.
@@ -187,8 +196,8 @@ final class LinkPreviews {
             case .shot(let shot):
                 let host = url.host()?.replacing(/^www\./, with: "") ?? ""
                 preview = Preview(domain: host, title: shot.title ?? host, kind: "page")
-            case .nothing: break
-            case .missed: return false
+            // A card that only has its address would say less than the link.
+            case .nothing, .missed: break
             case .hidden: return true
             }
         }
@@ -297,6 +306,13 @@ final class LinkPreviews {
         if shot.isVideo { videos.insert(url) }
         if let image = shot.face { images.setObject(image, forKey: face) }
         return shot
+    }
+
+    /// Whether it's a pull request that one can still close or merge, as far as that's known.
+    func isOpen(_ url: URL) -> Bool {
+        guard let pull = PullRequestLink(url), !pull.isOnlyPart else { return false }
+        let known = preview(of: url)?.github?.sign
+        return (states[pull.url]?.sign(knowing: known) ?? known)?.isDone != true
     }
 
     /// Asks again for one that may have changed since.
