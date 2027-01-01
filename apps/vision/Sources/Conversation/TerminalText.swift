@@ -5,6 +5,8 @@ import UIKit
 struct TerminalText: Equatable, Sendable {
     enum Ink: Equatable, Sendable {
         case plain, dim, red, green, yellow, blue, magenta, cyan, bright
+        /// As in a file.
+        case code(CodeRun.Kind)
         /// One the output names itself.
         case own(UInt32)
     }
@@ -61,6 +63,20 @@ struct TerminalText: Equatable, Sendable {
     }
 
     init(_ lines: [Line] = []) { self.lines = lines }
+
+    /// With colours in its JSON, unless the program gave the line some itself.
+    var colouringJSON: Self {
+        let texts = lines.map { line in
+            line.pieces.count == 1 && line.pieces[0].style == Style() ? line.pieces[0].text : ""
+        }
+        var result = self
+        for (index, runs) in PrintedJSON.runs(of: texts).enumerated() where !runs.isEmpty {
+            result.lines[index].pieces = texts[index].pieces(runs).map { text, kind in
+                Piece(text: String(text), style: .init(ink: kind == .plain ? .plain : .code(kind)))
+            }
+        }
+        return result
+    }
 
     /// What's left of a line that was written over, as those that show progress are.
     private static func last(of line: Substring) -> Substring {
@@ -187,11 +203,12 @@ extension TerminalText {
     /// For a text view, which can take a lot more.
     func attributed(size: Double) -> NSAttributedString {
         let text = NSMutableAttributedString()
+        let (font, strong) = (UIFont.code(size: size, isStrong: false), UIFont.code(size: size, isStrong: true))
         for (index, line) in lines.enumerated() {
             if index > 0 { text.append(NSAttributedString(string: "\n")) }
             for piece in line.pieces {
                 var attributes: [NSAttributedString.Key: Any] = [
-                    .font: UIFont.code(size: size, isStrong: piece.style.isBold),
+                    .font: piece.style.isBold ? strong : font,
                     .foregroundColor: UIColor(Color(hex: piece.style.ink.hex)),
                 ]
                 if let mark = line.mark {
@@ -224,6 +241,7 @@ extension TerminalText.Ink {
         case .blue: 0x8FB8F8
         case .magenta: 0xD5ACF5
         case .cyan: 0x82D3D3
+        case .code(let kind): kind.dark ?? Self.plain.hex
         case .own(let hex): Self.readable(hex)
         }
     }

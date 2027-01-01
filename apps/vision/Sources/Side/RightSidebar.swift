@@ -92,7 +92,7 @@ private struct SideStack: View {
                 guard room.seeksPages else { return }
                 // The facts above them come in first.
                 try? await Task.sleep(for: .milliseconds(500))
-                withAnimation(.unlessStill()) { place.scrollTo(ThreadDetails.pages, anchor: .top) }
+                withAnimation(.unlessStill(.large)) { place.scrollTo(ThreadDetails.pages, anchor: .top) }
                 room.seeksPages = false
             }
         }
@@ -220,7 +220,7 @@ private struct MaximizeButton: View {
             systemImage: room.isMaximized
                 ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
         ) {
-            withAnimation(.unlessStill(.snappy)) { room.isMaximized.toggle() }
+            withAnimation(.unlessStill(.large)) { room.isMaximized.toggle() }
         }
         .accessibilityIdentifier("side-maximize")
     }

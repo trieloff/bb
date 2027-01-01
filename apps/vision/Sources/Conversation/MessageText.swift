@@ -23,6 +23,8 @@ struct MessageText: Equatable, Sendable {
         /// A diagram's source, in Graphviz's language as bb's plugin fmc has it.
         case diagram(String)
         case unfinishedDiagram(String)
+        /// The browser an agent uses without a window, by its session.
+        case browser(String)
         case rule
     }
 
@@ -234,7 +236,8 @@ enum MessageSurface: Hashable, Sendable {
 }
 
 /// The ways an agent puts something of its own in a message, those of bb's plugins
-/// inline-vis and a2ui: a code block of that language, or a line that names a file.
+/// inline-vis and a2ui: a code block of that language, or a line that names a file. The one
+/// of browser-automation is a line that names a session.
 enum AgentPageMarks {
     static let page: String? = "inline-vis"
     /// Such a line is made a code block as well, for the Markdown to keep it.
@@ -245,6 +248,10 @@ enum AgentPageMarks {
 
     static let surfaceFile: String? = "a2ui-file"
     private static let surfaceLine = "::a2ui{"
+
+    static let browser: String? = "browser-preview-session"
+    private static let browserLine = "::browser-preview{"
+
     /// What the language of a surface is made, with its number after it.
     private static let surface = "a2ui-"
 
@@ -257,7 +264,7 @@ enum AgentPageMarks {
     /// Also answers whether the last page or surface has no end.
     static func prepare(_ source: String) -> (source: String, isUnfinished: Bool) {
         guard source.contains("inline-vis") || source.localizedCaseInsensitiveContains("a2ui")
-            || source.localizedCaseInsensitiveContains("fmc")
+            || source.localizedCaseInsensitiveContains("fmc") || source.contains(browserLine)
         else {
             return (source, false)
         }
@@ -288,7 +295,7 @@ enum AgentPageMarks {
                     surfaces += 1
                     continue
                 }
-            } else if let file = [Self.line: file, Self.surfaceLine: surfaceFile]
+            } else if let file = [Self.line: file, surfaceLine: surfaceFile, browserLine: browser]
                 .first(where: { text.hasPrefix($0.key) })?.value
             {
                 let indent = line.prefix(line.count - text.count)
@@ -317,6 +324,10 @@ enum AgentPageMarks {
         return .file(
             file, title: title.isEmpty ? SurfaceText.name(of: file) : title,
             isInWorkspace: values["source"] == "workspace")
+    }
+
+    static func browser(_ line: String) -> String? {
+        values(line)["session"].flatMap { UUID(uuidString: $0) == nil ? nil : $0 }
     }
 
     static func file(_ line: String) -> AgentPage? {
@@ -442,6 +453,8 @@ private struct MessageTextParser {
                 [AgentPageMarks.surfaceFile(code(group)).map(Block.surface) ?? .paragraph(.init(code(group)))]
             case .codeBlock(AgentPageMarks.file):
                 [AgentPageMarks.file(code(group)).map(Block.page) ?? .paragraph(.init(code(group)))]
+            case .codeBlock(AgentPageMarks.browser):
+                [AgentPageMarks.browser(code(group)).map(Block.browser) ?? .paragraph(.init(code(group)))]
             case .codeBlock(let language):
                 [
                     AgentPageMarks.surface(language).map { .surface(.written(code(group), index: $0)) }

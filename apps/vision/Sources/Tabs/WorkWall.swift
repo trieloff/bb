@@ -315,6 +315,6 @@ private struct WallButton<Content: View>: View {
 
 private struct WallButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.8 : 1)
+        configuration.label.givesWay(configuration.isPressed)
     }
 }

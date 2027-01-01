@@ -302,7 +302,7 @@ struct ThreadSky: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .ignoresSafeArea(.container, edges: Self.edges)
-            .animation(reducesMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.34), value: look.isOpen)
+            .animation(reducesMotion ? .swap : .large, value: look.isOpen)
         }
         .environment(\.sky, colours)
     }

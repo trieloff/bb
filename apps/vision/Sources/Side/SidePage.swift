@@ -357,7 +357,7 @@ struct SidePageView: View {
                 .ignoresSafeArea(.container, edges: .bottom)
             switch page.phase {
             case .ready: EmptyView()
-            case .loading: ProgressView()
+            case .loading: PatientProgress()
             case .failed(let detail):
                 ContentUnavailableView {
                     Label("Can’t open this", systemImage: "wifi.exclamationmark")

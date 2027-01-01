@@ -51,6 +51,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 | `bb--git`              | A thread's changes                                          |
 | `bb--github-pr-status` | Pull requests in lists and details                          |
 | `inline-vis`           | Pages in messages                                           |
+| `browser-automation`   | The [browser](#an-agents-browser) an agent uses, live       |
 | `side-chat`            | Side chats                                                  |
 | `secrets`              | The form for keys and passwords                             |
 | `automations`          | A thread's automations, and when they run next              |
@@ -185,9 +186,10 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   edits, searches and the other tools, all of one size. The sign of each tells what
   kind of program it was: git, a pull request, Python, a search, tests. Of several in
   one line it's the one that does something (`packages/vision-timeline/src/signs.ts`,
-  made from what agents call most). One that runs shows its
-  output and its time as it goes, one that failed its exit code. Touch one to read,
-  select and copy all of it, with what the agent thought before.
+  made from what agents call most). JSON has colours wherever it stands in the output, or in
+  what a tool was given, unless the program coloured it itself (`PrintedJSON.swift`).
+  One that runs shows its output and its time as it goes, one that failed its exit code.
+  Touch one to read, select and copy all of it, with what the agent thought before.
 - **What came of it** shows instead of the output where the app can tell: the threads a
   call started, told or put away, a decision with its options or pictures and what
   you answered, a snooze with what ended it, pull requests and issues as they stand now
@@ -515,7 +517,8 @@ Settings → Mobile, or `bb connect machine-code`.
 ## On iPhone and iPad
 
 - On a phone, a list and its thread show one after the other. A swipe from the edge
-  leads back to the list.
+  leads back to the list. The bars that go meanwhile keep their room in the list (`KeepsEnd`),
+  or it would be lower afterwards if it was at its end.
 - On an iPad, the list and the details float over the window as two sidebars. The
   thread keeps its place and its width whether they're there or not; only another
   size of the window moves it. Lying down there's room for both beside the thread.
@@ -545,8 +548,9 @@ Settings → Mobile, or `bb connect machine-code`.
 - Closed, a thread's arrow, or the sign to stop the agent, is in that column too, at the
   height of the message box (`OutsideArrow` in `Sources/Composer/MessageBox.swift`). With the
   keyboard up there's room for one more button above it: a plugin's, or else the details.
-- A thread's details open over it, and it keeps its place. As a column they would
-  take the toolbar beside the camera from the thread.
+- A thread's details float over it as on an iPad (`DetailsCard`), and it keeps its place. As a
+  column they would take the toolbar beside the camera from the thread, and a popover is only a
+  strip beside the camera when it's upright.
 - Folded like a book, the list and the page keep to a half each.
 - Standing like a laptop, the page is on the upright half and the threads on the
   flat one, with no list beside the page. The keyboard opens in place of the
@@ -1630,6 +1634,19 @@ fonts, and tells the plugin how wide each sign is that occurs, so that all words
 
 `Tests/Diagrams` has the plugin's answers to its own examples.
 
+## An agent's browser
+
+An agent that opens a browser without a window puts the line `::browser-preview{session="…"}` in
+its message. In its place is a card with what the browser shows, live, and a tap opens it as large
+as the window.
+
+- `BrowserFeed` asks the plugin browser-automation (`preview`) for the next picture, which comes
+  as soon as there is one. It does so only while the card is in view and the app is on the
+  screen. The large one asks for sharper pictures, and the card for none meanwhile.
+- The card begins as only its name, as most in a thread are of browsers long gone. With the first
+  picture it gets its height and keeps that. The last picture stays, paler, once the browser is
+  gone, for as long as the app has it (`BrowserFeeds`).
+
 ## Surfaces that calculate
 
 An agent can write a small JavaScript function into a surface, `js`. It runs again when what
@@ -1714,9 +1731,12 @@ the a2ui plugin's, in its `spec/README.md`.
 - A drawing's largest texture is also at the edge of the thread's pictures and, ever weaker, in
   the first 150 points behind the messages (`ThreadGround`). Ask `ThreadBoard.drawing(of:)`, or
   `ThreadLook.drawing` outside of the app. `TextureArt` draws each once at whole pixels, off the
-  main thread, and `Textured` shows it; until then there's the plain colour. Nothing is drawn
-  again while one scrolls. All but the first three leave a picture as it is and only make its lower
-  edge, as in pieces it couldn't be told any more.
+  main thread, and `Textured` shows it; until then there's the plain colour. `DrawingLine` has at
+  most four drawn at a time, what's in view first. They aren't kept over a restart: all of a start
+  take a quarter of a second of one core. A debug build needs 40 times as long, so UI tests have
+  them coarser, unless you pass `--animated`. Nothing is drawn again while one scrolls. All but the
+  first three leave a picture as it is and only make its lower edge, as in pieces it couldn't be
+  told any more.
 - A pattern is a function from a place to its colour (`Paint`). `Brush` has what they're painted
   with, `PatternsOfPieces.swift`, `PatternsOfTiles.swift` and `PatternsOfLines.swift` have the
   patterns, and `Mixture.swift` puts them together. Take the tones from the brush, also the
@@ -1847,6 +1867,23 @@ once large. The rest is the system's, and what's done all day has none.
 | What the person sent                                                 | The end of the thread glides up with it (`ScrollKeeper.glide`)                    |
 | A thread beside its list, the palette, back and forward              | At once                                                                           |
 
+What moves in place takes one of four times, by what it does (`Tempo.swift`). Name one of them instead
+of a number or one of SwiftUI's own:
+
+| Name       | Takes  | For                                                                                |
+| ---------- | ------ | ---------------------------------------------------------------------------------- |
+| `quick`    | 0.15 s | What leaves, a button let go, a small picture that has come                        |
+| `swap`     | 0.2 s  | One thing in the place of another: signs, words, colours, all that only fades      |
+| `place`    | 0.25 s | What comes in, folds, grows or takes another place; `unlessStill()` without a name |
+| `large`    | 0.35 s | A panel, a column, a header, a list that goes to another place by itself           |
+| `patience` | 0.3 s  | How long anything takes before it says so                                          |
+
+- What follows a finger, the orb and its talk, the water, and what's the system's have times of their own.
+- A button of our own gives way with `givesWay`: at once, and back in `quick`.
+- What takes its time by itself has `PatientProgress`, which only shows after `patience`. What someone
+  tapped answers there instead.
+- The arrow beside what opens in place turns (`Turns`). In a thread only the arrow does: what opens is
+  there at once.
 - What grew goes back to where the small one is by then, or fades if that's out of sight.
 - What comes in place of something else (`ComesIn`) is there for a finger from the start, and only
   drawn on its way. What it replaces is gone at once, so nothing hangs on an animation's end.

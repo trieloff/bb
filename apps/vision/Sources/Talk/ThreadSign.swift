@@ -49,7 +49,7 @@ private struct SaysSign: ViewModifier {
 /// ornaments show every button as it is.
 struct SignButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.contentShape(.rect).opacity(configuration.isPressed ? 0.5 : 1)
+        configuration.label.contentShape(.rect).givesWay(configuration.isPressed, hasGround: false)
     }
 }
 

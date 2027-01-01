@@ -188,6 +188,7 @@ targets:
       # For the accent colour.
       - Resources/Assets.xcassets
       - Sources/Layout/Reach.swift
+      - Sources/Views/PatientProgress.swift
       - path: Sources/Model
         includes:
           - MessageFile.swift

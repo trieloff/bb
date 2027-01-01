@@ -25,7 +25,7 @@ struct DeskLayout<Page: View, Desk: View>: View {
                     desk
                         .opacity(isTyping ? 0 : 1)
                         .accessibilityHidden(isTyping)
-                        .animation(.default, value: isTyping)
+                        .animation(.swap, value: isTyping)
                         .padding(.top, fold.frame.height)
                         .background(Shade.ground)
                         .ignoresSafeArea(.keyboard)
@@ -38,7 +38,7 @@ struct DeskLayout<Page: View, Desk: View>: View {
         .onFoldChange { next in
             let next = next?.direction == .across ? next : nil
             // One that comes while the window is folded already comes from the end of a talk.
-            withAnimation(places.pose == .across ? nil : .unlessStill()) { self.fold = next }
+            withAnimation(places.pose == .across ? nil : .unlessStill(.large)) { self.fold = next }
             if let next { last = next }
         }
         .onReceive(

@@ -101,7 +101,7 @@ private struct QueuedMessageRow: View {
                         Text(model.board.told(words)).font(.subheadline).lineLimit(3).learnsNames(in: words)
                     }
                 } else {
-                    Text(message.text ?? message.title).lineLimit(4)
+                    UnsentText(words: message.text ?? message.title).lineLimit(4)
                 }
                 HStack(spacing: 5) {
                     if let caption {

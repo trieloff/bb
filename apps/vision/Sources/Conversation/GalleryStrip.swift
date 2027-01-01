@@ -182,7 +182,7 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     /// Unless the person has it, or left it elsewhere.
     private func goToEnd(_ reader: ScrollViewProxy, isAnimated: Bool = false) {
         guard staysAtEnd, isAtEnd, phase == .idle || phase == .animating, let last = items.last else { return }
-        withAnimation(isAnimated ? .snappy(duration: 0.3) : nil) { reader.scrollTo(last.id, anchor: .trailing) }
+        withAnimation(isAnimated ? .large : nil) { reader.scrollTo(last.id, anchor: .trailing) }
     }
 }
 

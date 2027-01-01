@@ -261,7 +261,7 @@ private struct TalkChoiceStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(.white)
             .background(isMain ? .suggestion : Shade.hollow, in: shape)
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .givesWay(configuration.isPressed)
             .contentShape(shape)
             .lightsUp(in: shape)
     }

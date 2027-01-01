@@ -19,7 +19,7 @@ struct SideAutomationsView: View {
             if !list.older.isEmpty {
                 section(nil, showsOlder ? list.older : [])
                 Button(showsOlder ? "Fewer" : "\(list.older.count) older") {
-                    withAnimation { showsOlder.toggle() }
+                    withAnimation(.unlessStill()) { showsOlder.toggle() }
                 }
                 .foregroundStyle(Shade.link)
                 .listRowBackground(Color.clear)

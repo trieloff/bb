@@ -20,6 +20,7 @@ struct ThreadTile: View {
     /// What goes on in it, small at its corner.
     var sign: TileSign?
     @State private var made: Made?
+    @State private var sight = DrawingLine.Sight()
 
     enum Look: Hashable, Sendable {
         /// By its hash.
@@ -54,7 +55,8 @@ struct ThreadTile: View {
         let shape = RoundedRectangle(cornerRadius: side * TileSign.corner, style: .continuous)
         // The one from before stays until there's the next one.
         let made = made?.id == id ? made : nil
-        let image = model.board.covers.known(need) ?? made?.image
+        let known = model.board.covers.known(need)
+        let image = known ?? made?.image
         ZStack {
             Rectangle().fill(colours.tile)
             if let image {
@@ -68,13 +70,14 @@ struct ThreadTile: View {
         .frame(width: side, height: side)
         .clipShape(shape)
         .overlay { shape.strokeBorder(Shade.hairline, lineWidth: 0.5) }
-        .animation(.easeOut(duration: 0.15), value: image == nil)
+        .animation(.quick, value: image == nil)
         .overlay(alignment: .bottomTrailing) {
             if let sign {
                 CornerSign(image: Image(sign: sign.symbol), sign: sign, side: side, own: colours.ink)
             }
         }
         .accessibilityHidden(true)
+        .tells(sight, while: known == nil && made?.need != need)
         .task(id: need) { await make(need, cover, side) }
     }
 
@@ -93,15 +96,15 @@ struct ThreadTile: View {
         #endif
         let art = TextureArt.tile(
             model.board.drawing(of: id), isPlain: contrast == .increased, hue: cover.hue, isDark: isDark,
-            side: side, scale: displayScale)
+            side: side, scale: DrawingLine.scale(displayScale))
         return Need(look: .drawing(art), side: side, scale: displayScale)
     }
 
     private func make(_ need: Need, _ cover: Cover, _ side: Double) async {
-        var image = await model.board.covers.thumbnail(need)
+        var image = await model.board.covers.thumbnail(need, for: sight)
         if image == nil, !Task.isCancelled, case .picture = need.look {
             // Its picture may be gone from the server, or out of reach.
-            image = await model.board.covers.thumbnail(drawing(cover, side))
+            image = await model.board.covers.thumbnail(drawing(cover, side), for: sight)
         }
         guard !Task.isCancelled else { return }
         if image == nil {
@@ -166,7 +169,7 @@ struct ProjectDisc: View {
         .frame(width: side * scale, height: side * scale)
         .clipShape(.circle)
         .overlay { Circle().strokeBorder(Shade.hairline, lineWidth: 0.5) }
-        .animation(.easeOut(duration: 0.15), value: image == nil)
+        .animation(.quick, value: image == nil)
         .accessibilityHidden(true)
     }
 }

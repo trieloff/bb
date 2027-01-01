@@ -7,12 +7,12 @@ extension TerminalText {
         let few = 24
         switch content?.body {
         case .command(let command):
-            let end = Self(output: String(command.output.suffix(6000)), most: few)
+            let end = Self(output: String(command.output.suffix(6000)), most: few).colouringJSON
             // Without output there's only the command to see.
             return end.lines.isEmpty
                 ? (Self(prompt(command.command)).first(few), false) : (end.short, true)
         case .tool(let tool):
-            let end = Self(output: String(tool.output.suffix(6000)), most: few)
+            let end = Self(output: String(tool.output.suffix(6000)), most: few).colouringJSON
             return end.lines.isEmpty ? (Self(arguments(tool)).first(few), false) : (end.short, true)
         case .diff(let diff): return (Self(changes(diff)).first(few), false)
         case .steps(let steps): return (Self(list(steps)).first(few), false)
@@ -32,11 +32,11 @@ extension TerminalText {
         }
         switch content?.body {
         case .command(let command):
-            parts += [prompt(command.command), Self(output: command.output).lines, note(command.note)]
+            parts += [prompt(command.command), Self(output: command.output).colouringJSON.lines, note(command.note)]
         case .tool(let tool):
             parts += [
                 [Line([.init(text: tool.name, style: .init(ink: .bright, isBold: true))])],
-                arguments(tool), Self(output: tool.output).lines, note(tool.note),
+                arguments(tool), Self(output: tool.output).colouringJSON.lines, note(tool.note),
             ]
         case .diff(let diff): parts += [detail(call), changes(diff)]
         case .steps(let steps): parts.append(list(steps))
@@ -62,7 +62,7 @@ extension TerminalText {
     private static func arguments(_ tool: ActivityBody.Tool) -> [Line] {
         (tool.detail.map { lines(of: $0, .plain) } ?? [])
             + tool.arguments.flatMap { argument in
-                let value = lines(of: argument.value, .plain)
+                let value = Self(lines(of: argument.value, .plain)).colouringJSON.lines
                 let name = Piece(text: "\(argument.name): ", style: .init(ink: .dim))
                 guard let first = value.first else { return [Line([name])] }
                 return [Line([name] + first.pieces)] + value.dropFirst()

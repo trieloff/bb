@@ -23,7 +23,7 @@ struct SideFileView: View {
     var body: some View {
         Group {
             switch showsSource ? content?.source.map(SideFileContent.text) ?? content : content {
-            case nil: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case nil: PatientProgress().frame(maxWidth: .infinity, maxHeight: .infinity)
             case .text(let text): SideFileText(text: text, file: file)
             case .markdown(let text): MarkdownDocument(text: text, heading: $heading)
             case .page(let html): SideFilePage(html: html, file: file, room: room)
@@ -237,7 +237,7 @@ private struct SideFilePage: View {
                 AgentPageFrame(document: page.document, theme: page.theme, files: files)
                     .ignoresSafeArea(edges: .bottom)
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                PatientProgress().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .task(id: Need(html: html, isDark: colorScheme == .dark)) {
@@ -267,7 +267,7 @@ private struct SidePicture: View {
                         .clipShape(.rect(cornerRadius: 14))
                         .grows(slide(file).id)
                 } else {
-                    ProgressView()
+                    PatientProgress()
                 }
             }
             .padding(16)

@@ -24,6 +24,7 @@ final class ThreadCovers {
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
     @ObservationIgnored private let thumbnails = NSCache<NSString, UIImage>()
     @ObservationIgnored private let textures = NSCache<NSString, UIImage>()
+    @ObservationIgnored private let line = DrawingLine()
     /// One of a kind at a time, whoever asks.
     @ObservationIgnored private var reading: [String: Task<UIImage?, Never>] = [:]
 
@@ -235,13 +236,14 @@ final class ThreadCovers {
     }
 
     /// What stands for a thread among others: the picture, or else the drawing.
-    func thumbnail(_ need: ThreadTile.Need) async -> UIImage? {
+    /// - Parameter sight: whether it's in view, which goes first. Without one it counts as that.
+    func thumbnail(_ need: ThreadTile.Need, for sight: DrawingLine.Sight? = nil) async -> UIImage? {
         switch need.look {
         case .picture(let hash):
             await made(need.name, in: thumbnails, of: [hash]) { files in
                 files.first.flatMap { ProjectPictures.square($0, side: need.side, scale: need.scale) }
             }
-        case .drawing(let art): await made(need.name, in: thumbnails, of: []) { _ in await SkyArt.image(art) }
+        case .drawing(let art): await drawn(need.name, in: thumbnails, art, [], for: sight)
         }
     }
 
@@ -261,10 +263,28 @@ final class ThreadCovers {
     }
 
     /// A thread's texture, with those of its pictures that are in it.
-    func drawn(_ art: TextureArt, _ tiles: [SkyArt.Tile]) async -> UIImage? {
-        await made(Self.name(art, tiles), in: textures, of: tiles.map(\.hash)) { files in
-            await SkyArt.image(art, of: Array(zip(tiles, files)))
+    func drawn(
+        _ art: TextureArt, _ tiles: [SkyArt.Tile], for sight: DrawingLine.Sight? = nil
+    ) async -> UIImage? {
+        await drawn(Self.name(art, tiles), in: textures, art, tiles, for: sight)
+    }
+
+    private func drawn(
+        _ name: String, in images: NSCache<NSString, UIImage>, _ art: TextureArt, _ tiles: [SkyArt.Tile],
+        for sight: DrawingLine.Sight?
+    ) async -> UIImage? {
+        if let image = images.object(forKey: name as NSString) { return image }
+        let session = session
+        // Others don't wait in line for what the server has yet to send.
+        guard let files = await Self.files(of: tiles.map(\.hash), in: folder, session) else { return nil }
+        // A cache may be used from anywhere.
+        nonisolated(unsafe) let cache = images
+        let image = await line.draw(name, first: art.isBehindThread, for: sight) {
+            let image = await SkyArt.image(art, of: Array(zip(tiles, files)))
+            if let image { Self.keep(image, as: name, in: cache) }
+            return image
         }
+        return session === self.session ? image : nil
     }
 
     /// The same if it's there already, to show it at once.
@@ -285,23 +305,30 @@ final class ThreadCovers {
         if let task = reading[name] { return await task.value }
         let (session, folder) = (session, folder)
         let task = Task<UIImage?, Never> {
-            var files: [Data] = []
-            for hash in hashes {
-                guard let session, let folder, let data = await Self.data(of: hash, in: folder, session)
-                else { return nil }
-                files.append(data)
-            }
+            guard let files = await Self.files(of: hashes, in: folder, session) else { return nil }
             return await make(files)
         }
         reading[name] = task
         let image = await task.value
         guard session === self.session else { return nil }
         reading[name] = nil
-        if let image {
-            let cost = (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0)
-            images.setObject(image, forKey: name as NSString, cost: cost)
-        }
+        if let image { Self.keep(image, as: name, in: images) }
         return image
+    }
+
+    nonisolated private static func keep(_ image: UIImage, as name: String, in images: NSCache<NSString, UIImage>) {
+        let cost = (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0)
+        images.setObject(image, forKey: name as NSString, cost: cost)
+    }
+
+    /// Nil if one is missing.
+    private static func files(of hashes: [String], in folder: URL?, _ session: ServerSession?) async -> [Data]? {
+        var files: [Data] = []
+        for hash in hashes {
+            guard let session, let folder, let data = await data(of: hash, in: folder, session) else { return nil }
+            files.append(data)
+        }
+        return files
     }
 
     /// From the folder, or else from the server.
@@ -343,6 +370,11 @@ final class ThreadCovers {
             try? FileManager.default.removeItem(at: file)
         }
     }
+}
+
+extension TextureArt {
+    /// Whether it lies behind the thread one reads.
+    fileprivate var isBehindThread: Bool { place != .tile && place != .open }
 }
 
 extension UIImage {

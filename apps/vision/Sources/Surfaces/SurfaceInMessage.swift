@@ -306,7 +306,7 @@ struct SurfaceDocument: View {
                 }
             case .broken:
                 ContentUnavailableView("Can’t be shown.", systemImage: "macwindow")
-            case nil: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case nil: PatientProgress().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .environment(\.threadColumn, column)
