@@ -235,6 +235,12 @@ extension ThreadBoard {
         }
     }
 
+    /// What brings a model's file for its tile; nil for anything else, or one that can't be drawn.
+    func model(_ item: CardItem?, _ still: Still?) -> (() async -> URL?)? {
+        guard let item, item.showing == .model, still?.file != nil else { return nil }
+        return { try? await self.largeFile(of: item, isAsked: false) }
+    }
+
     /// A film, a model or a recording, which goes straight to its file.
     func largeFile(of item: CardItem, isAsked: Bool) async throws -> URL {
         guard let session else { throw URLError(.userAuthenticationRequired) }

@@ -260,7 +260,8 @@ private struct OptionGallery: View {
                     } label: {
                         PictureTile(
                             file: stills[index]?.file, isMissing: hasLooked && stills[index] == nil,
-                            showing: showing(index), still: stills[index])
+                            showing: showing(index), still: stills[index],
+                            model: board.model(ThreadBoard.item(index, of: item, on: card), stills[index]))
                     }
                     .buttonStyle(.plain)
                     .disabled(stills[index] == nil)
@@ -297,6 +298,7 @@ private struct PictureTile: View {
     let isMissing: Bool
     let showing: Showing
     let still: Still?
+    let model: (() async -> URL?)?
     @State private var picture: UIImage?
 
     var body: some View {
@@ -305,7 +307,7 @@ private struct PictureTile: View {
             .overlay {
                 if let picture {
                     Image(uiImage: picture).resizable().scaledToFit()
-                        .lightbox(picture)
+                        .lightbox(picture, model: model)
                         .boxCorners(10)
                         .overlay { ShowingSign(showing: showing, seconds: still?.seconds, hasStill: true).inFront() }
                 } else if showing != .picture, let still, still.file == nil {

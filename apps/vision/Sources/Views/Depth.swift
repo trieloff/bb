@@ -14,10 +14,20 @@ extension View {
     }
 
     /// Has the picture that this shows flat at the back of a lit box, on Apple Vision Pro.
-    /// - Parameter alignment: the part it keeps where it's higher or wider than its place.
-    func lightbox(_ picture: UIImage?, from alignment: Alignment = .center) -> some View {
+    /// - Parameters:
+    ///   - alignment: the part it keeps where it's higher or wider than its place.
+    ///   - model: brings the file, if it's the still of a 3D model. That stands out of it.
+    func lightbox(
+        _ picture: UIImage?, from alignment: Alignment = .center, model: (() async -> URL?)? = nil
+    ) -> some View {
         #if os(visionOS)
-            overlay { if let picture { Lightbox(picture: picture, alignment: alignment) } }
+            overlay {
+                if let model {
+                    ModelInBox(file: model)
+                } else if let picture {
+                    Lightbox(picture: picture, alignment: alignment)
+                }
+            }
         #else
             self
         #endif

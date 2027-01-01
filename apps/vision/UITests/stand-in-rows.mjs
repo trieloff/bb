@@ -42,6 +42,7 @@ The charts took the longest. Their labels were drawn with a fixed colour, so I m
 One thing is left for you: the icon in the header works in teal, blue and pink, and I'd like you to choose.`,
   page: `Here is how the contrast changed:\n\n\`\`\`inline-vis\n${page}\n\`\`\`\n\nThe whole report is in the thread's folder:\n\n::inline-vis{file=report.md source=thread-storage}`,
   browser: `I open the shop in a browser and try the cart there.\n\n::browser-preview{session="${BROWSER}"}\n\nThe cart keeps its coupons.`,
+  models: `Both as solids:\n\n![The lamp](/demo/pictures/lamp.glb)\n![The crate](/demo/pictures/crate.glb)\n\nThe lid comes next.`,
   compared: `Here is the home page in both themes:
 
 ![Light](/demo/pictures/home-light.png)
