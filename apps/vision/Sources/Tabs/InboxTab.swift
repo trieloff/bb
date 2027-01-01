@@ -51,6 +51,7 @@ struct InboxFront: View {
         if places.answersInThreads, places.isInboxInThread, places.threads[.inbox] != nil {
             return nil
         }
+        if places.hasFoundInInbox { return nil }
         self.shell = shell
         self.places = places
     }

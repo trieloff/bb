@@ -32,6 +32,11 @@ final class SearchState {
         tokens = [SearchToken(topic)]
     }
 
+    /// Whether there's anything to look for.
+    var isOn: Bool { !text.isEmpty || !tokens.isEmpty }
+
+    func clear() { (text, tokens) = ("", []) }
+
     func finish() {
         chosen = words
         RecentSearches.shared.add(text)
@@ -185,10 +190,12 @@ struct SearchTab: View {
 
 /// The system's field to search in, with what narrows it down: on Apple Vision Pro and a Mac.
 struct SearchField: ViewModifier {
-    @Environment(AppModel.self) private var model
+    #if os(visionOS)
+        @Environment(AppModel.self) private var model
+        private let recents = RecentSearches.shared
+    #endif
     @Bindable var state: SearchState
     let placement: SearchFieldPlacement
-    private let recents = RecentSearches.shared
 
     init(state: SearchState, placement: SearchFieldPlacement) {
         self.state = state
@@ -201,12 +208,16 @@ struct SearchField: ViewModifier {
                 text: $state.text, tokens: $state.tokens, placement: placement,
                 prompt: "Threads, PRs, files"
             ) { Label($0.title, systemImage: $0.symbol) }
-            .searchSuggestions {
-                if state.text.isEmpty, state.tokens.isEmpty {
-                    RisingTopicItems(state: state, topics: model.board.topics.rising)
-                    RecentSearchItems(recents: recents)
+            #if os(visionOS)
+                // On a Mac, UIKit has them in a menu, and once more in place of all that's in the
+                // sidebar. There they'd stay for good if that was hidden meanwhile.
+                .searchSuggestions {
+                    if !state.isOn {
+                        RisingTopicItems(state: state, topics: model.board.topics.rising)
+                        RecentSearchItems(recents: recents)
+                    }
                 }
-            }
+            #endif
             .onSubmit(of: .search) { state.finish() }
     }
 }
@@ -289,44 +300,41 @@ private struct TokenChips: View {
     }
 }
 
-/// What there's more and more about, while the field is empty.
-private struct RisingTopicItems: View {
-    let state: SearchState
-    let topics: [Topic]
+#if os(visionOS)
+    /// What there's more and more about, while the field is empty.
+    private struct RisingTopicItems: View {
+        let state: SearchState
+        let topics: [Topic]
 
-    var body: some View {
-        if !topics.isEmpty {
-            Section("Rising") {
-                ForEach(topics.prefix(ThreadTopics.most)) { topic in
-                    Button {
-                        state.choose(topic)
-                    } label: {
-                        #if targetEnvironment(macCatalyst)
-                            // It's a menu there, which only has words and signs.
-                            Label(topic.name, systemImage: SearchToken(topic).symbol)
-                        #else
+        var body: some View {
+            if !topics.isEmpty {
+                Section("Rising") {
+                    ForEach(topics.prefix(ThreadTopics.most)) { topic in
+                        Button {
+                            state.choose(topic)
+                        } label: {
                             TopicRow(topic: topic, side: .line)
-                        #endif
+                        }
+                        .foregroundStyle(.primary)
                     }
-                    .foregroundStyle(.primary)
                 }
             }
         }
     }
-}
 
-/// What the person looked for lately, while the field is empty.
-private struct RecentSearchItems: View {
-    let recents: RecentSearches
+    /// What the person looked for lately, while the field is empty.
+    private struct RecentSearchItems: View {
+        let recents: RecentSearches
 
-    var body: some View {
-        if !recents.searches.isEmpty {
-            Section("Recent") {
-                ForEach(recents.searches, id: \.self) { search in
-                    Label(search, systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90").searchCompletion(search)
+        var body: some View {
+            if !recents.searches.isEmpty {
+                Section("Recent") {
+                    ForEach(recents.searches, id: \.self) { search in
+                        Label(search, systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90").searchCompletion(search)
+                    }
+                    Button("Clear", systemImage: "xmark", role: .destructive) { recents.clear() }
                 }
-                Button("Clear", systemImage: "xmark", role: .destructive) { recents.clear() }
             }
         }
     }
-}
+#endif

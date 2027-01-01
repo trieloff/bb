@@ -1102,6 +1102,16 @@ room in its metal. `Sources/Vision` has it, and [Orb](Orb/README.md) how it gets
   one chosen. A narrow window hides it. The inspector with the thread's details is always
   beside a thread and can be drawn wider. The thread goes on below it, and at times the system
   doesn't say how much is covered, so `ClearOfInspector` checks that by the inspector's width.
+- Words in the field lead to All Threads, where what's found is listed. Without them, whichever
+  way they went, the sidebar is back where the search began, and its list where it was
+  (`AppPlaces.beginSearch`). What one may look for is a list of our own. With `searchSuggestions`,
+  UIKit puts it in a menu and once more over the whole sidebar, and it stays there for good if the
+  sidebar is hidden meanwhile.
+- SwiftUI takes the bar out of the window's title if the split view isn't as high as the window for
+  a moment, as when that gets another size on another screen. `FillsWindow` has both grow together.
+  Should it happen all the same, the thread's name gives way to the buttons.
+- The button for the sidebar is ours, too. Once a thread was open, AppKit found nobody to answer
+  the system's, and disabled it.
 - What the sidebar covers belongs to a list, too: the margins of its sections count from the
   list's own edges, below the sidebar. `InboxColumn` adds that, so that the to-dos are in the
   middle of what one sees.
@@ -1530,10 +1540,21 @@ that comes into view later asks again. `LinkFacts.swift` has what the plugin kno
 GitHub and X, and `LinkFaces.swift` how that looks. An older plugin tells none of it,
 and its cards are those of any page.
 
+A page that the nearest cards before already show gets no card again, whatever stands between
+(`RepeatedCards.swift`). The same page is the same subject: a pull request and its files are one,
+a comment in it is another. A call that shows a page as large counts as well, but never goes. That
+of an open pull request doesn't count, as it has no buttons to close and merge it. It's worked out
+for all entries as they change, before their heights are guessed. An entry in view keeps its cards
+as they are until it's out of view.
+
 `PageCamera.swift` takes the pictures of pages that name none, one after the other. It
 leaves out private addresses, those that look as if they were only good once, and
 sites the plugin knows better. `pagelook.js` tells it whether a page has settled and
-is worth showing. The plugin only knows that a post on X has a photo. So the camera
+is worth showing, and hides a banner that asks for consent, without an answer to it. Only
+what the page itself says is kept: that it's a wall, or empty. With the app out of view no
+page is drawn, so the camera waits until it's back, and what failed for the network or the
+time is tried again when its card comes into view after five minutes. A page without a
+picture has its site's icon in that place. The plugin only knows that a post on X has a photo. So the camera
 opens X's embed of it, without cookies and asking not to be tracked, and cuts out what
 `postlook.js` finds: the photo and the picture of who wrote it.
 

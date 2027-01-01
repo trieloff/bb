@@ -81,7 +81,13 @@ const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" w
   <circle cx="200" cy="150" r="56" fill="#0f766e"/>
 </svg>`;
 
+const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
+  <rect width="96" height="96" fill="#4b4edb"/>
+  <path d="M28 36h40l-5 34H33z M38 36a10 10 0 0 1 20 0" fill="none" stroke="#fff" stroke-width="6"/>
+</svg>`;
+
 const pictures = {
+  "/demo/pictures/icon.svg": () => Buffer.from(icon),
   "/demo/pictures/sketch.svg": () => Buffer.from(drawing),
   "/demo/pictures/home-light.png": () => page(1200, 760, "light"),
   "/demo/pictures/home-dark.png": () => page(1200, 760, "dark"),

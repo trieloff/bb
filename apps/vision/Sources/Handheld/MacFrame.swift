@@ -9,10 +9,13 @@
         let shell: WebShell
         let search: SearchState
         @State private var width = 0.0
+        /// Whether the bar is the window's own, and not in the thread's column below that.
+        @State private var hasBarInTitle = true
 
         var body: some View {
             NavigationSplitView(columnVisibility: visibility) {
                 MacSidebar(shell: shell, search: search)
+                    .toolbar(removing: .sidebarToggle)
                     .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
             } detail: {
                 stack
@@ -29,6 +32,8 @@
         private static let roomy = 1000.0
         /// What the toolbar has besides the title.
         private static let buttons = 600.0
+        /// The title of a window is no higher.
+        private static let titleHeight = 60.0
 
         private var visibility: Binding<NavigationSplitViewVisibility> {
             Binding {
@@ -52,6 +57,9 @@
                             .navigationTitle(places.tab.title)
                     }
                 }
+                .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.top < Self.titleHeight } action: {
+                    hasBarInTitle = $0
+                }
                 .showsOnlyBarButtons()
                 .toolbar { controls }
                 .toolbar(removing: .title)
@@ -68,11 +76,19 @@
 
         @ToolbarContentBuilder
         private var controls: some ToolbarContent {
+            // The system's own is disabled at times, once a thread was open.
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Sidebar", systemImage: "sidebar.leading") { places.showsList.toggle() }
+                    .help(places.showsList ? "Hide Sidebar" : "Show Sidebar")
+                    .accessibilityIdentifier("toggle-sidebar")
+            }
             JourneyButtons { false }
             // The system has its own title before all buttons but the sidebar's, and would
             // put these on the other side of the window.
             ToolbarItem(placement: .topBarLeading) {
-                WindowTitle(shell: shell).frame(maxWidth: max(200, width - Self.buttons), alignment: .leading)
+                // Where there's too little room for all, the system leaves out the sidebar's button.
+                WindowTitle(shell: shell)
+                    .frame(maxWidth: hasBarInTitle ? max(200, width - Self.buttons) : 80, alignment: .leading)
             }
             .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell) }
@@ -115,6 +131,7 @@
         func body(content: Content) -> some View {
             let hasInspector = places.hasInspector(in: tab)
             content
+                .background { FillsWindow() }
                 .environment(\.inspectorRoom, hasInspector ? room : nil)
                 .inspector(isPresented: .constant(hasInspector)) {
                     Group {
@@ -170,6 +187,12 @@
         let shell: WebShell
         let search: SearchState
         @FocusState private var isSearching: Bool
+        /// What one may look for is there from when the person goes into the empty field until
+        /// there are words, or they leave it.
+        @State private var suggests = false
+        /// As they were then.
+        @State private var rising: [Topic] = []
+        private let recents = RecentSearches.shared
 
         var body: some View {
             VStack(spacing: 0) {
@@ -177,6 +200,8 @@
                     ForEach(AppTab.allCases) { tab in
                         PlaceRow(tab: tab, count: count(of: tab), isChosen: tab == places.tab) {
                             places.choose(tab)
+                            search.clear()
+                            leaveField()
                         }
                     }
                 }
@@ -185,7 +210,7 @@
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("places")
                 Divider().padding(.horizontal, 16)
-                list.frame(maxHeight: .infinity)
+                lists.frame(maxHeight: .infinity)
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         if let said = Said(model.board) {
                             SaidLabel(said: said).floatingGlass(in: .capsule).padding(8)
@@ -196,9 +221,17 @@
             .modifier(SearchField(state: search, placement: .sidebar))
             .searchFocused($isSearching)
             // What's found is listed among all threads.
-            .onChange(of: isSearching || !search.text.isEmpty) { _, isOn in
-                if isOn, places.tab != .search { places.choose(.search) }
+            .onChange(of: search.isOn) { _, isOn in
+                suggests = false
+                if isOn { places.beginSearch() } else { places.endSearch() }
             }
+            .onChange(of: isSearching) { _, isSearching in
+                suggests = isSearching && !search.isOn
+                if suggests { rising = Array(model.board.topics.rising.prefix(ThreadTopics.most)) }
+            }
+            .onChange(of: places.showsList) { _, isShown in if !isShown { leaveField() } }
+            // Gone elsewhere by a link, a key or back.
+            .onChange(of: places.tab) { _, tab in if tab != .search { search.clear() } }
             .onChange(of: places.wantsSearchField, initial: true) { _, isWanted in
                 guard isWanted else { return }
                 isSearching = true
@@ -206,9 +239,35 @@
             }
         }
 
+        private func leaveField() {
+            suggests = false
+            isSearching = false
+        }
+
+        private var showsStart: Bool { suggests && !(rising.isEmpty && recents.searches.isEmpty) }
+
+        /// The one before the search stays below what's found, and where it was scrolled to.
+        private var lists: some View {
+            ZStack {
+                ForEach(AppTab.allCases.filter { $0 == places.tab || $0 == places.searchedFrom }) { tab in
+                    let isInFront = tab == places.tab && !showsStart
+                    list(of: tab)
+                        .opacity(isInFront ? 1 : 0)
+                        .allowsHitTesting(isInFront)
+                        .accessibilityHidden(!isInFront)
+                }
+                if showsStart {
+                    SearchStart(state: search, rising: rising, recents: recents) {
+                        search.finish()
+                        leaveField()
+                    }
+                }
+            }
+        }
+
         @ViewBuilder
-        private var list: some View {
-            switch places.tab {
+        private func list(of tab: AppTab) -> some View {
+            switch tab {
             case .inbox: InboxTab(shell: shell)
             case .work: WorkTab(shell: shell)
             case .projects: ProjectsTab(shell: shell)

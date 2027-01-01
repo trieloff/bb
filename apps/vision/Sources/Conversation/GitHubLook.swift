@@ -100,6 +100,9 @@ struct GitHubLook: View {
                 await previews.load(url, conversation.session)
             }
         }
+        .onChange(of: page(of: subjects), initial: true) { _, url in
+            if let url { conversation.note(url, of: call) }
+        }
         .task(id: avatar) {
             guard let avatar else { return }
             face = await previews.image(avatar, fitting: 34 * displayScale, conversation.session)
@@ -110,6 +113,13 @@ struct GitHubLook: View {
 
     private func subject(_ item: CallLook.GitHub.Item) -> GitHubSubject {
         GitHubSubject(item, did: look.did, in: look.folder, model.board, previews, project: conversation.projectID)
+    }
+
+    /// The page it stands for as much as a link's card would. That of an open pull request can
+    /// close and merge it, too.
+    private func page(of subjects: [GitHubSubject]) -> URL? {
+        guard subjects.count == 1, let subject = subjects.first, let url = subject.url else { return nil }
+        return PullRequestLink(url) == nil || subject.sign?.isDone == true ? url : nil
     }
 
     /// All a link's card has to say of it, unless that's from before the call.
