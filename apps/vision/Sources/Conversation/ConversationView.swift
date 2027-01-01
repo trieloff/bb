@@ -142,7 +142,7 @@ struct ThreadMessages: View {
 }
 
 struct ConversationView: View {
-    @Environment(\.entriesStandApart) private var entriesStandApart
+    @Environment(\.standingApart) private var standingApart
     @Environment(\.messageActions) private var actions
     @Environment(\.threadColumn) private var column
     let conversation: Conversation
@@ -153,6 +153,8 @@ struct ConversationView: View {
     var keepsKeyboard: () -> Bool
     @State private var keeper: ScrollKeeper
     @State private var isAtEnd = true
+    /// Whether the person was elsewhere before.
+    @State private var isBack = false
     @State private var selected: Selected?
     @State private var edited: Edited?
     @State private var panels = EdgeInsets()
@@ -169,7 +171,7 @@ struct ConversationView: View {
         self.onActivity = onActivity
         self.onScroll = onScroll
         self.keepsKeyboard = keepsKeyboard
-        _keeper = State(initialValue: ScrollKeeper(for: conversation, isIdle: isIdle))
+        _keeper = State(initialValue: ScrollKeeper(for: conversation, isIdle: isIdle, onRun: onScroll))
     }
 
     private struct Edited: Identifiable {
@@ -189,7 +191,7 @@ struct ConversationView: View {
                     .onGeometryChange(for: Double.self) { $0.size.height } action: {
                         keeper.note(header: $0)
                     }
-                if conversation.hasOlder { OlderEntries(conversation: conversation) }
+                if conversation.hasOlder { OlderEntries(conversation: conversation, start: keeper.sight.start) }
                 TimelineRows(conversation: conversation, keeper: keeper)
                 RunningRow()
                 let waiting = conversation.pending.waiting
@@ -209,16 +211,22 @@ struct ConversationView: View {
                 - ScrollKeeper.slack
         } action: { _, isAtEnd in
             self.isAtEnd = isAtEnd
-            // Older ones go then, and what the person wrote there would go with them.
-            if isAtEnd, !keeper.sight.hasWriting { conversation.release() }
+            isBack = isAtEnd
+        }
+        .task(id: isBack) {
+            // Older ones go, but not as the person arrives: that takes time, and the system's bar
+            // would jump.
+            guard isBack, (try? await Task.sleep(for: RowSight.untilBarIsGone)) != nil else { return }
+            // What the person wrote there would go with them.
+            if !keeper.sight.hasWriting { conversation.release() }
         }
         .onScrollGeometryChange(for: EdgeInsets.self, of: \.contentInsets) { _, _ in
             keeper.roomChanged()
         }
         .background { ScrollKeeperPlace(keeper: keeper, isBehind: true) }
-        .onGeometryChange(for: EdgeInsets.self) { [entriesStandApart] proxy in
+        .onGeometryChange(for: EdgeInsets.self) { [standingApart] proxy in
             let insets = proxy.safeAreaInsets
-            return entriesStandApart
+            return standingApart != .none
                 ? .init(top: 0, leading: insets.leading, bottom: 0, trailing: insets.trailing) : .init()
         } action: {
             panels = $0
@@ -330,7 +338,7 @@ private struct TimelineRows: View {
     var body: some View {
         let entries = conversation.entries
         let _ = keeper.sight.fit(.init(column, typeSize))
-        let settlings = keeper.sight.settlings.count
+        let step = keeper.sight.steps.last
         let known = entries.firstIndex(where: keeper.sight.knows)
         let first =
             known.map { $0..<entries.count }
@@ -338,14 +346,16 @@ private struct TimelineRows: View {
         // Of one that waits, one after the other.
         let made = known == nil && keeper.sight.isWaiting ? 0..<0 : first
         let places = entries.enumerated().map { index, entry in
-            keeper.sight.place(of: entry, isGuess: !made.contains(index))
+            keeper.sight.place(
+                of: entry, isGuess: !made.contains(index), isFirst: known == nil && made.contains(index))
         }
         // VoiceOver goes from one to the next, made or not.
         let shown = groups ? (rows: entries.indices.map { ($0, 0) }, after: 0) : keeper.sight.made(of: entries)
         ForEach(shown.rows.map { (index: $0.index, before: $0.before, entry: entries[$0.index]) }, id: \.entry.id) {
             index, before, entry in
             EntryPlace(
-                entry: entry, place: places[index],
+                entry: entry, place: places[index], isMade: places[index].isMade,
+                room: places[index].isMade ? places[index].room : places[index].height ?? 0,
                 gap: index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0,
                 order: groups ? Double(entries.count - index) : 0, conversation: conversation,
                 keeper: keeper, focus: $focus
@@ -354,7 +364,7 @@ private struct TimelineRows: View {
         }
         .transition(.identity)
         Room(height: shown.after) {}
-        .onGeometryChange(for: Int.self) { _ in settlings } action: { _ in keeper.sight.hasSettled() }
+        .onGeometryChange(for: Int.self) { _ in step.settlings } action: { _ in keeper.sight.hasSettled() }
         .onChange(of: conversation.aim, initial: true) { _, aim in
             guard let aim else { return focus = nil }
             keeper.sight.make(aim.id)
@@ -368,6 +378,9 @@ private struct TimelineRows: View {
 private struct EntryPlace: View {
     let entry: Conversation.Entry
     let place: RowSight.Place
+    let isMade: Bool
+    /// The room it has to keep to, if it does.
+    let room: Double?
     let gap: Double
     /// Higher for what comes sooner, as those that aren't made yet would come after all that
     /// are. Only VoiceOver needs it: it changes in every row with each entry that comes.
@@ -379,7 +392,7 @@ private struct EntryPlace: View {
 
     var body: some View {
         if groups, case .message(let message) = entry.row {
-            room
+            content
                 .overlay(alignment: .top) {
                     TurnHeading(message: message)
                         .padding(.top, gap)
@@ -388,19 +401,19 @@ private struct EntryPlace: View {
                 .accessibilityElement(children: .contain)
                 .accessibilitySortPriority(order)
         } else if groups {
-            room.accessibilityFocused(focus, equals: entry.id).accessibilityElement(children: .contain)
+            content.accessibilityFocused(focus, equals: entry.id).accessibilityElement(children: .contain)
                 .accessibilitySortPriority(order)
         } else {
             // Only on a container of its own: here an order, even 0, would have the first button
             // of a row take all of the row, and a touch in its middle miss it.
-            room.accessibilityFocused(focus, equals: entry.id)
+            content.accessibilityFocused(focus, equals: entry.id)
         }
     }
 
-    private var room: some View {
-        Room(height: (place.isMade ? place.room : place.height ?? 0).map { $0 + gap }) {
-            if place.isMade {
-                EntryView(entry: entry)
+    private var content: some View {
+        Room(height: room.map { $0 + gap }) {
+            if isMade {
+                EntryView(entry: entry, isFirst: place.isFirst)
                     .onGeometryChange(for: Double.self) { $0.size.height } action: {
                         keeper.sight.note(entry, height: $0)
                     }
@@ -415,11 +428,12 @@ private struct EntryPlace: View {
 
 /// Reads its entry by itself, so that a change draws only this one again.
 private struct EntryView: View {
-    @Environment(\.entriesStandApart) private var entriesStandApart
+    @Environment(\.standingApart) private var standingApart
     let entry: Conversation.Entry
+    let isFirst: Bool
 
     var body: some View {
-        if entriesStandApart, entry.row.canStandApart {
+        if standingApart == .all || standingApart == .allButFirst && !isFirst, entry.row.canStandApart {
             Apart { row }
         } else {
             row
@@ -466,15 +480,17 @@ extension MessageText.Block {
     }
 }
 
-/// Loads the entries before the first one while it can be seen.
+/// Loads the entries before the first one before the person gets there.
 private struct OlderEntries: View {
     private struct Need: Equatable {
-        var isVisible: Bool
+        var isNear: Bool
         var first: String?
     }
 
     let conversation: Conversation
+    let start: RowSight.Start
     @State private var isVisible = false
+    private var isNear: Bool { isVisible || start.isNear }
 
     var body: some View {
         ProgressView()
@@ -482,9 +498,9 @@ private struct OlderEntries: View {
             .opacity(conversation.isLoadingOlder ? 1 : 0)
             .frame(maxWidth: .infinity, minHeight: RowSight.older)
             .onScrollVisibilityChange(threshold: 0.1) { isVisible = $0 }
-            .task(id: Need(isVisible: isVisible, first: conversation.entries.first?.id)) {
-                guard isVisible else { return }
-                // What just came in may still be moving this out of sight.
+            .task(id: Need(isNear: isNear, first: conversation.entries.first?.id)) {
+                guard isNear else { return }
+                // What just came in may still be moving this away.
                 try? await Task.sleep(for: .milliseconds(150))
                 if !Task.isCancelled { await conversation.loadOlder() }
             }

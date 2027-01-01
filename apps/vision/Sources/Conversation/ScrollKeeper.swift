@@ -10,7 +10,7 @@ import UIKit
 @MainActor
 final class ScrollKeeper {
     enum Growth {
-        case atStart, atEnd
+        case atEnd
         /// In an entry the person opened, wherever it is.
         case inside
     }
@@ -20,11 +20,12 @@ final class ScrollKeeper {
     init() {}
 
     /// Knows from the first frame where the conversation is to be.
-    init(for conversation: Conversation, isIdle: @escaping () -> Bool) {
+    init(for conversation: Conversation, isIdle: @escaping () -> Bool, onRun: @escaping (Bool) -> Void = { _ in }) {
+        self.onRun = onRun
         sight.conversation = conversation
         sight.isIdle = isIdle
         sight.wait(conversation.waits)
-        takeGrowth = { [weak conversation] in conversation?.takeGrowth() ?? .atEnd }
+        lastGrowth = { [weak conversation] in conversation?.growth ?? .atEnd }
         takeAim = { [weak conversation] in conversation?.aim }
         isWorking = { [weak conversation] in conversation?.working != nil }
         sent = { [weak conversation] in conversation?.echo?.id }
@@ -32,7 +33,7 @@ final class ScrollKeeper {
     }
 
     /// Says where what changed the size is.
-    var takeGrowth: () -> Growth = { .atEnd }
+    var lastGrowth: () -> Growth = { .atEnd }
     /// The entry to keep at the top, whatever comes in around it, until the
     /// person moves.
     var takeAim: () -> Conversation.Aim? = { nil }
@@ -51,7 +52,7 @@ final class ScrollKeeper {
     func place(_ aim: Conversation.Aim, at y: Double) {
         spot = (aim, y)
         guard let scroll, held != nil else { return }
-        isGoingToEnd = false
+        run = nil
         keepEnd(of: scroll)
     }
 
@@ -87,24 +88,30 @@ final class ScrollKeeper {
         }
 
         var end: Double { max(-top, content + bottom - height) }
+
+        /// With each step of a scroll, a content that's as high as before says so with another
+        /// last digit.
+        static func == (one: Room, other: Room) -> Bool {
+            zip(one.all, other.all).allSatisfy { abs($0 - $1) < ScrollKeeper.leastGrowth }
+        }
+
+        private var all: [Double] { [content, height, top, bottom] }
     }
 
+    nonisolated fileprivate static let leastGrowth = 0.001
     private weak var scroll: UIScrollView?
+    /// In the content, to go along with what's laid out before it's drawn.
+    private weak var place: UIView?
     private var room: Room?
     private var observations: [NSKeyValueObservation] = []
     private var isAtEnd = true
     /// The same before the content got its size.
     private var wasAtEnd = true
-    /// On the way there, which takes a moment.
-    private var isGoingToEnd = false
     /// Where it was until it went along with the end just now.
     private var before: Double?
 
     /// How close to the end still counts as being there.
     static let slack = 40.0
-    /// How many screens it runs at most to get there.
-    private static let run = 2.0
-
     /// What the person has just unfolded, until they go on from there or it folds.
     private weak var unfolded: Unfolding?
     /// Who reads further up while an answer comes in stays there.
@@ -118,14 +125,69 @@ final class ScrollKeeper {
         runToEnd()
     }
 
+    // MARK: - The way to the end
+
+    /// How many screens it runs at most to get there.
+    nonisolated static let run = 1.0
+    private var run: Run? {
+        didSet {
+            guard (run == nil) != (oldValue == nil) else { return }
+            if run == nil { ticks = nil }
+            sight.isRushing = run != nil
+            onRun(run != nil)
+        }
+    }
+    private var ticks: Ticks?
+    /// Whether it's on its way to the end now.
+    var onRun: (Bool) -> Void = { _ in }
+    /// Counts how often it set off.
+    private(set) var runs = 0
+    var isRunning: Bool { run != nil }
+
+    /// The way to the end, as how far that still is. The end itself may move on meanwhile: guesses
+    /// turn into heights just then, and an answer may come in. The system's own animation goes to
+    /// one place, so it would have to begin anew with each.
+    struct Run {
+        static let time = 0.3
+        /// A frame that took longer has what's left go on from where it is, and not leap.
+        static let longestStep = 1.0 / 30
+        let length: Double
+        private var passed = 0.0
+
+        init(length: Double) { self.length = length }
+
+        var left: Double { length * pow(1 - passed / Self.time, 3) }
+        var isOver: Bool { passed >= Self.time }
+
+        mutating func go(on time: Double) { passed = min(passed + min(time, Self.longestStep), Self.time) }
+    }
+
     private func runToEnd() {
         guard let scroll else { return }
         letGo()
-        isGoingToEnd = true
-        let end = Room(scroll).end
+        runs += 1
+        // Whatever still moved it ends here.
+        scroll.setContentOffset(scroll.contentOffset, animated: false)
+        guard !UIAccessibility.isReduceMotionEnabled, UIView.areAnimationsEnabled else {
+            run = nil
+            isAtEnd = true
+            return keepEnd(of: scroll)
+        }
         // What's further away would only be made to rush past.
-        move(scroll, to: max(scroll.bounds.minY, end - Self.run * scroll.bounds.height))
-        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: end), animated: true)
+        let length = min(Room(scroll).end - scroll.bounds.minY, Self.run * scroll.bounds.height)
+        run = Run(length: max(0, length))
+        ticks = Ticks { [weak self] in self?.goOn(for: $0) }
+        goOn(for: 0)
+    }
+
+    private func goOn(for time: Double) {
+        guard let scroll, var run else { return self.run = nil }
+        // A finger stops it.
+        guard !scroll.isTracking, !scroll.isDragging else { return self.run = nil }
+        run.go(on: time)
+        self.run = run
+        keepEnd(of: scroll)
+        if run.isOver { self.run = nil }
     }
 
     /// The scroll view got another size or less room in it, which UIKit doesn't tell
@@ -134,18 +196,20 @@ final class ScrollKeeper {
         if let scroll { keepEnd(of: scroll) }
     }
 
-    fileprivate func hold(_ scroll: UIScrollView?) {
+    fileprivate func hold(_ scroll: UIScrollView?, by place: UIView) {
+        self.place = place
         guard scroll !== self.scroll || observations.isEmpty else { return }
         observations = []
+        run = nil
         self.scroll = scroll
         guard let scroll else { return }
         sight.conversation?.whereabouts = { [weak self] in self?.whereabouts }
-        sight.onGrowthAbove = { [weak self] in self?.grewAbove(by: $0) }
+        sight.onGrowthAbove = { [weak self] in self?.place?.setNeedsLayout() }
         observations = [
             scroll.observe(\.contentSize, options: [.old, .new]) { [weak self] scroll, change in
                 MainActor.assumeIsolated {
                     let growth = (change.newValue?.height ?? 0) - (change.oldValue?.height ?? 0)
-                    if growth != 0 { self?.contentGrew(by: growth, in: scroll) }
+                    if abs(growth) >= Self.leastGrowth { self?.contentGrew(by: growth, in: scroll) }
                 }
             },
             scroll.observe(\.contentInset, options: [.old, .new]) { [weak self] scroll, change in
@@ -165,18 +229,16 @@ final class ScrollKeeper {
 
     private func contentGrew(by growth: Double, in scroll: UIScrollView) {
         wasAtEnd = isAtEnd
-        let place = takeGrowth()
-        let above = sight.takeGrowthAbove()
+        let place = lastGrowth()
+        let above = sight.takeRise(in: growth) + sight.takeGrowthAbove()
         // If it's shorter now, the system may have gone back with its end already.
         let before = placeBefore ?? scroll.bounds.minY
         placeBefore = nil
         // Opening something is a move as well.
         if place == .inside { letGo() } else { unfolded = nil }
         switch place {
-        case _ where held != nil:
+        case _ where held != nil || run != nil:
             keepEnd(of: scroll)
-        case .atStart where !isAtEnd:
-            move(scroll, to: scroll.bounds.minY + growth)
         case .inside:
             // Closing something may leave nothing below.
             move(scroll, to: min(before + above, Room(scroll).end))
@@ -243,8 +305,9 @@ final class ScrollKeeper {
     }
 
     /// What the person looks at stays where it is.
-    private func grewAbove(by growth: Double) {
-        guard let scroll, !wasAtEnd, held == nil else { return }
+    fileprivate func followGrowth() {
+        let growth = sight.takeGainAbove()
+        guard growth != 0, let scroll, !wasAtEnd, held == nil, run == nil else { return }
         move(scroll, to: scroll.bounds.minY + growth)
         settle(scroll)
     }
@@ -253,6 +316,8 @@ final class ScrollKeeper {
         // A finger on it decides where it goes.
         if let held = heldOffset(Room(scroll)) {
             if !scroll.isTracking { move(scroll, to: held) }
+        } else if let run, !scroll.isTracking {
+            move(scroll, to: Room(scroll).end - run.left)
         } else if isAtEnd, !scroll.isTracking {
             let place = scroll.bounds.minY
             move(scroll, to: Room(scroll).end)
@@ -262,7 +327,6 @@ final class ScrollKeeper {
                 Task { before = nil }
             }
         }
-        if isGoingToEnd { runToEnd() }
         settle(scroll)
     }
 
@@ -350,7 +414,41 @@ final class ScrollKeeper {
         }
         if let held = heldOffset(room), abs(scroll.bounds.minY - held) > 1 { letGo() }
         isAtEnd = scroll.bounds.minY >= room.end - Self.slack
-        if isAtEnd || scroll.isTracking { isGoingToEnd = false }
+        if scroll.isTracking { run = nil }
+    }
+}
+
+/// Says with each frame how long it is since the one before.
+@MainActor
+private final class Ticks: NSObject {
+    private let action: (Double) -> Void
+    private var link: CADisplayLink?
+    private var last: Double?
+
+    /// Ends with the last that holds it.
+    init(_ action: @escaping (Double) -> Void) {
+        self.action = action
+        super.init()
+        let link = CADisplayLink(target: Ear(self), selector: #selector(Ear.tick))
+        link.preferredFrameRateRange = .init(minimum: 60, maximum: 120, preferred: 120)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    isolated deinit { link?.invalidate() }
+
+    /// The link keeps what it tells.
+    @MainActor private final class Ear: NSObject {
+        weak var ticks: Ticks?
+        init(_ ticks: Ticks) { self.ticks = ticks }
+
+        @objc func tick(_ link: CADisplayLink) {
+            guard let ticks else { return link.invalidate() }
+            let now = link.targetTimestamp
+            let passed = now - (ticks.last ?? link.timestamp)
+            ticks.last = now
+            ticks.action(passed)
+        }
     }
 }
 
@@ -449,7 +547,12 @@ struct ScrollKeeperPlace: UIViewRepresentable {
             #endif
             var view = superview
             while let candidate = view, !(candidate is UIScrollView) { view = candidate.superview }
-            keeper.hold(view as? UIScrollView)
+            keeper.hold(view as? UIScrollView, by: self)
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            keeper.followGrowth()
         }
     }
 

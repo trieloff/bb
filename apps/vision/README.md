@@ -1128,11 +1128,8 @@ room in its metal. `Sources/Vision` has it, and [Orb](Orb/README.md) how it gets
   `presentsCover` (`Presenting.swift`), which hand the objects over. A test sees to it.
 - It has no widgets, and pairing takes the code instead of the camera.
 - A window there is large, and with every step of a scroll SwiftUI goes through all that's made
-  in it. So each entry of a conversation has a view of UIKit's to itself (`Apart.swift`), which
-  is out of the window while it's more than a screen away. SwiftUI tells nothing across its
-  edge: `RowSight` says how near it is (`tellsNearness`), it says how high it is itself, and
-  `panels` says what the sidebars cover. Pages, surfaces and dividers ask more than that and
-  stay with the rest. `entriesStandApart` turns it on, in the tests on a simulator as well.
+  in it. So each entry of a conversation has a view of UIKit's to itself, also on iPhone and
+  iPad; see [Conversations](#conversations).
 
 ## Building
 
@@ -1580,6 +1577,26 @@ the first frame: nothing around it may animate that, or every line breaks anew w
 So an animation goes on what moves, not around the messages, and `ThreadScreen` takes any
 other from them while the thread or the width changes. A test keeps watch over the width of
 each frame (`Rehearsal.watch`).
+
+With every step of a scroll SwiftUI goes through all that's made in the same hosting view. So each
+entry has a view of UIKit's to itself (`Apart.swift`), which is out of the window while it's more
+than a screen away. SwiftUI tells nothing across its edge: `RowSight` says how near it is
+(`tellsNearness`), it says how high it is itself, and `panels` says what the sidebars cover. Pages,
+surfaces and dividers ask more than that and stay with the rest, and on iPhone and iPad so does
+what shows as a thread opens, as such a view takes longer to make. `standingApart` says which
+have one: none on Apple Vision Pro, where things stand out of the window.
+
+In a scroll SwiftUI also goes through the whole thread at once for each change it's told of. So
+`RowSight` tells of all that a step makes, settles and lets go of in one (`RowSight.Step`), and
+the thread moves once for all that grew above (`ScrollKeeper.followGrowth`). To make an entry takes
+longer than a frame, so while nothing moves those up to eight screens away are made, with a pause
+after each. Older entries are asked for six screens before the first (`RowSight.Start`).
+
+The arrow goes to the end in 0.3 s from anywhere: at once to a screen before it, and from there with
+each frame to what's left of the way (`ScrollKeeper.Run`). The end itself moves on meanwhile, as
+guesses turn into heights and answers come in, and the system's own animation would have to begin
+anew each time. The last entries stay made for that, and older pages are only let go of once the
+bar is gone. To measure any of this, build optimised: a debug build is five to ten times slower.
 
 The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
