@@ -219,14 +219,14 @@ struct WaterMeasuresTests {
     @Test func givesWayToTheStrip() {
         let measures = WaterMeasures()
         let first = measures.squeezed(past: -40)
-        #expect(first.water == 72)
-        #expect(first.bars == 18)
+        #expect(first.water == measures.water)
+        #expect(first.bars == measures.bars)
         #expect(first.share == 0)
         let last = measures.squeezed(past: 500)
         #expect(last.water == measures.strip)
         #expect(last.bars == 0)
         #expect(last.share == 1)
-        for past in stride(from: 0.0, through: 62, by: 2) {
+        for past in stride(from: 0.0, through: measures.whole - measures.strip, by: 2) {
             let now = measures.squeezed(past: past)
             let height = now.water + now.bars + WaterMeasures.gap * (1 - now.share)
             #expect(abs(height - (measures.whole - past)) < 0.001)

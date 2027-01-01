@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The measures of the band and of the strip it becomes.
 struct WaterMeasures: Equatable, Sendable {
-    var water = 72.0
-    var bars = 18.0
+    var water = 56.0
+    var bars = 12.0
     var strip = 30.0
     var names = 16.0
     static let gap = 2.0
