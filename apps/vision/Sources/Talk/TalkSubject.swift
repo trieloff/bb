@@ -32,7 +32,7 @@ struct TalkSubject: View {
         VStack(alignment: .leading, spacing: 8) {
             if let entry = talk.staged?.entry(in: attention) {
                 AttentionCard(
-                    stop: .one(entry), water: board.water(of: .one(entry)), size: size,
+                    stop: .one(entry), water: board.water(of: .one(entry)), size: isBelow ? .low : size,
                     open: { open(entry.threadID) }
                 )
                 .opensLinks(of: entry, shell: shell)

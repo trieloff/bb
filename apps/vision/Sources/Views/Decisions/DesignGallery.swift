@@ -18,6 +18,8 @@ struct DesignGallery: View {
     let entry: Attention.Entry
     let take: (AttentionChoice) -> Void
     @State private var width = 0.0
+    /// Enough for a name in two lines.
+    @ScaledMetric(relativeTo: .body) private var leastWidth = 150.0
 
     private struct Design: Identifiable {
         let index: Int
@@ -78,12 +80,12 @@ struct DesignGallery: View {
     private var height: Double {
         let widest = entry.pictured.map(shape).max() ?? 1
         let room = width - (entry.pictured.count > 1 ? Self.glimpse : 0)
-        return max(120, min(designHeight, Self.highest, room / widest))
+        return max(min(120, designHeight), min(designHeight, Self.highest, room / widest))
     }
 
     /// Its name still has to fit below it.
     private func cardWidth(_ design: Design, _ height: Double) -> Double {
-        max(150, min(height * shape(design.index), width))
+        min(width, max(leastWidth, height * shape(design.index)))
     }
 
     #if os(visionOS)

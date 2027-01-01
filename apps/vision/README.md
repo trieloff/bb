@@ -1914,6 +1914,18 @@ release 3.5.1; its other weights aren't in the app. Web pages get small ones of 
 which `Scripts/page-fonts.sh` makes. Tests print a widget, the Live Activity and a watch
 face and read which fonts are in them (`Tests/PrintedFonts.swift`).
 
+## Sizes and distances
+
+Inbox, Work, Projects, Talk and the question in a thread keep to these. What changes elsewhere can
+follow, but nothing is changed for that alone.
+
+- **Distances**: 4, 8, 12, 16, 24 and 32 points. 4 and 8 within what belongs together, 12 and 16
+  around it, 24 and 32 between groups. A screen has a margin of 16, a thread 20 for the marks of its
+  lists. One to three points more or less are corrections by eye.
+- **Text**: the system's Large Title for a tab's name, Title for the one thing that's asked, Title 3
+  for the headings of groups, Headline and Body for names and what's read, Subheadline for second
+  lines, and Footnote for figures. Regular and bold, nothing between.
+
 ## Words
 
 As few as will do. What a sign, a colour or a place says needs no word on the screen,
