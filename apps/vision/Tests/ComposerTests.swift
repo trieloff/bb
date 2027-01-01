@@ -238,6 +238,19 @@ struct ComposerTests {
         #expect(composer.press(.escape) && composer.isLeaving)
     }
 
+    /// After Escape there were none at that place any more, whatever was written there.
+    @Test(arguments: ["", "@"]) func suggestsAgainForAnotherWord(left: String) {
+        let composer = composer()
+        composer.began()
+        write("@re", in: composer)
+        suggest("read.md", to: composer)
+        #expect(composer.press(.escape))
+        write("@rea", in: composer)
+        #expect(composer.declined != nil)
+        write(left, in: composer)
+        #expect(composer.declined == nil)
+    }
+
     /// The box doesn't move from one thread to the next. Without its place the list had no size.
     @Test func knowsWhereTheBoxIsInEachThread() async throws {
         let staged = try StagedWindow(size: CGSize(width: 400, height: 700))
