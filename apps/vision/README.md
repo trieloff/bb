@@ -276,7 +276,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **Videos** and screen recordings larger than the 35 MB bb takes are made smaller
   on the device.
 - **HEIC pictures** are converted to JPEG before they leave the device, as bb and
-  most agents can't open them. They keep their size, but not where they were taken.
+  most agents can't open them. They keep their size, but not where they were taken. So is
+  what a Mac hands over as TIFF or as an archive of its own, or to PNG if one can see through it.
 - **What agents ask**: a question, a command or edit to approve or a plan to
   review takes the message box's place until you answer it. Several questions
   are answered in one go. What else waits is a sign with its number meanwhile.
@@ -545,8 +546,7 @@ Push notifications aren't supported: bb sends them to its official app only.
   flat on the way there, and the same thing flat shows. What lies on it comes back to the glass.
 - **What lies on it** has to stand before it in the room (`inFront`), as the opening is a hair
   before the glass: words and signs on a card, and over the messages the box to write in, the
-  header, the line in a thread's colour and whatever else (`Lift`). Without that it's there, but
-  behind the box.
+  header and whatever else (`Lift`). Without that it's there, but behind the box.
 
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.
@@ -748,12 +748,19 @@ their strength.
 
 ### The Live Activity
 
-On the Lock Screen, the week's water goes from edge to edge below what waits and the counts. The
-Dynamic Island has it as its sign, and at its foot when it's held open. The button answers right
-there; for five seconds nothing is sent and Undo takes it back, then the next one comes. What
-takes more than a tap opens the app. The watch's Smart Stack and CarPlay show the card alone,
-with the same button. A tap beside it opens the watch app with that card in front, which is what
-`WKSupportsLiveActivityLaunchAttributeTypes` in its Info.plist is for.
+On the Lock Screen, how many wait stands first, as large as a score, and beside it who asks and
+what. Below are the counts, with the gear for how many are at work, and the week's water from edge
+to edge. With nothing for you there's a tick instead, and the card is lower. Nothing there is a
+button, as Apple advises: a tap anywhere opens what waits in the app. The Dynamic Island has the
+water as its sign. Held open it has the number left of the camera, who asks right of it, and the
+rest below. In StandBy, where iOS shows all of it twice as large, the number grows once more, to be
+read from across the room. With the screen always on, the water steps back.
+
+The watch's Smart Stack and CarPlay show the first card alone, with a button. It answers right
+there; for five seconds nothing is sent and Undo takes it back, then the next one comes.
+Meanwhile the Lock Screen says what was sent and who is next. A tap beside the button opens the
+watch app with that card in front, which is what `WKSupportsLiveActivityLaunchAttributeTypes` in
+its Info.plist is for.
 
 The app starts it when it opens and something is going on, renews it each time it opens,
 as iOS ends one after eight hours, and ends it when it's switched off in the sliders' menu
@@ -765,7 +772,8 @@ as that's all Apple passes on. It holds only facts; words, colours and choices c
 `Sources/Attention`, and `Widgets/FlockActivityViews.swift` shows it. An app that doesn't know
 the water yet finds its `lines` in what `push/` sends, and one that hears of no water leaves it
 out. iOS keeps these views as an archive and draws nothing at all if it doesn't like one part, so
-look at them in the Simulator too, not only at the pictures the tests take.
+look at them in the Simulator too, not only at the pictures the tests take. It also draws text that
+counts on by itself, and may take the colour of the wrong appearance for it (`FlockTime`).
 
 ### While the app is closed
 
@@ -1092,6 +1100,9 @@ room in its metal. `Sources/Vision` has it, and [Orb](Orb/README.md) how it gets
   one chosen. A narrow window hides it. The inspector with the thread's details is always
   beside a thread and can be drawn wider. The thread goes on below it, and at times the system
   doesn't say how much is covered, so `ClearOfInspector` checks that by the inspector's width.
+- What the sidebar covers belongs to a list, too: the margins of its sections count from the
+  list's own edges, below the sidebar. `InboxColumn` adds that, so that the to-dos are in the
+  middle of what one sees.
 - At the bottom of the sidebar a line counts the open issues and pull requests, and the
   coordinators and workers at work (`StatusCounts.swift`), whichever place is chosen. It's
   hidden along with the sidebar. The Inbox's list has only the water of the other
@@ -1356,7 +1367,9 @@ GitHub's own Macs check each pull request that touches the app
 unit tests and eleven UI tests that together touch each tab, a thread, sending, the Inbox and
 the details. Those are `brief` in `Scripts/test.mjs`. A UI test that fails gets a second try,
 and the table says what it failed on at first. The other Mac builds for the Mac and Apple
-Vision Pro, and tests the scripts.
+Vision Pro, and tests the scripts. It also opens the Mac app, which no test drives: with
+`-looksAtItself YES` it looks at its own window and fails if that stays empty for a minute
+(`Scripts/look.mjs`, `FirstLook`).
 
 GitHub gives five Macs at once, for all pull requests together, so `Scripts/scope.mjs` says
 which a change needs:
@@ -1784,11 +1797,8 @@ the a2ui plugin's, in its `spec/README.md`.
   circle is a project (`ProjectDisc`), a trigger or an event (`EventDisc`). In Projects a row
   stands for the project, and a pinned card for the coordinator. All of them are in
   `TileAndDisc.swift`. Rings are for progress alone (`ProgressRing`).
-- What stands for one thread has a line in its colour at the leading edge (`ThreadEdge`): the
-  thread's own screen, rows (`rowEdge`), its card in a message, what another thread wrote, the Live
-  Activity and the widgets. It says which thread, never how that stands, so it's the same for each
-  state. Decision cards and the to-dos between them have none, nor has what is the thread's picture
-  already: tiles and pinned cards.
+- No line in a thread's colour stands at the edge of anything, neither of its screen nor of a row
+  or a card. Its picture says which thread it is, and on its own screen and paper the ground does.
 - The suggested answer to a question is in the colours of the thread that asks, everywhere it
   can be given (`Entry.asker`).
 - Widgets, the Lock Screen, the watch and CarPlay know nothing of the app's covers. The queue
@@ -1869,6 +1879,7 @@ is new belongs there, not beside the box.
 
 The box stands in a `safeAreaBar`, which gets no touches beyond its own edge. So the
 suggestions hang over the messages, by `SuggestionPlace` at the view that has the bar.
+The box stays from one thread to the next, so `HoldsSuggestions` tells each composer anew where it is.
 Coordinators are a list of their own there, above the threads that match no better, and
 three at most, so that threads stay in view. A thread says whom it works for. The letters found are bold, not coloured: colour is for
 what's mentioned already.

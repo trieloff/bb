@@ -47,23 +47,21 @@ struct RingParts: View {
 /// The dot of `NewsSign` on plain ground.
 struct NewsDot: View {
     @ScaledMetric(relativeTo: .headline) private var side = 9.0
-    /// How large it may be with large words.
-    var most = Double.infinity
 
     var body: some View {
-        Circle().fill(NewsSign.shade.inRow).frame(width: min(side, most), height: min(side, most))
+        Circle().fill(NewsSign.shade.inRow).frame(width: side, height: side)
             .accessibilityLabel(NewsSign.spoken)
     }
 }
 
 extension View {
     /// The dot in the margin of a list's row, before all that's in line, where nothing moves
-    /// for it. It's between the words and the line of `ThreadEdge`, clear of both.
+    /// for it.
     /// - Parameter y: where its middle is, or nil for the middle of the row.
     func marksNews(_ isOn: Bool, y: Double? = nil) -> some View {
         overlay(alignment: y == nil ? .leading : .topLeading) {
             if isOn {
-                NewsDot(most: 12).frame(width: 0, height: 0).offset(x: -7, y: y ?? 0).accessibilityHidden(true)
+                NewsDot().frame(width: 0, height: 0).offset(x: -9, y: y ?? 0).accessibilityHidden(true)
             }
         }
     }

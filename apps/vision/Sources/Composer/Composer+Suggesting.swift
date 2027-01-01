@@ -27,7 +27,12 @@ extension Composer {
             commands: Set((options?.triggers ?? ["/"]).compactMap(\.first)))
         guard next != found else { return }
         found = next
-        guard let next else { return stopSuggesting() }
+        guard let next else {
+            declined = nil
+            return stopSuggesting()
+        }
+        // Whoever takes the word out again begins another.
+        if next.query.isEmpty { declined = nil }
         if let declined, declined.trigger == next.trigger, declined.start == next.start { return }
         declined = nil
         lookup?.cancel()

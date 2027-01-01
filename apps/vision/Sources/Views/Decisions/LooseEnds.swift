@@ -11,7 +11,7 @@ struct LooseEnds<Card: View>: View {
     let isDone: Bool
     let pile: PileStrip?
     @ViewBuilder let card: Card
-    @State private var width = 0.0
+    @State private var column = InboxColumn()
 
     /// So few of them, and nothing else, that there's room for what comes.
     private var isNearlyEmpty: Bool {
@@ -21,12 +21,6 @@ struct LooseEnds<Card: View>: View {
     /// The pile has its name already, or the list beside it.
     private var hasCard: Bool {
         part == .card || part == .all && !isNearlyEmpty && pile == nil && !places.showsList
-    }
-
-    /// Beside the column that the Inbox's other cards have too; nil where there's no room for
-    /// more than that. The list itself is as wide as the screen, and its scroll bar at the edge.
-    private var margin: CGFloat? {
-        width > InboxSize.measure ? (width - InboxSize.measure) / 2 + 16 : nil
     }
 
     var body: some View {
@@ -67,13 +61,17 @@ struct LooseEnds<Card: View>: View {
                         .modifier(BareRow())
                 }
             }
-            .listSectionMargins(.horizontal, margin)
+            .sections(in: column)
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(InboxSize.gap)
         .contentMargins(.top, pile == nil ? 6 : 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: InboxColumn.self) {
+            InboxColumn(width: $0.size.width, covered: $0.safeAreaInsets)
+        } action: {
+            column = $0
+        }
         .animation(.unlessStill(), value: (entries + focus.elsewhere).map(\.id))
         .accessibilityIdentifier("loose-ends")
     }

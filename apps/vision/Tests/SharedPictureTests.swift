@@ -30,8 +30,8 @@ struct SharedPictureTests {
     }
 
     @Test func convertsOnlyWhatOthersCannotOpen() {
-        #expect(SharedPicture.isNeeded(for: .heic) && SharedPicture.isNeeded(for: .heif))
-        for type in [UTType.jpeg, .png, .gif, .webP, .pdf, .data] {
+        for type in [UTType.heic, .heif, .tiff, .bmp, .image] { #expect(SharedPicture.isNeeded(for: type)) }
+        for type in [UTType.jpeg, .png, .gif, .webP, .svg, .pdf, .data] {
             #expect(!SharedPicture.isNeeded(for: type))
         }
     }
@@ -43,6 +43,26 @@ struct SharedPictureTests {
         #expect(SharedPicture.name("v1.2", for: .png) == "v1.2.png")
         #expect(SharedPicture.name(nil, for: .png) == "Image.png")
         #expect(SharedPicture.name(nil, for: .pdf) == "File.pdf")
+    }
+
+    /// What a Mac shares from a screenshot's window: no format, but an archive with a picture in it.
+    @Test func opensAPictureInAnArchive() async throws {
+        #expect(SharedPicture.best(of: [.image, .tiff, .pdf]) == .tiff)
+        #expect(SharedItems.kind(of: [.image, .tiff]) == .file(.tiff))
+        #expect(SharedItems.kind(of: [.image]) == .file(.image))
+
+        let original = try #require(Data(base64Encoded: Self.original))
+        let objects: [Any] = ["$null", ["NSImageFlags": 1], Data("a colour profile".utf8), original]
+        let archive = try PropertyListSerialization.data(
+            fromPropertyList: ["$archiver": "NSKeyedArchiver", "$objects": objects], format: .binary, options: 0)
+        let shared = NSItemProvider()
+        shared.registerDataRepresentation(for: .image, visibility: .all) { done in
+            done(archive, nil)
+            return nil
+        }
+        let file = try await shared.file(of: .image)
+        #expect(file.type == "image/jpeg" && file.name == "Image.jpeg")
+        #expect(try properties(file.data)[kCGImagePropertyPixelHeight] as? Int == 48)
     }
 
     @Test func turnsAPictureUprightAndLeavesItsPlaceBehind() async throws {

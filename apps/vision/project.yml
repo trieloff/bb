@@ -188,7 +188,6 @@ targets:
       # For the accent colour.
       - Resources/Assets.xcassets
       - Sources/Layout/Reach.swift
-      - Sources/Layout/RowEdge.swift
       - Sources/Sky/Cover.swift
       - Sources/Views/PatientProgress.swift
       - path: Sources/Model
