@@ -270,6 +270,12 @@
 
         /// Whether there's a time to tell, rather than who asks.
         fileprivate var hasTime: Bool { isOld || stuckSince != nil }
+
+        /// That time for VoiceOver, for which nothing counts on.
+        fileprivate var spokenTime: String? {
+            if isOld { return "Last heard \(heard)" }
+            return stuckSince.map { "since \($0.when(from: .now, in: .sentence))" }
+        }
     }
 
     /// The thread's picture with the sign of what it wants, or that sign alone.
@@ -295,7 +301,7 @@
                 if news.isOld {
                     HStack(spacing: 4) {
                         Image(systemName: FlockNews.clock).imageScale(.small).accessibilityHidden(true)
-                        Text(news.heard).accessibilityLabel("Last heard \(news.heard)")
+                        Text(news.heard)
                     }
                     .fixedSize()
                 } else if let since = news.stuckSince {
@@ -306,12 +312,15 @@
                         .overlay {
                             Rectangle().fill(Shade.softWords)
                                 .mask { HowLong(since: since, alignment: .trailing) }
-                                .accessibilityHidden(true)
                         }
                 }
             }
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Shade.softWords)
+            // VoiceOver finds no text that can't be seen.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(news.spokenTime ?? "")
+            .accessibilityHidden(!news.hasTime)
         }
     }
 
@@ -665,7 +674,7 @@
             .dynamicTypeSize(...DynamicTypeSize.large)
             .environment(\.colorScheme, .dark)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(news.headline)
+            .accessibilityLabel([news.headline, news.spokenTime].compactMap(\.self).joined(separator: ", "))
             .accessibilityHidden(news.entry == nil || news.undo != nil)
         }
 
