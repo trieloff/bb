@@ -32,7 +32,7 @@
             .safeAreaBar(edge: places.isStacked ? .bottom : .top, spacing: 0) {
                 HStack(spacing: 8) {
                     field.floats(in: .capsule)
-                    if isFocused.wrappedValue || !isEmpty {
+                    if isFocused.wrappedValue || state.isOn {
                         Button("Close", systemImage: "xmark", action: close)
                             .labelStyle(.iconOnly)
                             .frame(width: Self.height, height: Self.height)
@@ -86,9 +86,8 @@
             .onTapGesture { isFocused.wrappedValue = true }
         }
 
-        private var isEmpty: Bool { state.text.isEmpty && state.tokens.isEmpty }
         private var showsStart: Bool {
-            isFocused.wrappedValue && isEmpty && !(recents.searches.isEmpty && rising.isEmpty)
+            isFocused.wrappedValue && !state.isOn && !(recents.searches.isEmpty && rising.isEmpty)
         }
 
         private func finish() {
@@ -97,14 +96,14 @@
         }
 
         private func close() {
-            (state.text, state.tokens) = ("", [])
+            state.clear()
             isFocused.wrappedValue = false
         }
     }
 
     /// What there's more and more about, and what the person looked for lately, as long as
     /// nothing's written.
-    private struct SearchStart: View {
+    struct SearchStart: View {
         let state: SearchState
         let rising: [Topic]
         let recents: RecentSearches
@@ -127,11 +126,15 @@
                 }
                 if !recents.searches.isEmpty { last }
             }
-            .listStyle(.insetGrouped)
+            #if targetEnvironment(macCatalyst)
+                .listStyle(.sidebar)
+            #else
+                .listStyle(.insetGrouped)
+                .background { Ground() }
+            #endif
             // The keyboard would take the list along.
             .scrollDismissesKeyboard(.never)
             .scrollContentBackground(.hidden)
-            .background { Ground() }
         }
 
         private var last: some View {
