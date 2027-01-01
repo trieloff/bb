@@ -296,9 +296,10 @@ enum Nearness {
 
 /// Leaves the room for something high, and only makes it once the person comes near.
 /// A long thread has a lot of strips, and most are never looked at. An entry that stands apart
-/// has it made ahead with all the rest.
+/// has it made ahead with all the rest, unless that's only to learn how high it is.
 struct NearGate<Content: View>: View {
     @Environment(\.isApart) private var isApart
+    @Environment(\.rowPlace) private var row
     let height: Double
     @Binding var place: Nearness
     @ViewBuilder let content: Content
@@ -306,7 +307,7 @@ struct NearGate<Content: View>: View {
 
     var body: some View {
         ZStack {
-            if isMade || isApart { content } else { Color.clear }
+            if isMade || isApart && row?.isWhole != false { content } else { Color.clear }
         }
         .frame(height: height)
         .tellsNearness { place in

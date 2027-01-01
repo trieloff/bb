@@ -8,6 +8,8 @@
 	<string>$(BB_KEYCHAIN_GROUP)</string>
 	<key>BBPushEnvironment</key>
 	<string>$(BB_PUSH_ENVIRONMENT)</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>

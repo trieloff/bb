@@ -51,6 +51,8 @@ final class Conversation {
     var waits = false
     private(set) var phase: Phase = .loading
     private(set) var entries: [Entry] = []
+    /// Counts how often they changed, in number or in what they show.
+    @ObservationIgnored private(set) var revision = 0
     /// The pages, surfaces and pictures in the messages that are here, the latest first.
     /// This and the next are kept, as the details and the header would else be made anew
     /// with each piece of an answer.
@@ -191,7 +193,7 @@ final class Conversation {
     @ObservationIgnored private var learning: Task<Void, Never>?
     /// Whether the server doesn't say who sent what.
     @ObservationIgnored private var hidesOrigins = false
-    @ObservationIgnored private var growth = ScrollKeeper.Growth.atEnd
+    @ObservationIgnored private(set) var growth = ScrollKeeper.Growth.atEnd
     @ObservationIgnored private var lastSent: String?
     @ObservationIgnored private var providers: [String: Provider] = [:]
 
@@ -582,6 +584,7 @@ final class Conversation {
     }
 
     func show(_ update: TimelineEngine.Update, isOpening: Bool = false) {
+        defer { revision += 1 }
         var known = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
         for row in update.rows {
             if let entry = known[row.id] {
@@ -590,11 +593,9 @@ final class Conversation {
                 known[row.id] = Entry(row)
             }
         }
-        let first = entries.first?.id
         if let order = update.order { entries = order.compactMap { known[$0] } }
         sumUp(update)
-        let place = entries.firstIndex { $0.id == first } ?? 0
-        growth = place > 0 ? .atStart : isOpening ? .inside : .atEnd
+        growth = isOpening ? .inside : .atEnd
         if working != update.working { working = update.working }
         if hasOlder != update.hasOlder { hasOlder = update.hasOlder }
         if let work = update.work {
@@ -630,13 +631,6 @@ final class Conversation {
         if pieces != showpieces { showpieces = pieces }
         let traces = found.reduce(into: ServerTraces()) { $0.add($1.traces) }
         if traces != serverTraces { serverTraces = traces }
-    }
-
-    /// Where the latest change was. Earlier entries come in all at once, but
-    /// what was opened may take several steps to its size.
-    func takeGrowth() -> ScrollKeeper.Growth {
-        defer { if growth == .atStart { growth = .atEnd } }
-        return growth
     }
 
     private func noticeSent() {

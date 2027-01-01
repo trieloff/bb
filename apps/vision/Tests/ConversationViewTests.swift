@@ -32,7 +32,7 @@ struct ConversationViewTests {
         host.rootView = AnyView(
             ConversationView(conversation: conversation)
                 .environment(\.threadColumn, column)
-                .environment(\.entriesStandApart, apart)
+                .environment(\.standingApart, apart ? .all : .none)
                 .safeAreaBar(edge: .bottom, spacing: 0) { Color.clear.frame(height: footer) }
                 .environment(conversation).environment(model))
     }
@@ -478,11 +478,11 @@ struct ConversationViewTests {
         try #require(stand.view).convert(stand.view.bounds, to: try scroll)
     }
 
-    /// More than eight screens above what shows.
+    /// More than thirteen screens above what shows.
     private var far: CGRect {
         get throws {
             let seen = try scroll.bounds
-            return CGRect(x: 0, y: 0, width: seen.width, height: max(1, seen.minY - 8 * seen.height))
+            return CGRect(x: 0, y: 0, width: seen.width, height: max(1, seen.minY - 13 * seen.height))
         }
     }
 

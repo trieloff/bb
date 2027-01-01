@@ -88,7 +88,7 @@ struct FlockStateTests {
         #expect(!state.isSame(as: other))
     }
 
-    @Test func offersWhatCanBeAnsweredFromTheLockScreen() throws {
+    @Test func offersWhatCanBeAnsweredFromTheWatch() throws {
         func title(_ name: String) throws -> String? {
             try Samples.state(name).card?.choice.map { $0.choice.short ?? $0.choice.title }
         }
@@ -392,29 +392,40 @@ struct FlockStateTests {
             var unsent = question
             unsent.isUnsent = true
             moments.append(.init(name: "not sent", news: .init(unsent, isStale: false)))
+            var last = answered
+            (last.card, last.waiting) = (nil, 0)
+            moments.append(.init(name: "last answered", news: .init(last, isStale: false)))
+            // As much as there can be of everything.
+            for (sample, waiting) in [("stuck", 28), ("long words", 128), ("calm", 0)] {
+                var crowd = try Samples.state(sample)
+                (crowd.waiting, crowd.working, crowd.failing) = (waiting, 104, 115)
+                (crowd.open, crowd.draft, crowd.issues) = (230, 126, 1840)
+                moments.append(.init(name: "crowd \(waiting)", news: .init(crowd, isStale: false)))
+            }
             return moments
         }
 
-        private func height(_ view: some View, width: Double, _ size: DynamicTypeSize) -> Double {
+        private func size(_ view: some View, width: Double, _ size: DynamicTypeSize) -> CGSize {
             UIHostingController(rootView: view.dynamicTypeSize(size))
-                .sizeThatFits(in: CGSize(width: width, height: 1000)).height
+                .sizeThatFits(in: CGSize(width: width, height: 1000))
         }
 
-        @Test func isNeverHigherThanIOSAllows() async throws {
+        /// How much it takes more than it gets is only from rounding to pixels.
+        private static let pixel = 0.5
+
+        /// Nor wider, which a number or a count that doesn't shrink would make it.
+        @Test func isNeverLargerThanIOSAllows() async throws {
             for moment in try moments() {
                 await Task.yield()
                 for size in [DynamicTypeSize.large, .xxxLarge, .accessibility3] {
                     for width in [340.0, 371, 408] {
-                        let height = height(LockedFlock(news: moment.news), width: width, size)
-                        #expect(height <= 160, "\(moment.name), \(size), \(width) wide")
-                        // What stands above the water may not be higher than the place it gets.
-                        let words = self.height(
-                            VStack(spacing: 0) {
-                                if moment.news.isOld { Text(moment.news.heard).font(.subheadline) }
-                                if moment.news.hasCard { FlockWords(news: moment.news) }
-                                FlockCounts(news: moment.news)
-                            }.dynamicTypeSize(...DynamicTypeSize.xxLarge), width: width - 32, size)
-                        #expect(words <= 135, "\(moment.name), \(size), \(width) wide")
+                        for isFullscreen in [false, true] {
+                            let room = self.size(
+                                LockedFlock(news: moment.news, isFullscreen: isFullscreen), width: width, size)
+                            #expect(
+                                (84...160).contains(room.height) && room.width <= width + Self.pixel,
+                                "\(moment.name), \(size), \(width) wide, in StandBy \(isFullscreen): \(room)")
+                        }
                     }
                 }
             }
@@ -428,7 +439,8 @@ struct FlockStateTests {
                 for size in [DynamicTypeSize.large, .accessibility3] {
                     // Of the 160 points, the row beside the camera takes the rest. The card goes
                     // to the lower edge.
-                    #expect(height(IslandCard(news: moment.news), width: 371, size) <= 122, "\(moment.name)")
+                    let room = self.size(IslandCard(news: moment.news), width: 371, size)
+                    #expect(room.height <= 122 && room.width <= 371 + Self.pixel, "\(moment.name): \(room)")
                 }
             }
         }
@@ -446,8 +458,8 @@ struct FlockStateTests {
                             IslandSign(news: news)
                             IslandCount(news: news)
                             IslandMinimal(news: news)
-                            IslandSymbol(news: news)
-                            IslandWork(news: news)
+                            IslandNumber(news: news)
+                            IslandAsker(news: news)
                         }
                     })
                 #expect(!fonts.names.isEmpty && fonts.others.isEmpty, "\(moment.name): \(fonts.others)")
@@ -500,7 +512,14 @@ struct FlockStateTests {
                         .background(Color(hex: scheme == .dark ? 0x30284A : 0x7C6A96))
                     try draw(view, scheme, "lock \(moment.name) \(scheme)", folder)
                 }
-                let large = LockedFlock(news: moment.news).frame(width: 371)
+                // In StandBy, and with the screen always on.
+                let night = VStack(spacing: 20) {
+                    LockedFlock(news: moment.news, isFullscreen: true)
+                    LockedFlock(news: moment.news).environment(\.isLuminanceReduced, true)
+                }
+                .frame(width: 371).background(.black)
+                try draw(night, .dark, "night \(moment.name)", folder)
+                let large = LockedFlock(news: moment.news).frame(width: 340)
                     .background(LockedFlock.ground.light).dynamicTypeSize(.xxxLarge)
                 try draw(large, .light, "large \(moment.name)", folder)
                 // On the smallest watch, one in between and the largest.
@@ -520,10 +539,11 @@ struct FlockStateTests {
                         IslandMinimal(news: moment.news).frame(width: 37, height: 37)
                     }
                     HStack {
-                        IslandSymbol(news: moment.news)
+                        IslandNumber(news: moment.news)
                         Spacer()
-                        IslandWork(news: moment.news)
+                        IslandAsker(news: moment.news)
                     }
+                    .padding(.horizontal, IslandCard.margin)
                     IslandCard(news: moment.news).frame(width: 371)
                 }
                 .frame(width: 371)
