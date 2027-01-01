@@ -61,7 +61,9 @@ struct SkyTests {
         for scheme in [ColorScheme.light, .dark] {
             for (own, other) in Self.hues.flatMap({ own in stride(from: 0, to: 360, by: 30).map { (own, $0) } }) {
                 let (ink, tint) = (SkyColours(hue: own).ink, SkyColours(hue: other).tint)
-                let contrast = ToneTests.contrast(ink.color(in: scheme), tint.color(in: scheme))
+                let contrast =
+                    scheme == .dark
+                    ? ToneTests.contrast(ink.dark, tint.dark) : ToneTests.contrast(ink.light, tint.light)
                 #expect(contrast >= 4.5, "\(own) on \(other), \(scheme): \(contrast)")
             }
         }
