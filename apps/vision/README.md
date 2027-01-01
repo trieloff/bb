@@ -1539,9 +1539,10 @@ and its cards are those of any page.
 
 A page that the nearest cards before already show gets no card again, whatever stands between
 (`RepeatedCards.swift`). The same page is the same subject: a pull request and its files are one,
-a comment in it is another. A call that shows a page as large counts as well, but never goes. It's
-worked out for all entries as they change, before their heights are guessed. An entry in view keeps
-its cards as they are until it's out of view.
+a comment in it is another. A call that shows a page as large counts as well, but never goes. That
+of an open pull request doesn't count, as it has no buttons to close and merge it. It's worked out
+for all entries as they change, before their heights are guessed. An entry in view keeps its cards
+as they are until it's out of view.
 
 `PageCamera.swift` takes the pictures of pages that name none, one after the other. It
 leaves out private addresses, those that look as if they were only good once, and
