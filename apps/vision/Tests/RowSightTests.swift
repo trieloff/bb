@@ -143,6 +143,23 @@ struct RowSightTests {
         #expect(abs(sight.takeRise(in: -9000) + rise) < 1)
     }
 
+    /// What's unfolded in it later would lie over the next one.
+    @Test func tellsOfARoomThatGoesWhenItFitted() async throws {
+        let conversation = conversation("thr_fitted")
+        try show(0..<400, in: conversation)
+        let sight = sight(of: conversation)
+        let places = conversation.entries.map { sight.place(of: $0, isGuess: true) }
+        let scroll = scroll(at: 8000)
+        sight.look(at: scroll)
+        #expect(await soon { places.last?.room != nil })
+        let place = try #require(places.last)
+        sight.note(try #require(conversation.entries.last), height: try #require(place.height))
+        let before = sight.steps.last
+        scroll.contentOffset.y = places.reduce(0) { $0 + ($1.height ?? 0) }
+        #expect(await soon { place.room == nil })
+        #expect(sight.steps.last.settlings == before.settlings + 1)
+    }
+
     /// The end is there for whoever goes there, and older entries before one is at the first.
     @Test func keepsTheEndAndAsksForOlderOnesInTime() async throws {
         let conversation = conversation("thr_ends")

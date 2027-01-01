@@ -440,7 +440,8 @@ final class RowSight {
             guard let found = row.place.found else { continue }
             let growth = found - (row.place.height ?? 0)
             if isAbove(row.bottom, row.place, seen) { growthAbove += growth }
-            isChanged = isChanged || growth != 0
+            // Without its room it may grow, which the view has to hear even if it's as high as guessed.
+            isChanged = isChanged || growth != 0 || row.place.room != nil
             self.growth += growth
             row.place.height = found
             row.place.found = nil

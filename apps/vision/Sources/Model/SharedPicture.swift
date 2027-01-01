@@ -45,7 +45,7 @@ struct SharedPicture: Sendable {
         return objects?.lazy.compactMap { $0 as? Data }.compactMap(known).first
     }
 
-    private static let line = DispatchQueue(label: "net.trieloff.bbvision.pictures", qos: .userInitiated)
+    private static let line = DispatchQueue(label: "pictures", qos: .userInitiated)
 
     /// One after another, and apart from the few threads that all tasks share: reading HEIC holds
     /// its thread until other threads have done their part. With all of them held, nothing in the
