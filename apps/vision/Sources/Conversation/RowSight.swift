@@ -220,11 +220,11 @@ final class RowSight {
         guard ruler?.setting != setting else { return }
         isOutgrown = ruler != nil
         let ruler = RowRuler(setting)
-        ruler.hasCards = { [weak conversation] text in
+        ruler.hasCards = { [weak conversation] text, repeated in
             guard let conversation else { return false }
             let links = conversation.session.links
             return links.cards(for: text, on: conversation.session.profile.serverURL)
-                .contains { links.answers[$0] != LinkPreviews.Answer.none }
+                .contains { links.answers[$0] != LinkPreviews.Answer.none && !repeated.contains($0) }
         }
         self.ruler = ruler
         if isOutgrown { look(in: Self.calm) }
@@ -234,10 +234,14 @@ final class RowSight {
         .init(thread: conversation?.threadID ?? "", entry: entry.id, setting: ruler.setting)
     }
 
+    private func guess(_ entry: Conversation.Entry, _ ruler: RowRuler) -> Double {
+        ruler.height(of: entry.row, repeated: entry.repeatedPages)
+    }
+
     /// The height it had last time, or a guess.
     func expected(_ entry: Conversation.Entry) -> (height: Double, isKnown: Bool) {
         guard let ruler else { return (0, false) }
-        let guess = ruler.height(of: entry.row)
+        let guess = guess(entry, ruler)
         let known = RowHeights.height(key(entry, ruler), guess: guess)
         return (known ?? guess, known != nil)
     }
@@ -245,7 +249,7 @@ final class RowSight {
     private func remember(_ height: Double, of entry: Conversation.Entry, _ place: Place) {
         // What the person opened in it will be closed again.
         guard let ruler, !place.isHeld else { return }
-        RowHeights.remember(height, key(entry, ruler), guess: ruler.height(of: entry.row))
+        RowHeights.remember(height, key(entry, ruler), guess: guess(entry, ruler))
     }
 
     /// The entries to make first in a thread that opens: those at its end, or around the one it
@@ -476,16 +480,51 @@ final class RowSight {
 
     /// Guesses again in another width or size of text, for all but those that are made.
     private func refit(in seen: CGRect) {
-        guard let conversation else { return }
         isOutgrown = false
-        for entry in conversation.entries {
+        guess(in: seen) { _ in true }
+        publish()
+        look(in: Self.frame)
+    }
+
+    private func guess(in seen: CGRect, _ isMeant: (Conversation.Entry.ID) -> Bool) {
+        guard let conversation else { return }
+        for entry in conversation.entries where isMeant(entry.id) {
             guard let place = places[entry.id], !place.isMade else { continue }
             let (height, isKnown) = expected(entry)
             (place.found, place.isGuess) = (height, !isKnown)
         }
         settle(rows.filter { !$0.place.isMade }, in: seen)
-        publish()
+    }
+
+    // MARK: - Cards that come and go
+
+    /// The entries that have other cards since they were guessed.
+    private var outdated: Set<Conversation.Entry.ID> = []
+
+    func guessAgain(_ entries: Set<Conversation.Entry.ID>) {
+        outdated.formUnion(entries)
         look(in: Self.frame)
+    }
+
+    /// Those that show right now.
+    var visible: Set<Conversation.Entry.ID> {
+        guard !isWaiting, let scroll, scroll.window != nil else { return [] }
+        let seen = seen(in: scroll)
+        return Set(rows.filter { $0.distance(from: seen) == 0 }.map(\.id))
+    }
+
+    /// What kept its cards only as it was in view may have others once it isn't, and once the
+    /// system's bar is gone.
+    private func changeCards(_ rows: [Row], in seen: CGRect) {
+        guard let conversation else { return }
+        let held = conversation.heldCards
+        if !held.isEmpty, rows.contains(where: { held.contains($0.id) && $0.distance(from: seen) > 0 }) {
+            let rest = lastScroll + Self.barTime - CACurrentMediaTime()
+            if rest > 0 { look(in: rest) } else { conversation.sortCards() }
+        }
+        guard !outdated.isEmpty else { return }
+        guess(in: seen, outdated.contains)
+        outdated = []
     }
 
     /// Makes what comes into view, and lets go of what's far. All but what shows is done bit
@@ -522,6 +561,7 @@ final class RowSight {
         }
         // Whatever this step makes, settles or lets go of is one change.
         defer { publish() }
+        if isMoving { if !outdated.isEmpty { look(in: Self.calm) } } else { changeCards(rows, in: seen) }
         var nearest: (distance: Double, place: Place)?
         var farthest: (distance: Double, place: Place)?
         var unknown: (distance: Double, place: Place)?

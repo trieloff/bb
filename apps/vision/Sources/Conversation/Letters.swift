@@ -37,6 +37,7 @@ struct Stationery: ViewModifier {
 struct LetterRow: View {
     @Environment(Conversation.self) private var conversation
     @Environment(\.threadColumn) private var column
+    @Environment(\.repeatedPages) private var repeated
     let letter: Notice
 
     var body: some View {
@@ -44,8 +45,9 @@ struct LetterRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 LetterHead(letter: letter, leads: true)
                 VStack(alignment: .leading, spacing: 8) {
-                    if !letter.words(in: conversation).source.isEmpty {
-                        Folded(most: 170) { MessageTextView(text: letter.words(in: conversation), isSmall: true) }
+                    let words = letter.words(in: conversation, without: repeated)
+                    if !words.source.isEmpty {
+                        Folded(most: 170) { MessageTextView(text: words, isSmall: true) }
                             .environment(\.messageMenu, .letter(letter))
                     }
                     AttachmentsView(attachments: letter.attachments)
@@ -154,12 +156,13 @@ extension Notice {
         return automationId.flatMap { board.news.automations[$0] } ?? title.plain
     }
 
-    /// Without what the card of its page says.
+    /// Without what the card of its page says, if it has one.
     @MainActor
-    func words(in conversation: Conversation) -> MessageText {
+    func words(in conversation: Conversation, without repeated: Set<URL> = []) -> MessageText {
         guard let beside else { return text }
         let links = conversation.session.links
-        let hasCard = links.cards(for: text, on: conversation.session.profile.serverURL).contains(where: links.tellsTitle)
+        let hasCard = links.cards(for: text, on: conversation.session.profile.serverURL)
+            .contains { !repeated.contains($0) && links.tellsTitle($0) }
         return hasCard ? beside : text
     }
 
@@ -173,6 +176,7 @@ struct LetterCard: View {
     @Environment(Conversation.self) private var conversation
     @Environment(AppModel.self) private var model
     @Environment(\.threadColumn) private var column
+    @Environment(\.repeatedPages) private var repeated
     @Environment(\.sky) private var around
     let letter: Notice
     let scale: Double
@@ -184,7 +188,7 @@ struct LetterCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 LetterHead(letter: letter)
                 Color.clear.overlay(alignment: .topLeading) {
-                    MessageTextView(text: letter.words(in: conversation), isSmall: true)
+                    MessageTextView(text: letter.words(in: conversation, without: repeated), isSmall: true)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .clipped()
@@ -232,7 +236,8 @@ struct LetterSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     MessageTextView(text: letter.words(in: conversation), isReport: true)
                     AttachmentsView(attachments: letter.attachments)
-                    LinkStrip(text: letter.text)
+                    // All of its pages, whatever shows in the thread behind.
+                    LinkStrip(text: letter.text).environment(\.repeatedPages, [])
                 }
                 .padding(.leading, column.lead)
                 .padding(.trailing, column.trail)

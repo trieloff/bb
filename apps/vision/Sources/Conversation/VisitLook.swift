@@ -32,7 +32,9 @@ struct VisitLook: View {
             }
         }
         .task(id: look.pages.first?.url) {
-            if let page = look.pages.first { await previews.load(page.url, conversation.session) }
+            guard let page = look.pages.first else { return }
+            conversation.note(page.url, of: call)
+            await previews.load(page.url, conversation.session)
         }
     }
 

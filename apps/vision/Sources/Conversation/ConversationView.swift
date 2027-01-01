@@ -449,7 +449,7 @@ private struct EntryView: View {
 private struct EntryRow: View {
     let entry: Conversation.Entry
 
-    var body: some View { TimelineRowView(row: entry.row) }
+    var body: some View { TimelineRowView(row: entry.row).environment(\.repeatedPages, entry.repeatedPages) }
 }
 
 extension TimelineRow {
