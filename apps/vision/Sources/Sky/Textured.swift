@@ -45,6 +45,9 @@ struct Textured<Plain: View>: View {
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
                 .transition(.opacity)
             }
+            #if os(visionOS)
+                if tiles.isEmpty, need.art.hasSheets { Papercut(art: need.art) }
+            #endif
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()

@@ -30,6 +30,7 @@ private struct HangingSuggestions: View {
             let height = min(room.height, max(0, end - Self.gap))
             SuggestionList(composer: composer, room: $room, isLow: isLow)
                 .frame(width: composer.frame.width, height: height)
+                .inFront(Lift.panel)
                 .offset(x: composer.frame.minX - area.minX, y: end - height)
         }
     }

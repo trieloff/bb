@@ -236,7 +236,7 @@ struct ConversationView: View {
         .onChange(of: conversation.pending.waiting.count) { before, now in
             if now > before, isAtEnd || conversation.echo != nil { keeper.goToEnd() }
         }
-        .overlay(alignment: .top) { Remark(conversation: conversation) }
+        .overlay(alignment: .top) { Remark(conversation: conversation).inFront(Lift.button) }
         .overlayPreferenceValue(NewSinceLine.self) { line in
             GeometryReader { proxy in
                 let end = proxy.size.height - 12
@@ -244,6 +244,7 @@ struct ConversationView: View {
                 ZStack {
                     if !isAtEnd {
                         EndButton(isRunning: conversation.working != nil, action: keeper.goToEnd)
+                            .inFront(Lift.button)
                             .transition(.scale(0.6).combined(with: .opacity))
                     }
                 }

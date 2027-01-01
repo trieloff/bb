@@ -155,6 +155,7 @@ private struct ThreadBar: ViewModifier {
                     .glassEffect(.regular.interactive(), in: .capsule)
                     .environment(\.colorScheme, isBarOnPicture ? .dark : colorScheme)
                 #endif
+                .inFront(Lift.title)
                 // The open header says the same.
                 .opacity(look.isOpen ? 0 : 1)
                 .allowsHitTesting(!look.isOpen)

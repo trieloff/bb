@@ -1,0 +1,53 @@
+import SwiftUI
+
+extension EnvironmentValues {
+    /// The corners of the card that a picture or a drawing fills. On Apple Vision Pro it lies
+    /// behind an opening in the glass, which no clip shape cuts off.
+    @Entry var boxCorners = RectangleCornerRadii()
+    /// How deep the boxes are, up to 1. With 0 there are none.
+    @Entry var boxDepth = 1.0
+}
+
+extension View {
+    func boxCorners(_ radius: Double) -> some View {
+        environment(\.boxCorners, .init(topLeading: radius, bottomLeading: radius, bottomTrailing: radius, topTrailing: radius))
+    }
+
+    /// Puts what lies on a picture in front of its box. Elsewhere the order of the views does.
+    /// SwiftUI would cut it off if it were padded or moved before.
+    func inFront(_ points: Double = 6) -> some View {
+        #if os(visionOS)
+            offset(z: points)
+        #else
+            self
+        #endif
+    }
+}
+
+extension View {
+    /// Lights up when looked at, as `lightsUp` does, but before the box that fills all of it: there
+    /// nobody would see the system's light. It goes into a button's label, so that touches
+    /// still get to the button.
+    func glowsInFront(in shape: some Shape) -> some View {
+        #if os(visionOS)
+            overlay {
+                shape.fill(.white.opacity(0.13))
+                    .hoverEffect { effect, isActive, _ in effect.opacity(isActive ? 1 : 0) }
+                    .inFront(3)
+                    .accessibilityHidden(true)
+            }
+        #else
+            self
+        #endif
+    }
+}
+
+/// How far before the messages, and before the signs on their boxes, what lies over them stands.
+enum Lift {
+    static let title = 5.0
+    static let button = 8.0
+    static let box = 10.0
+    static let panel = 14.0
+    static let header = 18.0
+    static let notice = 30.0
+}

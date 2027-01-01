@@ -38,6 +38,7 @@ struct WorkTile: View {
         let isWorking = family.isWorking && !state.tellsAnswer
         let sinceRead = isWorking ? board.news.sinceRead[family.worker.id] : nil
         WallPicture(threadID: thread.id, cover: cover)
+            .boxCorners(size.corner)
             .overlay(alignment: .bottomLeading) {
                 VStack(alignment: .leading, spacing: isWorking ? 4 : 2) {
                     title(thread.title, lines: size == .wide && isWorking ? 1 : 2)
@@ -52,25 +53,31 @@ struct WorkTile: View {
                         Text(words).font(.subheadline).lineLimit(lines).opacity(0.9)
                     }
                 }
+                .inFront()
                 .padding(size.margin)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, size.fade(isWorking: isWorking))
-                .background { WallVeil(hue: cover.hue, hasPicture: !cover.own.isEmpty) }
+                .background {
+                    WallVeil(hue: cover.hue, hasPicture: !cover.own.isEmpty)
+                        .clipShape(.rect(bottomLeadingRadius: size.corner, bottomTrailingRadius: size.corner, style: .continuous))
+                        .inFront(2)
+                }
                 .foregroundStyle(.white)
             }
             .overlay(alignment: .topTrailing) {
                 if let stop = state.stop {
-                    StopSign(kind: stop.kind).padding(8)
+                    StopSign(kind: stop.kind).inFront().padding(8)
                 } else if family.isUnread {
-                    NewsMark().padding(11)
+                    NewsMark().inFront().padding(11)
                 } else if isWorking {
-                    WorkingTime(time: state.workingTime, hue: cover.hue).padding(size == .third ? 6 : 8)
+                    WorkingTime(time: state.workingTime, hue: cover.hue).inFront().padding(size == .third ? 6 : 8)
                 }
             }
-            .overlay(alignment: .topLeading) { if isPinned { PinMark().padding(8) } }
+            .overlay(alignment: .topLeading) { if isPinned { PinMark().inFront().padding(8) } }
             .frame(height: height)
             .clipShape(shape)
-            .overlay { if isSelected { shape.strokeBorder(Shade.link, lineWidth: 3) } }
+            .glowsInFront(in: shape)
+            .overlay { if isSelected { shape.strokeBorder(Shade.link, lineWidth: 3).inFront(3) } }
             .environment(\.colorScheme, .dark)
             .learnsNames(in: words)
             .accessibilityElement(children: .ignore)

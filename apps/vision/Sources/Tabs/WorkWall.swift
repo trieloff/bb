@@ -134,10 +134,11 @@ private struct SnoozedTile: View {
         let until = board.decisions?.snoozes[thread.id]?.until
         VStack(alignment: .leading, spacing: 4) {
             WallPicture(threadID: thread.id, cover: board.cover(of: thread))
+                .boxCorners(13)
                 .frame(height: 54 * scale)
                 .opacity(0.6)
                 .clipShape(shape)
-                .overlay { if isSelected { shape.strokeBorder(Shade.link, lineWidth: 3) } }
+                .overlay { if isSelected { shape.strokeBorder(Shade.link, lineWidth: 3).inFront(3) } }
                 .growsToThread(thread.id, isOpen: places.card == thread.id, in: cardSpace, corner: 13)
             Text(thread.title).foregroundStyle(Shade.words)
             if let until {

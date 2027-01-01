@@ -54,6 +54,7 @@ struct ShotPlace: View {
                     )
                     .modifier(ComesIn(from: CGSize(width: 0, height: 20)))
                     .frame(width: area.width, height: height)
+                    .inFront(Lift.panel)
                     .offset(y: end - height)
                 }
             }

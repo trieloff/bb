@@ -579,7 +579,7 @@ struct Pixels: Sendable {
     let width, height: Int
     private(set) var bytes: [UInt8]
 
-    fileprivate init(
+    init(
         width: Int, height: Int, hasAlpha: Bool, _ colour: (_ x: Int, _ y: Int) -> SIMD4<Float>
     ) {
         (self.width, self.height) = (width, height)
