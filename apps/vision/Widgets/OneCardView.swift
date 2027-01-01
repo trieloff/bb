@@ -181,7 +181,7 @@ struct OneCardBody: View {
             case .ticked(let given, let rest):
                 things(OneCardThing.list(rest, ticked: given), nil)
             case .sent(let given, let next, let left): sent(given, next, left)
-            case .trouble(let trouble): notice(trouble.name, trouble.words, trouble.reason)
+            case .trouble(let trouble): notice(trouble.name, trouble.words, trouble.reason, of: trouble.look)
             case .calm(let calm): self.calm(calm)
             case .silent(let since):
                 notice(
@@ -235,6 +235,7 @@ struct OneCardBody: View {
         } buttons: {
             if !offers.isEmpty { Offers(offers: offers, tone: tone).colours(of: one.asker.colours) }
         }
+        .threadEdge(edge(of: one.shown))
     }
 
     /// Small things to tick off, as in Reminders.
@@ -260,7 +261,7 @@ struct OneCardBody: View {
         if case .one(let entry) = next { following = "\(entry.name) is next" }
         return Frame(margins: cardMargins, isAlone: !isLarge) {
             Header(
-                symbol: AttentionSymbol.calm, shade: shade(.going), name: given.name,
+                symbol: AttentionSymbol.calm, shade: shade(.going), look: given.look, name: given.name,
                 headline: given.name, place: left > 0 ? "\(left) left" : nil, tone: tone)
             words(given.words, following)
         } spoken: {
@@ -271,7 +272,11 @@ struct OneCardBody: View {
             }
             .buttonStyle(OneCardButtonStyle(tone: tone))
         }
+        .threadEdge(edge(of: given.look))
     }
+
+    /// A tinted Home Screen has no thread's colour.
+    private func edge(of thread: ThreadLook?) -> SkyColours? { look == .tinted ? nil : thread?.colours }
 
     private func words(_ title: String, _ more: String?) -> some View {
         ViewThatFits(in: .vertical) {
@@ -326,12 +331,12 @@ struct OneCardBody: View {
     // MARK: - No card to show
 
     private func notice(
-        _ name: String, _ words: String, _ more: String?,
+        _ name: String, _ words: String, _ more: String?, of thread: ThreadLook? = nil,
         @ViewBuilder button: () -> some View = { EmptyView() }
     ) -> some View {
         Frame(margins: cardMargins, isAlone: !isLarge) {
             Header(
-                symbol: entry.face.symbol, shade: shade(entry.face.shade), name: name,
+                symbol: entry.face.symbol, shade: shade(entry.face.shade), look: thread, name: name,
                 headline: name, place: nil, tone: tone)
             self.words(words, more)
         } spoken: {
@@ -339,6 +344,7 @@ struct OneCardBody: View {
         } buttons: {
             button()
         }
+        .threadEdge(edge(of: thread))
     }
 }
 

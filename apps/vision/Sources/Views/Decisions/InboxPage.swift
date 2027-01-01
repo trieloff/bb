@@ -70,6 +70,10 @@ private struct StopView: View {
     @State private var position = ScrollPosition()
     @State private var size = CGSize.zero
     @State private var recordingsHeight = 0.0
+    /// Where the card ends, from the top of all that scrolls. Nothing below it moves that.
+    @State private var cardEnd: Double?
+    /// A design's name, which has two lines if it's long or large.
+    @ScaledMetric(relativeTo: .body) private var nameHeight = InboxSize.target
 
     private var isDone: Bool { !focus.isWaiting(stop.id) }
 
@@ -87,14 +91,17 @@ private struct StopView: View {
                     Swiped(focus: focus) {
                         VStack(alignment: .leading, spacing: InboxSize.gap) {
                             if part != .answers {
-                                card(entry)
+                                VStack(alignment: .leading, spacing: InboxSize.gap) { card(entry) }
+                                    .onGeometryChange(for: Double.self) {
+                                        $0.frame(in: .named(FittedQuestionGallery.space)).maxY.rounded()
+                                    } action: { cardEnd = $0 }
                                 let recordings = entry.questionRecordings
                                 if let question = entry.questionPictures, size.height > 0 {
                                     let below = part == .card ? 16 : roomForAnswers(entry)
                                     FittedQuestionGallery(
                                         question: question,
                                         end: size.height - below - (recordings == nil ? 0 : recordingsHeight + InboxSize.gap),
-                                        alignment: .center)
+                                        least: entry.hasPictures ? 64 : 100, alignment: .center)
                                 }
                                 if let recordings {
                                     QuestionRecordings(board: model.board, question: recordings)
@@ -125,7 +132,8 @@ private struct StopView: View {
                     if part != .answers {
                         AheadBelow(focus: focus)
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
+                            .padding(.top, 24)
+                            .padding(.bottom, 12)
                             .frame(maxWidth: InboxSize.measure)
                             .frame(maxWidth: .infinity)
                     }
@@ -149,10 +157,19 @@ private struct StopView: View {
         }
     }
 
+    /// As high as leaves the name below it in view, which is what chooses it.
     private func designHeight(_ entry: Attention.Entry) -> Double {
+        let hasQuestion = entry.questionPictures != nil
         // With pictures of the question above them, each gets a part of the room.
-        entry.questionPictures == nil ? max(200, size.height * 0.44) : max(130, size.height * 0.22)
+        let usual = hasQuestion ? max(130, size.height * 0.22) : max(200, size.height * 0.44)
+        guard let cardEnd, part != .answers else { return usual }
+        let recordings = entry.questionRecordings == nil ? 0 : recordingsHeight + InboxSize.gap
+        let room = size.height - cardEnd - InboxSize.gap - recordings - belowDesign
+        return max(64, min(usual, hasQuestion ? (room - InboxSize.gap) / 2 : room)).rounded(.down)
     }
+
+    /// Its name, and what's around that.
+    private var belowDesign: Double { nameHeight + 24 }
 
     /// For the first of them to be in view, or all that are recordings.
     private func roomForAnswers(_ entry: Attention.Entry) -> Double {
@@ -160,7 +177,7 @@ private struct StopView: View {
             let row = RecordingRow.height(name: 20, line: 0, .large) + RecordingRow.gap
             return Double(entry.options.count(where: \.isRecording)) * row + 16
         }
-        return entry.hasPictures ? designHeight(entry) + InboxSize.target + 40 : 90
+        return entry.hasPictures ? designHeight(entry) + belowDesign + InboxSize.gap : 90
     }
 
     @ViewBuilder
@@ -399,10 +416,13 @@ private struct LatestWords: View {
             if let text, let conversation {
                 // The card is by the coordinator, and names it.
                 if entry.isWorkers {
-                    Text("\(entry.title) writes")
-                        .font(.headline)
-                        .foregroundStyle(Shade.softWords)
-                        .accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 8) {
+                        ThreadTile(id: entry.threadID, name: entry.title, side: 24)
+                        Text("\(entry.title) writes")
+                            .font(.headline)
+                            .foregroundStyle(Shade.softWords)
+                            .accessibilityAddTraits(.isHeader)
+                    }
                 }
                 MessageTextView(text: text, isReport: true).environment(conversation)
                 Button("Open thread", systemImage: "arrow.up.right", action: open)

@@ -73,7 +73,7 @@ struct OrbTests {
     }
 
     @Test func givesTheOrbOnlyWhatTheRestLeaves() {
-        let screen = TalkRoom(height: 600, word: 25)
+        let screen = TalkRoom(height: 600)
         let alone = screen.place(width: 350, room: 600, rest: 60)
         #expect(alone.top + alone.height / 2 == 150, "It isn't in the middle of the upper half")
         for rest in stride(from: 0.0, through: 900, by: 10) {
@@ -81,11 +81,11 @@ struct OrbTests {
             #expect(place.end + rest <= max(600, rest), "It takes room from the rest at \(rest)")
             #expect(place.height <= alone.height && place.height >= 0)
         }
-        #expect(screen.place(width: 350, room: 600, rest: 500).height > 0)
-        #expect(screen.place(width: 350, room: 600, rest: 520) == TalkRoom.Place())
+        #expect(screen.place(width: 350, room: 600, rest: 530).height > 0)
+        #expect(screen.place(width: 350, room: 600, rest: 550) == TalkRoom.Place())
         // A panel is no higher than it has to be.
-        let panel = TalkRoom(word: 25, most: 180).place(width: 400, room: 900, rest: 200)
-        #expect(panel.top == 0 && panel.height == 180 + 25 + TalkRoom.gap)
+        let panel = TalkRoom(most: 180).place(width: 400, room: 900, rest: 200)
+        #expect(panel.top == 0 && panel.height == 180)
     }
 
     @Test func takesTheThreadsHueForBothColours() {

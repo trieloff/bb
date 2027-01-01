@@ -320,11 +320,16 @@ struct AttentionDeskTests {
         var refusal: String?
         /// Has its answers wait on their way.
         var isHeld = false
+        /// What it refuses, and what doesn't get to it.
+        var refused: Set<String> = []
+        var lost: Set<String> = []
 
         func send(_ request: ThreadBoard.Request) async throws -> Data {
             let method = request.path.split(separator: "/").last.map(String.init) ?? ""
             asked.append(method)
             _ = await soon { !isHeld }
+            if lost.contains(method) { throw URLError(.notConnectedToInternet) }
+            if refused.contains(method) { return Data(#"{"result":{"ok":false,"reason":"It's out."}}"#.utf8) }
             if let refusal { return Data(#"{"result":{"ok":false,"reason":"\#(refusal)"}}"#.utf8) }
             return Data(#"{"result":{"ok":true,"answerId":"h1","sendsAt":1}}"#.utf8)
         }
@@ -374,6 +379,127 @@ struct AttentionDeskTests {
         #expect(await !desk.answer(question.pick(["teal"]), saying: "Teal sent"))
         #expect(desk.attention?.entries.map(\.id) == ["q", "r"])
         #expect(desk.failure?.reason == "Someone else answered." && desk.undoable == nil)
+    }
+
+    private func loose(_ id: String) -> Attention.Entry {
+        var entry = entry(id, .loose)
+        entry.source = .card(itemID: id)
+        return entry
+    }
+
+    /// The card itself has it as open until the server has let go of the answer.
+    @Test func remembersTicksUntilTheyWaitAgain() async {
+        let (one, two) = (loose("l1"), loose("l2"))
+        desk.receive(Attention(entries: [one, two]), asOf: .now)
+        await desk.answer(one.act(.done), saying: "Done")
+        await desk.answer(two.act(.done), saying: "Done")
+        #expect(desk.ticks.map(\.id) == ["l1", "l2"], "The second one didn't count")
+        desk.receive(Attention(), asOf: .now)
+        #expect(desk.ticks.count == 2)
+
+        server.refusal = "The card is gone."
+        desk.receive(Attention(entries: [loose("l3")]), asOf: .now)
+        await desk.answer(loose("l3").act(.done), saying: "Done")
+        #expect(desk.ticks.map(\.id) == ["l1", "l2"] && desk.failure?.reason == "The card is gone.")
+        desk.receive(Attention(entries: [one]), asOf: .now)
+        #expect(desk.ticks.map(\.id) == ["l2"])
+    }
+
+    @Test func takesTheFirstOfTwoTicksOffWhileTheServerHoldsIt() async {
+        let (one, two) = (loose("l1"), loose("l2"))
+        desk.receive(Attention(entries: [one, two]), asOf: .now)
+        await desk.answer(one.act(.done), saying: "Done")
+        await desk.answer(two.act(.done), saying: "Done")
+        #expect(await desk.takeOff(one) == .off)
+        #expect(server.asked == ["answerQueue", "answerQueue", "undoAnswer"])
+        #expect(desk.ticks.map(\.id) == ["l2"] && desk.attention?.entries.map(\.id) == ["l1"])
+        #expect(await desk.takeOff(one) == .isOut, "It isn't held any more")
+    }
+
+    /// Two ticks, both still on their way.
+    private func tickTwo() async -> (Attention.Entry, Task<Void, Never>) {
+        let (one, two) = (loose("l1"), loose("l2"))
+        desk.receive(Attention(entries: [one, two]), asOf: .now)
+        server.isHeld = true
+        let first = Task { _ = await desk.answer(one.act(.done), saying: "Done") }
+        #expect(await soon { server.asked.count == 1 })
+        let second = Task { _ = await desk.answer(two.act(.done), saying: "Done") }
+        #expect(await soon { server.asked.count == 2 })
+        return (one, Task { _ = await (first.value, second.value) })
+    }
+
+    @Test func takesATickOffThatIsStillOnItsWayOnceTheServerHasIt() async {
+        let (one, both) = await tickTwo()
+        let off = Task { await desk.takeOff(one) }
+        #expect(await soon { desk.ticks.map(\.id) == ["l2"] }, "It's off at once")
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(server.asked == ["answerQueue", "answerQueue"], "It doesn't know yet what to take back")
+        server.isHeld = false
+        #expect(await off.value == .off)
+        await both.value
+        #expect(server.asked == ["answerQueue", "answerQueue", "undoAnswer"])
+        #expect(desk.ticks.map(\.id) == ["l2"] && desk.attention?.entries.map(\.id) == ["l1"])
+        #expect(desk.undoable?.entryID == "l2" && desk.failure == nil)
+    }
+
+    @Test func goesByTheLastTapOnATickThatIsStillOnItsWay() async {
+        let (one, both) = await tickTwo()
+        let off = Task { await desk.takeOff(one) }
+        #expect(await soon { desk.ticks.map(\.id) == ["l2"] })
+        #expect(desk.tickAgain("l1", on: one.threadID) && desk.ticks.count == 2)
+        server.isHeld = false
+        #expect(await off.value == .stands)
+        await both.value
+        #expect(server.asked == ["answerQueue", "answerQueue"] && desk.ticks.count == 2)
+    }
+
+    /// Only then is it time to do it the other way round.
+    @Test func saysThatATickIsOutOnlyIfTheServerSaysSo() async {
+        let (one, both) = await tickTwo()
+        server.refused = ["undoAnswer"]
+        let off = Task { await desk.takeOff(one) }
+        server.isHeld = false
+        #expect(await off.value == .isOut)
+        await both.value
+        #expect(desk.ticks.contains { $0.id == "l1" }, "It's done until the server has reopened it")
+        #expect(desk.failure == nil)
+    }
+
+    @Test func putsATickBackThatCouldNotBeTakenOff() async {
+        let (one, two) = (loose("l1"), loose("l2"))
+        desk.receive(Attention(entries: [one, two]), asOf: .now)
+        await desk.answer(one.act(.done), saying: "Done")
+        await desk.answer(two.act(.done), saying: "Done")
+        server.lost = ["undoAnswer"]
+        #expect(await desk.takeOff(one) == .stands)
+        #expect(Set(desk.ticks.map(\.id)) == ["l1", "l2"] && desk.failure?.entryID == "l1")
+        await desk.undo()
+        #expect(Set(desk.ticks.map(\.id)) == ["l1", "l2"] && desk.failure?.entryID == "l2")
+        // Both can still be taken off once the server is there.
+        server.lost = []
+        #expect(await desk.takeOff(one) == .off)
+        #expect(await desk.takeOff(two) == .off)
+        #expect(desk.ticks.isEmpty && desk.failure == nil)
+    }
+
+    /// An older server holds nothing, so it's out as soon as it got there.
+    @Test func waitsForAnOlderServerToHaveTheTick() async {
+        let (one, two) = (loose("l1"), loose("l2"))
+        desk.receive(Attention(entries: [one, two]), asOf: .now)
+        let request = ThreadBoard.Request(method: "POST", path: "old/actOnCard")
+        await desk.answer(one.act(.done), saying: "Done", without: request)
+        server.isHeld = true
+        let second = Task { await desk.answer(two.act(.done), saying: "Done", without: request) }
+        #expect(await soon { server.asked == ["actOnCard"] })
+        // The second one has to wait for it, and nobody has heard of that one.
+        let offs = Task { await desk.takeOff(one) }
+        let other = Task { await desk.takeOff(two) }
+        #expect(await soon { desk.ticks.isEmpty })
+        server.isHeld = false
+        #expect(await offs.value == .isOut)
+        #expect(await other.value == .off)
+        #expect(await !second.value)
+        #expect(server.asked == ["actOnCard"] && desk.ticks.map(\.id) == ["l1"])
     }
 
     /// What was read before the answer arrived still has the question.

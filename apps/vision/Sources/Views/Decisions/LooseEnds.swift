@@ -18,6 +18,11 @@ struct LooseEnds<Card: View>: View {
         part == .all && focus.stops.count == 1 && entries.count <= 3 && places.inboxFirst == nil
     }
 
+    /// The pile has its name already, or the list beside it.
+    private var hasCard: Bool {
+        part == .card || part == .all && !isNearlyEmpty && pile == nil && !places.showsList
+    }
+
     /// Beside the column that the Inbox's other cards have too; nil where there's no room for
     /// more than that. The list itself is as wide as the screen, and its scroll bar at the edge.
     private var margin: CGFloat? {
@@ -34,12 +39,14 @@ struct LooseEnds<Card: View>: View {
                     .modifier(BareRow())
             }
             Group {
-                if part != .answers, !isNearlyEmpty {
+                if hasCard {
                     Section { card.modifier(arriving) }.modifier(BareRow()).modifier(dimming)
                 }
                 if part != .card {
                     Section {
-                        ForEach(entries) { LooseEndRow(focus: focus, entry: $0).modifier(arriving) }
+                        ForEach(entries) { entry in
+                            LooseEndRow(focus: focus, entry: entry).modifier(arriving)
+                        }
                     } footer: {
                         if entries.contains(where: focus.isTicked) { clear }
                     }
@@ -47,7 +54,11 @@ struct LooseEnds<Card: View>: View {
                     if !focus.elsewhere.isEmpty {
                         Section { ElsewhereFold(focus: focus) }.modifier(BareRow())
                         if focus.showsElsewhere {
-                            Section { ForEach(focus.elsewhere) { LooseEndRow(focus: focus, entry: $0) } }
+                            Section {
+                                ForEach(focus.elsewhere) { entry in
+                                    LooseEndRow(focus: focus, entry: entry)
+                                }
+                            }
                         }
                     }
                 }
@@ -113,6 +124,7 @@ struct LooseEndRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Button { act() } label: {
                     LinkedWords(entry.text, entry.links)
+                        .colours(of: entry)
                         .strikethrough(isTicked)
                         .foregroundStyle(isTicked ? Shade.softWords : .words)
                         .fixedSize(horizontal: false, vertical: true)
@@ -158,13 +170,16 @@ struct LooseEndRow: View {
     /// Where it comes from, which leads there.
     private var threadLine: some View {
         Button { open(entry) } label: {
-            Text(entry.isWorkers ? "\(entry.name), \(entry.title)" : entry.name)
+            HStack(spacing: 8) {
+                ThreadTile(id: entry.paceID, name: entry.name, side: 20)
+                Text(entry.isWorkers ? "\(entry.name), \(entry.title)" : entry.name)
+            }
                 .font(.subheadline)
                 .foregroundStyle(Shade.softWords)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Easier to hit than the line is high, without moving anything.
-                .padding(.top, 2)
+                .padding(.top, 4)
                 .padding(.bottom, 14)
                 .contentShape(.rect)
         }

@@ -27,3 +27,19 @@ struct ComesIn: ViewModifier {
             }
     }
 }
+
+/// Fades in where something has just made room for it.
+struct FadesIn: ViewModifier {
+    @State private var isThere: Bool
+
+    /// Most of the way of what makes room.
+    private static let pause = 0.1
+
+    /// - Parameter isNew: false for what was there already.
+    init(isNew: Bool = true) { _isThere = State(initialValue: !isNew) }
+
+    func body(content: Content) -> some View {
+        content.opacity(isThere ? 1 : 0)
+            .onAppear { if !isThere { withAnimation(.swap.delay(Self.pause)) { isThere = true } } }
+    }
+}

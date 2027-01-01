@@ -31,10 +31,12 @@ struct DetailsGroup<Rows: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 Group(subviews: rows) { rows in
                     ForEach(rows) { row in
-                        if row.id != rows.first?.id {
-                            Rectangle().fill(Shade.hairline).frame(height: 0.5).padding(.leading, 48)
+                        // On the row, for the line at its edge to go on from the one above.
+                        row.overlay(alignment: .top) {
+                            if row.id != rows.first?.id {
+                                Rectangle().fill(Shade.hairline).frame(height: 0.5).padding(.leading, 48)
+                            }
                         }
-                        row
                     }
                 }
             }
@@ -52,6 +54,10 @@ struct DetailsRow<Trailing: View>: View {
     var tint = Shade.softWords
     /// The thread it stands for, with its picture in the place of the symbol.
     var thread: ThreadSummary?
+    /// What of that thread it is, at the picture's corner. Without it that's how the thread stands.
+    var sign: TileSign?
+    /// Those of the thread the row stands for, whether it has the picture or not.
+    var edge: SkyColours?
     /// A site's own, in the place of the symbol.
     var icon: UIImage?
     /// Whether there's something new in it.
@@ -77,9 +83,10 @@ struct DetailsRow<Trailing: View>: View {
             }
             trailing.padding(.trailing, 10)
         }
+        .threadEdge(edge, width: ThreadEdge.inRows)
     }
 
-    private var sign: some View { Image(sign: symbol).signed(in: tint) }
+    private var bareSign: some View { Image(sign: symbol).signed(in: tint) }
 
     private var words: some View {
         HStack(spacing: 12) {
@@ -87,10 +94,16 @@ struct DetailsRow<Trailing: View>: View {
                 if let icon {
                     SiteIcon(image: icon).frame(width: 22)
                 } else if let thread {
-                    StandingTile(thread: thread)
-                        .padding(.horizontal, -4)
+                    Group {
+                        if let sign {
+                            ThreadTile(id: thread.id, name: thread.title, side: 30, sign: sign)
+                        } else {
+                            StandingTile(thread: thread)
+                        }
+                    }
+                    .padding(.horizontal, -4)
                 } else {
-                    sign.frame(width: 22)
+                    bareSign.frame(width: 22)
                 }
             }
             .accessibilityHidden(true)
@@ -154,12 +167,13 @@ extension ButtonStyle where Self == AttentionButtonStyle {
 extension DetailsRow where Trailing == DetailsChevron {
     /// One that leads somewhere.
     init(
-        symbol: String = "", tint: Shade = .softWords, thread: ThreadSummary? = nil, isNew: Bool = false,
-        title: String, detail: String? = nil, spoken: String? = nil, action: @escaping () -> Void
+        symbol: String = "", tint: Shade = .softWords, thread: ThreadSummary? = nil,
+        sign: TileSign? = nil, edge: SkyColours? = nil, isNew: Bool = false, title: String, detail: String? = nil,
+        spoken: String? = nil, action: @escaping () -> Void
     ) {
         self.init(
-            symbol: symbol, tint: tint, thread: thread, isNew: isNew, title: title, detail: detail, spoken: spoken,
-            action: action
+            symbol: symbol, tint: tint, thread: thread, sign: sign, edge: edge, isNew: isNew, title: title,
+            detail: detail, spoken: spoken, action: action
         ) {
             DetailsChevron()
         }

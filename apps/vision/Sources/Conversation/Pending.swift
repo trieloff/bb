@@ -122,7 +122,7 @@ final class Pending {
     /// Puts them where the agent wants them. Answers whether the server took them.
     func add(_ values: [String: String], for ask: ThreadAsk) async -> Bool {
         guard let body = ThreadAsk.Secrets.response(values) else { return false }
-        return await answer(ask, "", body, by: "respond")
+        return await answer(ask, Self.entering, body, by: "respond")
     }
 
     /// Goes on without what a plugin asks for.
@@ -130,6 +130,8 @@ final class Pending {
 
     /// What is chosen by that, instead of one of the agent's choices.
     static let declining = "decline"
+    /// The same for what was entered.
+    static let entering = "respond"
 
     @discardableResult
     private func answer(

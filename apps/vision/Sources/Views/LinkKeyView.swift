@@ -15,6 +15,12 @@ struct LinkKeyView: View {
                 Section {
                     if isThere {
                         Button(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc", action: copy)
+                            .contentTransition(.symbolEffect(.replace))
+                            .sensoryFeedback(.success, trigger: isCopied) { $1 }
+                            .task(id: isCopied) {
+                                guard isCopied, (try? await Task.sleep(for: CodeTouches.time)) != nil else { return }
+                                isCopied = false
+                            }
                         Button("Replace…", systemImage: "arrow.trianglehead.2.clockwise") { isReplacing = true }
                         Button("Remove", systemImage: "trash", role: .destructive) {
                             LinkKey().remove()

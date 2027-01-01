@@ -95,6 +95,8 @@ final class Conversation {
     private(set) var plugins: Set<String> = []
     /// The message the person just sent, until the server has it.
     private(set) var echo: Echo?
+    /// The message that took its place, and when.
+    @ObservationIgnored private var landed: (id: Entry.ID, time: ContinuousClock.Instant)?
     /// What a message box has to know of the thread; nil until it's read.
     private(set) var about: About?
 
@@ -121,12 +123,18 @@ final class Conversation {
     struct Echo: Equatable, Identifiable {
         let id = UUID()
         let parts: [MessageDraft.Part]
-        private let time = ContinuousClock.now
+        private let time: ContinuousClock.Instant
 
-        init(parts: [MessageDraft.Part]) { self.parts = parts }
+        init(parts: [MessageDraft.Part], time: ContinuousClock.Instant = .now) { (self.parts, self.time) = (parts, time) }
 
         /// Its row may be made anew later, and then it isn't.
         var isFresh: Bool { time.duration(to: .now) < .seconds(0.5) }
+        /// On a usual day it's there sooner, and then nobody needs a word for it.
+        static let patience = Duration.seconds(3)
+        /// How long until it says that it's still on its way.
+        func patience(at now: ContinuousClock.Instant = .now) -> Duration {
+            max(.zero, Self.patience - time.duration(to: now))
+        }
     }
 
     /// What's known of the pictures in it.
@@ -633,8 +641,16 @@ final class Conversation {
 
     private func noticeSent() {
         let last = entries.last { if case .message = $0.row { true } else { false } }?.id
-        if phase == .ready, let last, last != lastSent, entries.last?.id == last { noticeOwn() }
+        if phase == .ready, let last, last != lastSent, entries.last?.id == last {
+            if echo != nil { landed = (last, .now) }
+            noticeOwn()
+        }
         lastSent = last
+    }
+
+    /// Whether it only just took the place of its echo. A row made anew later has nothing to show of that.
+    func hasJustLanded(_ id: Entry.ID) -> Bool {
+        landed.map { $0.id == id && $0.time.duration(to: .now) < .seconds(0.5) } ?? false
     }
 
     /// Something the person wrote is here.

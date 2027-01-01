@@ -71,8 +71,7 @@ extension SmokeTests {
     }
 
     func testListsCoordinatorsWithTheirProjects() throws {
-        // The offer to unpin has the place of the Inbox's title.
-        try begin(at: "Projects", undoTime: 2, inACrowd: true)
+        try begin(at: "Projects", inACrowd: true)
         expect(openThisWeek, "It isn't said how much is open")
         XCTAssertTrue(says("Question, Working", "Harbor Coordinator"))
         XCTAssertTrue(says("Web shop, 5 open pull requests", "Harbor Coordinator"))
@@ -97,9 +96,6 @@ extension SmokeTests {
         chooseMenuItem("Pin")
         showTopOfList()
         expect(card("Moss"), "It isn't a card", within: 5)
-
-        app.buttons["1 open question"].firstMatch.tap()
-        expect(app.navigationBars["Inbox"].firstMatch, "The questions don't lead to the Inbox")
     }
 
     // MARK: - Pinned coordinators

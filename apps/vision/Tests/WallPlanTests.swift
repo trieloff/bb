@@ -18,12 +18,14 @@ struct WallPlanTests {
             for count in 0...30 {
                 for rows in [
                     WallPlan.unread(count, in: room), WallPlan.working(count, in: room),
-                    WallPlan.pinned(count, in: room),
                 ] {
                     #expect(rows.flatMap { Array($0.tiles) } == Array(0..<count))
                     #expect(rows.allSatisfy { $0.shape != .block || $0.tiles.count == 4 })
                     if room.columns != 2 { #expect(rows.allSatisfy { $0.tiles.count <= room.columns }) }
                 }
+                let pins = WallPlan.pinned(count, in: room)
+                #expect(pins.flatMap { Array($0.tiles) } == Array(0..<count))
+                #expect(pins.allSatisfy { $0.tiles.count <= room.pins })
             }
         }
     }
@@ -33,6 +35,12 @@ struct WallPlanTests {
             [1], [2], [1, 2], [2, 2], [1, 2, 2], [1, 2, 3], [2, 2, 3], [1, 2, 2, 3],
         ])
         #expect(counts(WallPlan.working(7, in: sidebar)) == [1, 2, 2, 2])
+    }
+
+    @Test func keepsWhatIsPinnedSmall() {
+        #expect((1...7).map { counts(WallPlan.pinned($0, in: phone)) } == [[1], [2], [3], [2, 2], [2, 3], [3, 3], [2, 2, 3]])
+        #expect(counts(WallPlan.pinned(3, in: sidebar)) == [1, 2], "Three don't fit")
+        #expect(counts(WallPlan.pinned(6, in: .init(width: 1000, scale: 1, isSingle: false))) == [6])
     }
 
     @Test func putsTheNewestAcross() {

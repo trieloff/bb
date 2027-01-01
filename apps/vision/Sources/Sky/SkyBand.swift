@@ -41,6 +41,9 @@ struct SkyBand: View {
         Group {
             if let water { above(water) } else { straight }
         }
+        #if os(visionOS)
+            .meetsWindow()
+        #endif
         // Below the bar, a touch is for the messages.
         .contentShape(Path(CGRect(x: 0, y: 0, width: width, height: edge)))
     }
@@ -84,10 +87,12 @@ struct SkyBand: View {
                 .accessibilityHidden(true)
             WaterPiece(part: water, tint: colours.water(in: environment.colorScheme), sides: sides)
                 .frame(height: Self.rise)
+                .inFront(3)
                 .overlay {
                     if isWorking {
                         let x = wide - WaterPiece.tail
                         WorkDot(ring: groundShade, shade: .going)
+                            .inFront(4)
                             .position(
                                 x: sides + x, y: min(surface.height(at: x), Self.rise - WorkDot.margin))
                     }
@@ -285,13 +290,14 @@ struct ThreadSky: View {
                 band(colours, top: insets.top, width: width)
                 if look.isOpen {
                     // Beside a header that scrolls, it would end above the edge of the screen.
-                    Dimmed { look.isOpen = false }.ignoresSafeArea(.container, edges: Self.edges)
+                    Dimmed { look.isOpen = false }.inFront(Lift.panel).ignoresSafeArea(.container, edges: Self.edges)
                         .transition(.opacity)
                     ThreadHeader(
                         shell: shell, thread: thread, held: cover, look: look,
                         room: CGSize(width: width, height: proxy.size.height + insets.top),
                         insets: insets
                     )
+                    .inFront(Lift.header)
                     .transition(
                         reducesMotion
                             ? .opacity

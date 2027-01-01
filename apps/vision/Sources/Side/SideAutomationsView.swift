@@ -80,7 +80,12 @@ private struct AutomationRow: View {
         let name = board.told(one.name)
         HStack(spacing: 12) {
             if !typeSize.isAccessibilitySize {
-                EventDisc(sign: .init(symbol: Agenda.symbol))
+                let sign = TileSign(symbol: Agenda.symbol)
+                if let thread = one.threadID.flatMap(board.anyThread) {
+                    ThreadTile(id: thread.id, name: thread.title, side: 30, sign: sign)
+                } else {
+                    EventDisc(sign: sign)
+                }
             }
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {

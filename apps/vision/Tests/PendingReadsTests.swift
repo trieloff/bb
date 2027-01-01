@@ -77,6 +77,27 @@ struct PendingReadsTests {
         #expect(pending.queue == [] && !pending.isStale)
     }
 
+    @Test func choosesOnceHoweverOftenItsTapped() async throws {
+        let ask = """
+            [{"id":"pint_1","threadId":"thr_1","turnId":"turn_1","origin":{"kind":"provider","providerId":"codex",
+              "providerThreadId":"p1","providerRequestId":"r1"},"status":"pending","statusReason":null,"createdAt":1,
+              "resolvedAt":null,"resolution":null,"payload":{"kind":"approval","reason":null,
+              "availableDecisions":["deny","allow_once"],"subject":{"kind":"command","itemId":"c1","command":"pnpm test",
+              "cwd":"/demo","actions":[],"sessionGrant":null}}}]
+            """
+        await read(["queued-messages": "[]", "interactions": ask, "resolve": "{}"], with: try TimelineEngine())
+        let shown = try #require(pending.ask)
+        guard case .approval(let approval) = shown, let choice = approval.choices.first else {
+            Issue.record("It doesn't ask")
+            return
+        }
+        QueueStub.acts = []
+        async let first: Void = pending.choose(choice, for: shown)
+        async let second: Void = pending.choose(choice, for: shown)
+        _ = await (first, second)
+        #expect(QueueStub.acts == ["resolve"])
+    }
+
     @Test func sendsAQueuedMessageOnceHoweverOftenItsPressed() async throws {
         await read(
             ["queued-messages": Self.message, "interactions": "[]", "send": "{}"],

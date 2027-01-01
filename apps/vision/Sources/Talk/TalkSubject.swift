@@ -32,7 +32,7 @@ struct TalkSubject: View {
         VStack(alignment: .leading, spacing: 8) {
             if let entry = talk.staged?.entry(in: attention) {
                 AttentionCard(
-                    stop: .one(entry), water: board.water(of: .one(entry)), size: size,
+                    stop: .one(entry), water: board.water(of: .one(entry)), size: isBelow ? .low : size,
                     open: { open(entry.threadID) }
                 )
                 .opensLinks(of: entry, shell: shell)
@@ -46,14 +46,14 @@ struct TalkSubject: View {
                         QuestionRecordings(board: board, question: question).environment(\.isInPanel, true)
                             .colours(of: entry)
                     }
-                    TalkChoices(entry: entry, board: board) { act($0, on: entry) }.colours(of: entry)
+                    TalkChoices(entry: entry, board: board, pictureHeight: isBelow ? 66 : 104) { act($0, on: entry) }.colours(of: entry)
                 }
             } else if let id = talk.staged?.subject?.threadId, let thread = board.thread(id) {
                 Button {
                     open(id)
                 } label: {
                     TalkCalmCard(
-                        title: thread.title, detail: board.standing(of: thread).spoken, isLink: true)
+                        thread: thread, title: thread.title, detail: board.standing(of: thread).spoken, isLink: true)
                 }
                 .buttonStyle(.plain)
             } else if showsCalm, let attention {
@@ -112,6 +112,8 @@ struct TalkSubject: View {
 
 /// What to show when nothing on the card waits for an answer.
 private struct TalkCalmCard: View {
+    /// The one it's about; nil for how things are.
+    var thread: ThreadSummary?
     let title: String
     let detail: String
     var water: WaterPart?
@@ -120,6 +122,9 @@ private struct TalkCalmCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
+                if let thread {
+                    ThreadTile(id: thread.id, name: thread.title, side: 27).padding(.trailing, 4)
+                }
                 Text(title).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
                 if isLink {
                     Image(systemName: "chevron.forward").font(.caption.bold()).accessibilityHidden(true)
@@ -147,6 +152,7 @@ private struct TalkChoices: View {
     @Environment(\.dynamicTypeSize) private var textSize
     let entry: Attention.Entry
     let board: ThreadBoard
+    let pictureHeight: Double
     let act: (AttentionChoice) -> Void
     @State private var pictures: [Attention.Entry.Option.ID: UIImage] = [:]
 
@@ -211,7 +217,7 @@ private struct TalkChoices: View {
     private func label(_ choice: AttentionChoice) -> some View {
         VStack(spacing: 8) {
             if hasPictures {
-                Color.clear.frame(height: 66)
+                Color.clear.frame(height: pictureHeight)
                     .overlay {
                         if let picture = pictures[choice.id] {
                             Image(uiImage: picture).resizable().scaledToFill()

@@ -290,9 +290,10 @@ private struct BandRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if !hasBand || questions > 0 {
+            // The water shows it, and the rows and cards what's asked.
+            if !hasBand {
                 HStack(spacing: 8) {
-                    if !hasBand { words }
+                    words
                     Spacer(minLength: 0)
                     if questions > 0 { questionButton }
                 }

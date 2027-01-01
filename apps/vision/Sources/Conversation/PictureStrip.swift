@@ -61,6 +61,12 @@ extension Conversation {
         return .there(file, shape: await draw(file, of: source).shape)
     }
 
+    /// What brings a model's file for its tile; nil for anything else, or one that can't be drawn.
+    func model(_ source: String, _ still: Still?) -> (() async -> URL?)? {
+        guard Showing(source) == .model, still?.file != nil else { return nil }
+        return { try? await self.fetchLarge(source, isAsked: false) }
+    }
+
     /// Makes the stills that are missing, once nobody looks at a film or a model any more.
     func drawStills() async {
         while let (source, file) = pictures.undrawn.popFirst() { _ = await draw(file, of: source) }
@@ -196,40 +202,66 @@ struct PictureStrip: View {
     }
 }
 
-private struct PictureCard: View {
+struct PictureCard: View {
+    @Environment(Conversation.self) private var conversation
     @Environment(\.displayScale) private var displayScale
     let picture: PictureStrip.Picture
     let fate: PictureFates.Fate?
     let still: Still?
     let size: CGSize
     let open: (UIImage?) -> Void
-    @State private var image: UIImage?
+    @State private var loaded: UIImage?
+    /// Whether it's the first time anyone looks at it. Only then it fades in.
+    @State private var isNew: Bool
+
+    init(
+        picture: PictureStrip.Picture, fate: PictureFates.Fate?, still: Still?, size: CGSize,
+        open: @escaping (UIImage?) -> Void
+    ) {
+        (self.picture, self.fate, self.still, self.size, self.open) = (picture, fate, still, size, open)
+        _isNew = State(initialValue: Self.fades(knowing: fate))
+    }
+
+    /// - Parameter fate: as it is when the card is made. With one, the thread had it before.
+    static func fades(knowing fate: PictureFates.Fate?) -> Bool { fate == nil }
+
+    private var side: Double { max(size.width, size.height) * displayScale }
+    private var image: UIImage? { loaded ?? look.flatMap { PictureMemory.shared[$0, side] } }
 
     var body: some View {
+        let image = image
         Button { open(image) } label: {
             Rectangle().fill(Shade.paper)
                 .overlay {
                     if let image {
-                        Image(uiImage: image).resizable().scaledToFill()
+                        Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
                     } else if fate == .unreachable, picture.showing == .picture {
                         Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
                     }
                 }
+                .lightbox(image, model: conversation.model(picture.source, still))
                 .overlay {
                     ShowingSign(
-                        showing: picture.showing, seconds: still?.seconds, bytes: bytes, hasStill: image != nil)
+                        showing: picture.showing, seconds: still?.seconds, bytes: bytes, hasStill: image != nil
+                    )
+                    .inFront()
                 }
+                .animation(isNew ? .swap : nil, value: image == nil)
+                .boxCorners(GalleryCard.corner)
                 .frame(width: size.width, height: size.height)
                 .clipShape(GalleryCard.shape)
                 .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
                 .contentShape(GalleryCard.shape)
-                .lightsUp(in: GalleryCard.shape)
+                .glowsInFront(in: GalleryCard.shape)
         }
         .buttonStyle(.plain)
         .disabled(!canOpen)
         .task(id: look) {
             guard let file = look else { return }
-            image = await PictureReader.image(in: file, fitting: max(size.width, size.height) * displayScale)
+            let image = await PictureReader.image(in: file, fitting: side)
+            guard !Task.isCancelled else { return }
+            loaded = image
+            PictureMemory.shared[file, side] = image
         }
         .accessibilityLabel(words)
         .accessibilityIdentifier(picture.showing == .picture ? "picture" : picture.showing.rawValue)
@@ -251,6 +283,28 @@ private struct PictureCard: View {
 
     /// A film or a model may be asked for again, whatever became of it.
     private var canOpen: Bool { picture.showing == .picture ? look != nil : fate != nil }
+}
+
+/// The pictures of threads as they were drawn last, for one that comes back into view to be there
+/// from its first frame. The system takes them away when it needs the room.
+@MainActor
+final class PictureMemory {
+    static let shared = PictureMemory()
+    private let pictures = NSCache<NSString, UIImage>()
+
+    /// Some twenty of them, on a phone.
+    init(most bytes: Int = 64 << 20) { pictures.totalCostLimit = bytes }
+
+    subscript(file: URL, side: Double) -> UIImage? {
+        get { pictures.object(forKey: Self.key(file, side)) }
+        set {
+            guard let newValue else { return pictures.removeObject(forKey: Self.key(file, side)) }
+            let cost = newValue.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+            pictures.setObject(newValue, forKey: Self.key(file, side), cost: cost)
+        }
+    }
+
+    private static func key(_ file: URL, _ side: Double) -> NSString { "\(Int(side)) \(file.path)" as NSString }
 }
 
 enum PictureReader {

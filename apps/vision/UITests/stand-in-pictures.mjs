@@ -1,4 +1,5 @@
 import { crc32, deflateSync } from "node:zlib";
+import { box, lamp } from "./stand-in-models.mjs";
 
 const colours = {
   light: { page: 0xf4f5f7, card: 0xffffff, text: 0x30343c, main: 0x4b4edb },
@@ -86,6 +87,8 @@ const pictures = {
   "/demo/pictures/home-dark.png": () => page(1200, 760, "dark"),
   "/demo/pictures/phone-light.png": () => page(590, 1280, "light"),
   "/demo/pictures/phone-dark.png": () => page(590, 1280, "dark"),
+  "/demo/pictures/lamp.glb": lamp,
+  "/demo/pictures/crate.glb": () => box(page(1200, 760, "light")),
 };
 
 const SIZES = { home: [1200, 760], phone: [590, 1280] };

@@ -88,6 +88,7 @@ struct ThreadsLook: View {
                     ThreadLine(thread: subject.thread, title: subject.title ?? name(of: subject.id))
                         .padding(.horizontal, 10)
                         .frame(maxHeight: .infinity)
+                        .threadEdge(subject.thread.map(board.colours), width: ThreadEdge.inRows)
                         .contentShape(.rect)
                 }
             }
@@ -225,6 +226,7 @@ struct ThreadPicture: View {
                     }
                 }
             }
+            .lightbox(hash == nil ? nil : drawn)
             .clipped()
             .task(id: hash) {
                 guard let hash else { return }

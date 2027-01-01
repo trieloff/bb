@@ -204,6 +204,42 @@ struct SharingTests {
         #expect(try await send()["providerId"] == nil)
     }
 
+    /// As they look in the app, or as their names say where the server doesn't.
+    @Test func showsWhatTheThreadsLookLike() async throws {
+        let stub = Stub()
+        let post: @Sendable (String, Data) async throws -> Data = { _, _ in
+            Data(
+                #"{"ok":true,"result":{"covers":[{"threadId":"thr_old","hue":52,"hueFrom":"hand","pictures":[{"hash":"ab12","width":1,"height":1,"from":"shown"}]}]}}"#.utf8)
+        }
+        var server = stub.server
+        server.post = post
+        let desk = SharingDesk(SharedMatter(text: "Look"), server: server)
+        await desk.load()
+        let (old, new) = (try #require(desk.threads.first { $0.id == "thr_old" }), try #require(desk.threads.first { $0.id == "thr_new" }))
+        #expect(desk.look(of: old) == nil, "It has a colour before the server gave it one")
+        await desk.readLooks()
+        #expect(desk.look(of: old)?.hue == 52 && desk.look(of: old)?.picture == "ab12")
+        #expect(desk.look(of: new)?.hue == Cover(threadID: "thr_new", name: "Web shop", isAlone: false).hue)
+    }
+
+    /// The plugin takes no more than 500 at a time.
+    @Test func asksForTheLooksOfItsOwnThreads() async throws {
+        let stub = Stub()
+        let threads = (0..<501).map {
+            #"{"id":"thr_\#($0)","projectId":"proj_shop","title":"Old","runtime":{"displayStatus":"idle"},"latestAttentionAt":1,"updatedAt":\#(1000 - $0)}"#
+        }
+        stub.answers["sidebar-bootstrap"] = """
+            {"personalProject":{"id":"proj_personal","name":"Personal","threads":[]},"projects":[
+              {"id":"proj_shop","name":"Web shop","threads":[\(threads.joined(separator: ","))]}]}
+            """
+        let desk = SharingDesk(SharedMatter(text: "Look"), server: stub.server)
+        await desk.load()
+        await desk.readLooks()
+        let asked = stub.posts.map { $0.body["threadIds"] as? [String] ?? [] }
+        #expect(asked.map(\.count) == [500, 1])
+        #expect(asked.flatMap(\.self) == desk.threads.map(\.id))
+    }
+
     @Test func writesTheSameFormToAFile() throws {
         let file = MessageFile(name: "a \"b\".txt", type: "text/plain", data: Data("abc".utf8))
         let place = try file.writeForm("bb-1")

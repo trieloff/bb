@@ -21,6 +21,7 @@ struct WorkRows: View {
                 .listRowInsets(.leading, 30)
                 .listRowInsets(.trailing, 16)
             #endif
+            .edge(ofThread: family.id, named: family.thread.title, inList: true)
             .modifier(RowPlace(id: family.id))
             .modifier(ThreadSwipeActions(family: family, hand: hand) { order.next(after: family.id) })
         }

@@ -73,27 +73,25 @@ struct PileStrip: View {
 
     var body: some View {
         let others = paces.others(than: focus.stops)
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             FirstToken().padding(.horizontal, Self.margin)
             ScrollViewReader { strip in
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(focus.stops) { stop in
                             Button { focus.go(to: stop.id) } label: {
-                                AttentionChip(
-                                    stop: stop, water: model.board.water(of: stop),
-                                    isSelected: stop.id == focus.selection)
+                                AttentionChip(stop: stop, isSelected: stop.id == focus.selection)
                             }
                             .buttonStyle(.plain)
                             .lightsUp(in: .rect(cornerRadius: 16))
                             .contentShape(.contextMenuPreview, .rect(cornerRadius: 16))
                             .holdsActions(of: stop, focus: focus, open: open)
                             .accessibilityIdentifier("pile-\(stop.name)")
-                            if stop.id == lastOfFirst { Divider().frame(height: 44) }
+                            if stop.id == lastOfFirst { Divider().frame(height: 32) }
                         }
                         if !others.isEmpty {
                             Button { places.choose(.projects) } label: {
-                                OthersChip(paces: others, water: model.board.water(of: others.map(\.id)))
+                                OthersChip(paces: others)
                             }
                                 .buttonStyle(.plain)
                                 .lightsUp(in: .rect(cornerRadius: 16))
@@ -150,12 +148,14 @@ struct FirstToken: View {
                 withAnimation(.unlessStill()) { places.inboxFirst = nil }
             } label: {
                 HStack(spacing: 8) {
+                    ThreadTile(id: first.threadID, name: name, side: 20)
                     Text("\(name) first").lineLimit(1)
                     Image(systemName: "xmark").font(.footnote.bold())
                 }
                 .font(.subheadline.bold())
                 .foregroundStyle(Shade.link)
-                .padding(.horizontal, 14)
+                .padding(.leading, 10)
+                .padding(.trailing, 14)
                 .frame(minHeight: 36)
                 .background(Shade.linkGround, in: .capsule)
                 .contentShape(.rect.inset(by: (36 - InboxSize.target) / 2))

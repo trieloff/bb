@@ -16,7 +16,7 @@ struct RunningRow: View {
 
     var body: some View {
         let outline = conversation.work.part(.todos).first?.progress
-            .map { (words: "To-do \($0.done)/\($0.total)", spoken: "To-do \($0.done) of \($0.total)") }
+            .map { (words: "To-do \($0.done)/\($0.total)", spoken: "To-do \($0.done) of \($0.total)", done: $0.done) }
         if conversation.working != nil || outline != nil {
             let run = conversation.lastRun
             let runsCall = run?.calls.contains { $0.state == .running } == true
@@ -77,10 +77,11 @@ struct RunningRow: View {
             .compactMap(\.self).joined(separator: ", ")
     }
 
-    private func more(_ outline: (words: String, spoken: String)) -> some View {
+    private func more(_ outline: (words: String, spoken: String, done: Int)) -> some View {
         Button { showsWork = true } label: {
             HStack(spacing: 5) {
                 Text(outline.words).multilineTextAlignment(.leading).accessibilityLabel(outline.spoken)
+                    .modifier(Rolls(value: outline.done))
                 Image(systemName: "chevron.forward").font(.caption.bold())
                     .accessibilityHidden(true)
             }

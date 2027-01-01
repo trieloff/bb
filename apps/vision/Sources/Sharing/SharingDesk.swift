@@ -20,6 +20,10 @@ final class SharingDesk: Identifiable {
     private(set) var phase = Phase.loading
     private(set) var projects: [ProjectSummary] = []
     private(set) var threads: [ThreadSummary] = []
+    /// What each looks like, by its ID; nil until the server has said so.
+    private var looks: [String: ThreadLook]?
+    /// Pictures of threads that are on the device now.
+    private var pictures: Set<String> = []
     /// The project of a new thread.
     private(set) var projectID: String?
     private(set) var target: Target?
@@ -91,6 +95,48 @@ final class SharingDesk: Identifiable {
         projectID =
             [projectID, AppGroup.sharingProject, all.recent.first?.id].compactMap(\.self)
             .first(where: known.contains) ?? projects.first?.id
+    }
+
+    // MARK: - What they look like
+
+    private struct Wanted: Encodable { let threadIds: [String] }
+    private struct Covers: Decodable { let covers: [Cover] }
+    /// How many the plugin takes at a time.
+    private static let mostAsked = 500
+
+    /// Asks for their colours and pictures. A server without them has none to say, and then a
+    /// thread has the colour of its name, as in the app.
+    func readLooks() async {
+        guard phase == .ready, looks == nil else { return }
+        let ids = threads.map(\.id)
+        var covers: [Cover] = []
+        for start in stride(from: 0, to: ids.count, by: Self.mostAsked) {
+            let some = Wanted(threadIds: Array(ids[start..<min(start + Self.mostAsked, ids.count)]))
+            let answer = try? await server.post("plugins/decisions/rpc/listCovers", JSONEncoder().encode(some))
+            covers += answer.flatMap { try? PluginAnswer.result(Covers.self, $0) }?.covers ?? []
+        }
+        looks = Dictionary(covers.map { ($0.threadId, $0.look) }) { first, _ in first }
+    }
+
+    /// Nil until it's known.
+    func look(of thread: ThreadSummary) -> ThreadLook? {
+        guard let looks else { return nil }
+        if let look = looks[thread.id] { return look }
+        let isNamed = thread.projectID != ThreadReference.personalProjectID && !thread.projectName.isEmpty
+        return ThreadLook(
+            threadID: thread.id, name: isNamed ? thread.projectName : thread.title, isAlone: !isNamed)
+    }
+
+    func hasPicture(_ look: ThreadLook) -> Bool { look.picture.map(pictures.contains) ?? false }
+
+    /// Brings a thread's picture, once it's in view.
+    func readPicture(of look: ThreadLook?) async {
+        guard let hash = look?.picture, !pictures.contains(hash) else { return }
+        let get = server.get
+        await Thumbnails.bring([hash]) {
+            try await get("plugins/decisions/http/cover-picture", [URLQueryItem(name: "hash", value: $0)])
+        }
+        if Thumbnails.has(hash) { pictures.insert(hash) }
     }
 
     /// Those with all the words in their title or their project's name, in any order.

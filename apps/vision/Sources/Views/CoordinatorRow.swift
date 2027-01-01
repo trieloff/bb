@@ -50,11 +50,13 @@ struct CoordinatorRow: View {
                 CoordinatorName(name: name)
                     .font(.headline)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                sign
+                // It's higher than the name beside it, and with a number a little more.
+                sign.frame(height: 0)
             }
             Text(words)
                 .font(.subheadline)
-                .foregroundStyle(Shade.softWords.inRow)
+                // What's asked is what one comes for.
+                .foregroundStyle((entries == nil ? Shade.softWords : .words).inRow)
                 .lineLimit(entries == nil ? 1 : 2, reservesSpace: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .learnsNames(in: entries?.first?.text ?? coordinator?.headline)
@@ -87,7 +89,7 @@ struct CoordinatorRow: View {
             Image(sign: symbol).signedInRow(shade)
             if let count { Text(count, format: .number).monospacedDigit() }
         }
-        .font(.footnote)
+        .font(entries == nil ? .footnote : .title3)
         .foregroundStyle(shade.inWriting.inRow)
         .fixedSize()
     }

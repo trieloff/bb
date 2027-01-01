@@ -79,6 +79,7 @@ struct PinCard: View {
             ZStack(alignment: .bottom) {
                 if let drawing {
                     CardArt(drawing: drawing, face: face, plain: ground.shade, size: size)
+                        .boxCorners(CardOutline.corner(size.height))
                 } else {
                     Rectangle().fill(ground.shade)
                     Rectangle().fill(
@@ -90,12 +91,14 @@ struct PinCard: View {
                     WaterPiece(part: water, tint: ground.water(in: scheme), tail: WorkDot.margin)
                         .frame(height: RidingName.most(size.height))
                         .scaleEffect(y: name.lowered, anchor: .bottom)
+                        .inFront(3)
                 }
-                PinWriting(face: face, name: name).id(face.look).transition(.opacity)
+                PinWriting(face: face, name: name).inFront().id(face.look).transition(.opacity)
             }
             .animation(.swap, value: face.look)
         }
         .clipShape(CardOutline())
+        .glowsInFront(in: CardOutline())
         .overlay {
             if isSelected {
                 CardOutline(outset: 3.5).stroke(Shade.link, lineWidth: 3)

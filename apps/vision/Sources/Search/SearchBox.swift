@@ -14,6 +14,7 @@
         private static let height = 48.0
         /// As they were when the person went into the field: none comes in between later.
         @State private var rising: [Topic] = []
+        @State private var leaving = Leaving()
 
         func body(content: Content) -> some View {
             ZStack {
@@ -52,7 +53,7 @@
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
                 ForEach(state.tokens) { token in
                     Button {
-                        state.tokens.removeAll { $0 == token }
+                        leaving.leave { state.tokens.removeAll { $0 == token } }
                     } label: {
                         SearchTokenLabel(token: token)
                             .font(.subheadline).lineLimit(1)
@@ -60,6 +61,7 @@
                             .background(.tint.quaternary, in: .capsule)
                     }
                     .layoutPriority(1)
+                    .transition(Leaving.fade)
                     .accessibilityLabel("Without “\(token.title)”")
                 }
                 // Beside a token there's no room for these words.

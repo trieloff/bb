@@ -47,9 +47,12 @@ struct TalkSign: View {
     }
 }
 
-/// The orb with its word below, as large as `TalkRoom` lets it be, or nothing without room.
+/// The orb, as large as `TalkRoom` lets it be, or nothing without room. It shows by itself what the
+/// talk does.
 struct TalkOrb: View {
     let talk: PageTalk
+    /// Whether that's also in a word below it.
+    var hasWord = false
 
     var body: some View {
         GeometryReader { room in
@@ -61,10 +64,15 @@ struct TalkOrb: View {
                             .playsWithOrb(of: talk, side: side)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    Text(OrbState(talk.staged).title)
-                        .font(.title3.bold())
-                        .fixedSize()
-                        .accessibilityIdentifier("talk-state")
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityHidden(hasWord)
+                    .accessibilityLabel(OrbState(talk.staged).title)
+                    .accessibilityAddTraits(.updatesFrequently)
+                    if hasWord {
+                        Text(OrbState(talk.staged).title)
+                            .font(.title3.bold())
+                            .fixedSize()
+                    }
                 }
                 .animation(.unlessStill(.snappy), value: room.size)
             }
@@ -82,11 +90,9 @@ struct TalkRoom: Layout {
     /// How high it is at least, with the last of its parts at the bottom. Without that it's as
     /// high as its parts are.
     var height: Double?
-    /// How high the word is.
-    let word: Double
     var most = 250.0
 
-    /// Where the orb with its word is, and how much of the top it has to itself.
+    /// Where the orb is, and how much of the top it has to itself.
     struct Place: Equatable {
         var top = 0.0
         var height = 0.0
@@ -95,9 +101,8 @@ struct TalkRoom: Layout {
 
     func place(width: Double, room: Double, rest: Double) -> Place {
         let free = room - rest - (rest > 0 ? Self.spacing : 0)
-        let below = Self.gap + word
-        let own = min(free, min(width * 0.8, most) + below)
-        guard own >= Self.least + below else { return Place() }
+        let own = min(free, min(width * 0.8, most))
+        guard own >= Self.least else { return Place() }
         // In the middle of the upper half, if there's nothing in its way.
         let end = height == nil ? own : max(own, min(free, room / 2))
         return Place(top: (end - own) / 2, height: own, end: end + (rest > 0 ? Self.spacing : 0))

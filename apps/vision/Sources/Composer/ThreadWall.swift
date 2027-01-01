@@ -174,10 +174,11 @@ private struct WallTile<Content: View>: View {
             content
                 .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
                 .background(isChosen ? Shade.linkGround : Shade.paper)
+                .boxCorners(16)
                 .clipShape(Self.shape)
                 .overlay {
                     if isChosen {
-                        Self.shape.strokeBorder(Shade.link, lineWidth: 3)
+                        Self.shape.strokeBorder(Shade.link, lineWidth: 3).inFront(4)
                     } else {
                         Self.shape.strokeBorder(.separator, lineWidth: 0.5)
                     }
@@ -189,11 +190,12 @@ private struct WallTile<Content: View>: View {
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, Shade.link)
                             .background { Circle().fill(.white).padding(1) }
+                            .inFront()
                             .padding(7)
                     }
                 }
                 .contentShape(Self.shape)
-                .lightsUp(in: Self.shape)
+                .glowsInFront(in: Self.shape)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -213,6 +215,7 @@ private struct ShotPicture: View {
             .overlay(alignment: .top) {
                 if let image { Image(uiImage: image).resizable().scaledToFill() }
             }
+            .lightbox(image, from: .top)
             .clipped()
             .task(id: shot.id) {
                 // A phone's is a good two times as high as it's wide, and fills the width.
