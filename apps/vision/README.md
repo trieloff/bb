@@ -546,8 +546,7 @@ Push notifications aren't supported: bb sends them to its official app only.
   flat on the way there, and the same thing flat shows. What lies on it comes back to the glass.
 - **What lies on it** has to stand before it in the room (`inFront`), as the opening is a hair
   before the glass: words and signs on a card, and over the messages the box to write in, the
-  header, the line in a thread's colour and whatever else (`Lift`). Without that it's there, but
-  behind the box.
+  header and whatever else (`Lift`). Without that it's there, but behind the box.
 
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.
@@ -1781,11 +1780,8 @@ the a2ui plugin's, in its `spec/README.md`.
   circle is a project (`ProjectDisc`), a trigger or an event (`EventDisc`). In Projects a row
   stands for the project, and a pinned card for the coordinator. All of them are in
   `TileAndDisc.swift`. Rings are for progress alone (`ProgressRing`).
-- What stands for one thread has a line in its colour at the leading edge (`ThreadEdge`): the
-  thread's own screen, rows (`rowEdge`), its card in a message, what another thread wrote, the Live
-  Activity and the widgets. It says which thread, never how that stands, so it's the same for each
-  state. Decision cards and the to-dos between them have none, nor has what is the thread's picture
-  already: tiles and pinned cards.
+- No line in a thread's colour stands at the edge of anything, neither of its screen nor of a row
+  or a card. Its picture says which thread it is, and on its own screen and paper the ground does.
 - The suggested answer to a question is in the colours of the thread that asks, everywhere it
   can be given (`Entry.asker`).
 - Widgets, the Lock Screen, the watch and CarPlay know nothing of the app's covers. The queue

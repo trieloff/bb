@@ -47,7 +47,7 @@ struct UpNextView: View {
         return isNarrow ? (isShort ? 3 : 4) : (isShort ? 4 : 6)
     }
     private var pitch: Double { isNarrow ? 9 : 13 }
-    private let strip = ThreadEdge.width
+    private let strip = 6.0
     private var margin: Double { isNarrow ? 10 : 14 }
     private var clockWidth: Double { min(clock, 96) }
 

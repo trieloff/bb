@@ -69,8 +69,7 @@ struct ElsewhereBelow: View {
                         }
                     }
                     .padding(.vertical, 6)
-                    .background(Shade.paper)
-                    .clipShape(.rect(cornerRadius: 22, style: .continuous))
+                    .background(Shade.paper, in: .rect(cornerRadius: 22, style: .continuous))
                 }
             }
         }
