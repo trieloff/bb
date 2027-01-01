@@ -216,7 +216,7 @@
     /// It has the same card on the Home Screen. Without one, nothing happens.
     private func tellTheWidget() { WidgetCenter.shared.reloadTimelines(ofKind: OneCard.kind) }
 
-    /// The suggestion, right from the Lock Screen. It runs in the app, which can
+    /// The suggestion, right from the watch. It runs in the app, which can
     /// change what's there.
     struct AnswerFromFlock: LiveActivityIntent {
         static let title: LocalizedStringResource = "Answer"
