@@ -19,6 +19,9 @@ struct MainWindow: View {
                 WelcomeView()
             } else if let shell {
                 AppTabs(shell: shell).id(ObjectIdentifier(shell))
+            } else {
+                // Without any view, nothing below would ever run, and the window stay empty.
+                Color.clear
             }
         }
         .modifier(TalkStage(shell: shell))
