@@ -5,6 +5,8 @@ import SwiftUI
 /// stands at its very end can't move along with either, and would be too low once both are there.
 struct KeepsEnd: ViewModifier {
     let isCovered: Bool
+    /// Returns once the bars are sure to be back.
+    var barsAreBack: @MainActor () async throws -> Void = { try await Task.sleep(for: .seconds(1)) }
     /// What the bars took last while nothing covered it.
     @State private var last = Bars()
     /// The bars only come back once the list does.
@@ -30,7 +32,7 @@ struct KeepsEnd: ViewModifier {
         .onChange(of: isCovered) { isComingBack = true }
         .task(id: isCovered) {
             guard !isCovered else { return }
-            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            do { try await barsAreBack() } catch { return }
             isComingBack = false
         }
     }
