@@ -236,13 +236,18 @@ private struct OptionPicture: View {
 private struct StepInSmall: View {
     let item: CallLook.Decision.Item
 
+    /// The signs differ in width, and the words below each other begin and end at the same place.
+    @ScaledMetric(relativeTo: .footnote) private var signWidth = 17.0
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: symbol)
                 .foregroundStyle(item.state == .open ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Shade.going))
+                .frame(minWidth: signWidth)
             Text(item.text)
                 .foregroundStyle(item.state == .open ? Shade.words : .softWords)
                 .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
             DeviceSigns(devices: item.devices)
         }
         .font(.footnote)

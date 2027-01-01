@@ -91,6 +91,7 @@ struct DecisionCardItems: View {
                     LinkedWords(item.text, item.links)
                         .font(.body.bold())
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .opensLinks(in: card.subject.id, of: card.subject.projectID, shell: shell)
                     DeviceSigns(devices: item.devices ?? [])
                 }

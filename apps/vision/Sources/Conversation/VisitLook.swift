@@ -31,12 +31,17 @@ struct VisitLook: View {
                     call: .init(title: page.title, asked: look.asked))
             }
         }
+        .onChange(of: page, initial: true) { _, url in
+            if let url { conversation.note(url, of: call) }
+        }
         .task(id: look.pages.first?.url) {
-            guard let page = look.pages.first else { return }
-            conversation.note(page.url, of: call)
-            await previews.load(page.url, conversation.session)
+            if let page = look.pages.first { await previews.load(page.url, conversation.session) }
         }
     }
+
+    /// The page it stands for as much as a link's card would. That of an open pull request can
+    /// close and merge it, too.
+    private var page: URL? { look.pages.first.flatMap { previews.isOpen($0.url) ? nil : $0.url } }
 
     private var spoken: String {
         let page = look.pages.first.map { previews.sentence(of: $0.url, or: $0.title) }

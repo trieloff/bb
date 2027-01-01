@@ -4,6 +4,9 @@ import SwiftUI
 struct DeviceSigns: View {
     let devices: [Device]
 
+    /// As wide as the widest, for those below each other to stand in one column.
+    @ScaledMetric(relativeTo: .footnote) private var width = 18.0
+
     var body: some View {
         if !devices.isEmpty {
             HStack(spacing: 4) {
@@ -11,6 +14,7 @@ struct DeviceSigns: View {
             }
             .font(.footnote)
             .foregroundStyle(Shade.softWords)
+            .frame(minWidth: width)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(devices.map(\.name).formatted(.list(type: .or)))
         }
