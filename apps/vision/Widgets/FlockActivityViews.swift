@@ -77,6 +77,20 @@
 
         /// Whether something is asked, or was just answered.
         var hasCard: Bool { undo != nil || entry != nil }
+
+        /// How many wait, where that stands first. Nil if none does, or if it's all there is to say.
+        var number: Int? { hasCard && state.waiting > 0 ? state.waiting : nil }
+
+        /// The number's colour. Once one is answered, it's about the next.
+        var numberShade: Shade {
+            if isOld { return .softWords }
+            return (undo == nil ? shade : .asking).inWriting
+        }
+
+        /// The sign of what there is, or of how long nothing was heard.
+        var sign: String { isOld ? Self.clock : symbol }
+        var signShade: Shade { isOld ? .softWords : shade }
+        static let clock = "clock.arrow.trianglehead.counterclockwise.rotate.90"
     }
 
     // MARK: - Lock Screen
@@ -92,7 +106,7 @@
                     .activityBackgroundTint(news.smallTone.ground.resolve(in: environment))
                     .widgetURL(news.link)
             } else {
-                LockedFlock(news: news)
+                LockedFlock(news: news, isFullscreen: environment.isActivityFullscreen)
                     .activityBackgroundTint(
                         environment.isActivityFullscreen
                             ? .black : LockedFlock.ground.resolve(in: environment))
@@ -102,57 +116,56 @@
         }
     }
 
-    /// The words, the counts, and at the foot the week's water from edge to edge.
+    /// How many wait, as large as a score, and beside it what the first is about. Below are the
+    /// counts, and at the foot the week's water from edge to edge. A tap anywhere opens the first.
     struct LockedFlock: View {
         let news: FlockNews
-        @Environment(\.isActivityFullscreen) private var isFullscreen
+        /// In StandBy it's twice as large, black all around, and read from across the room.
+        var isFullscreen = false
 
         static let ground = Shade(Color(hex: 0xF9F9FB), dark: Color(hex: 0x14161D))
+        /// As notifications have it.
+        private static let margin = 14.0
+        @Environment(\.dynamicTypeSize) private var typeSize
 
         var body: some View {
-            let layers = news.state.layers
             VStack(alignment: .leading, spacing: 0) {
                 Group {
-                    if news.isOld {
-                        HStack(spacing: 6) {
-                            Image(systemName: "clock.arrow.trianglehead.counterclockwise.rotate.90").accessibilityHidden(true)
-                            Text(news.heard).accessibilityLabel("Last heard \(news.heard)")
-                        }
-                        .font(news.hasCard ? .subheadline : .headline)
-                        .foregroundStyle(Shade.softWords)
-                        .lineLimit(1)
-                    }
                     if news.hasCard {
-                        FlockWords(news: news)
-                    } else if !news.isOld {
-                        CalmWords(news: news)
+                        HStack(spacing: 14) {
+                            FlockNumber(news: news, isFullscreen: isFullscreen)
+                            VStack(alignment: .leading, spacing: 3) {
+                                FlockAsker(news: news)
+                                FlockQuestion(news: news)
+                            }
+                        }
+                    } else {
+                        CalmWords(news: news, isFullscreen: isFullscreen)
                     }
+                    FlockCounts(news: news).padding(.top, 8)
                 }
-                .padding(.horizontal, 16)
-                .layoutPriority(2)
-                Spacer(minLength: 2)
-                FlockCounts(news: news)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, layers == nil ? 13 : 6)
-                    .layoutPriority(2)
-                if let layers {
+                .padding(.horizontal, Self.margin)
+                if let layers = news.state.layers {
                     FlockWater(news: news, layers: layers)
-                        // Larger words take their room from it.
-                        .frame(minHeight: 12, maxHeight: news.hasCard ? 55 : 68)
-                        // In StandBy it's black all around, and water may not end at the edge.
+                        .frame(height: height)
+                        // Water may not end at an edge that isn't there.
                         .clipShape(.rect(cornerRadius: isFullscreen ? 8 : 0))
-                        .padding(.horizontal, isFullscreen ? 16 : 0)
-                        .layoutPriority(1)
+                        .padding(.horizontal, isFullscreen ? Self.margin : 0)
+                        .padding(.top, 6)
                 }
             }
             .foregroundStyle(Shade.words)
-            .padding(.top, news.isOld && news.hasCard ? 8 : 12)
-            // iOS cuts off what's higher than 160 points.
-            .frame(height: news.hasCard ? 160 : layers == nil ? 84 : 132)
-            .clipped()
-            // In StandBy there's no edge to be at.
-            .threadEdge(isFullscreen ? nil : news.look?.colours)
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .padding(.top, 12)
+            .padding(.bottom, isFullscreen || news.state.layers == nil ? 12 : 0)
+            // What's twice as large needs no larger words.
+            .dynamicTypeSize(...(isFullscreen ? DynamicTypeSize.large : .xxLarge))
+        }
+
+        /// Of the water. iOS cuts off what's higher than 160 points, so larger words take theirs from it.
+        private var height: Double {
+            if isFullscreen { return 16 }
+            if !news.hasCard { return 44 }
+            return typeSize > .xLarge ? 26 : 34
         }
     }
 
@@ -161,10 +174,12 @@
         let news: FlockNews
         let layers: WaterLayers
         var tint: WaterTint?
+        /// With the screen always on.
+        @Environment(\.isLuminanceReduced) private var isDim
 
         var body: some View {
             LayeredWater(layers: layers, tint: tint)
-                .opacity(news.isOld ? 0.5 : 1)
+                .opacity(news.isOld || isDim ? 0.5 : 1)
                 .accessibilityElement()
                 .accessibilityLabel(news.state.backlog.map { "\($0) open in all" } ?? "")
                 .accessibilityHidden(news.state.backlog == nil)
@@ -174,156 +189,149 @@
     /// Nothing to answer.
     private struct CalmWords: View {
         let news: FlockNews
+        var isFullscreen = false
+
+        var body: some View {
+            HStack(spacing: isFullscreen ? 16 : 10) {
+                Image(systemName: news.sign)
+                    .font(isFullscreen ? .system(size: 64, weight: .semibold) : .title.weight(.semibold))
+                    .signed(in: news.signShade)
+                    .accessibilityHidden(true)
+                Text(news.isOld ? news.heard : news.headline)
+                    .font(isFullscreen ? .title.weight(.semibold) : .title3.weight(.semibold))
+                    .foregroundStyle(news.isOld ? .softWords : Shade.words)
+                    .accessibilityLabel(news.isOld ? "Last heard \(news.heard)" : news.headline)
+            }
+            .lineLimit(1)
+        }
+    }
+
+    /// How many wait, below their sign, as a team's name is above its score. Once the last is
+    /// answered, a tick.
+    private struct FlockNumber: View {
+        let news: FlockNews
+        let isFullscreen: Bool
+        @ScaledMetric(relativeTo: .title) private var scale = 1.0
+
+        var body: some View {
+            if let number = news.number {
+                // Of three digits each is smaller, or there'd be no room for the words.
+                let size = (isFullscreen ? 84.0 : 46) * (number > 99 ? 0.7 : 1) * scale
+                VStack(spacing: isFullscreen ? 5 : 3) {
+                    Image(systemName: AttentionSymbol.queue)
+                        .font(isFullscreen ? .title3.weight(.semibold) : .footnote.weight(.semibold))
+                    Text(number, format: .number)
+                        .font(.system(size: size, weight: .semibold))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        // As high as the digits are, without the room a line has around them.
+                        .frame(height: size * 0.72)
+                }
+                .fixedSize()
+                .frame(minWidth: 42)
+                .foregroundStyle(news.numberShade)
+                .accessibilityElement()
+                .accessibilityLabel(Word.waiting(number))
+            } else {
+                Image(systemName: news.sign)
+                    .font(.system(size: isFullscreen ? 64 : 34, weight: .semibold))
+                    .signed(in: news.signShade)
+                    .frame(minWidth: 42)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// Who wants what, or what was answered. At the end is how long it stands still, or when the
+    /// server was last heard of.
+    private struct FlockAsker: View {
+        let news: FlockNews
 
         var body: some View {
             HStack(spacing: 6) {
-                Image(systemName: news.symbol).signed(in: news.shade)
-                    .accessibilityHidden(true)
-                Text(news.headline).accessibilityLabel("\(news.headline), \(news.work)")
-                Spacer(minLength: 8)
-                if news.state.working > 0 {
-                    Text(news.work).font(.callout).foregroundStyle(Shade.softWords).accessibilityHidden(true)
-                }
+                FlockTile(news: news, side: 20)
+                Text(news.asker)
+                    .foregroundStyle(news.tone == .red && !news.isOld ? Shade.alarming : .softWords)
+                    .minimumScaleFactor(0.8)
+                    .layoutPriority(1)
+                    .accessibilityLabel(news.headline)
+                Spacer(minLength: 4)
+                FlockTime(news: news)
             }
-            .font(.headline)
+            .font(.subheadline.weight(.semibold))
             .lineLimit(1)
             .accessibilityElement(children: .combine)
         }
     }
 
-    /// Who wants what, and the suggestion as the one button. Or what was answered, and the
-    /// way back.
-    struct FlockWords: View {
+    extension FlockNews {
+        /// The headline without a number of its own, as it's beside one.
+        fileprivate var asker: String { undo == nil && entry?.kind == .loose ? Word.forYou : headline }
+
+        /// Whether there's a time to tell, rather than who asks.
+        fileprivate var hasTime: Bool { isOld || stuckSince != nil }
+    }
+
+    /// The thread's picture with the sign of what it wants, or that sign alone.
+    private struct FlockTile: View {
         let news: FlockNews
-        var hasSign = true
+        let side: Double
 
         var body: some View {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
-                    if news.undo == nil, let since = news.stuckSince {
-                        headline { HowLong(since: since).foregroundStyle(Shade.softWords) }
-                    } else {
-                        ViewThatFits(in: .horizontal) {
-                            headline { held.foregroundStyle(Shade.softWords) }
-                            headline { EmptyView() }
-                        }
-                    }
-                    Text(news.undo == nil ? news.what : news.next)
-                        .lineLimit(news.isOld ? 1 : 2)
-                }
-                .font(.callout)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-                FlockButton(news: news)
+            if let look = news.look {
+                LookTile(look: look, side: side, sign: .init(symbol: news.symbol, shade: news.shade))
+                    .padding(.trailing, 4)
+            } else {
+                Image(systemName: news.symbol).font(.headline).signed(in: news.shade).accessibilityHidden(true)
             }
-        }
-
-        private func headline(@ViewBuilder _ more: () -> some View) -> some View {
-            HStack(spacing: 6) {
-                if let look = news.look {
-                    LookTile(look: look, side: 24, sign: .init(symbol: news.symbol, shade: news.shade))
-                        .padding(.vertical, -2)
-                        .padding(.trailing, 3)
-                } else if hasSign {
-                    Image(systemName: news.symbol).font(.headline).signed(in: news.shade)
-                        .accessibilityHidden(true)
-                }
-                // Only what fits is taken, so this shrinks the last one alone.
-                Text(news.headline).font(.headline).minimumScaleFactor(0.8)
-                more()
-            }
-            .lineLimit(1)
-        }
-
-        @ViewBuilder private var held: some View {
-            if news.undo == nil, let held = news.held { Text(held) }
         }
     }
 
-    struct FlockButton: View {
+    private struct FlockTime: View {
         let news: FlockNews
-        /// On the watch, where the rest of the card opens the app.
-        var isSmall = false
-
-        /// From here on it takes two lines.
-        private static let short = 12
-        private static let low = 27.0
-
-        /// Whether it does something right there.
-        static func isThere(_ news: FlockNews) -> Bool {
-            news.undo != nil || news.state.card?.choice != nil
-        }
 
         var body: some View {
             Group {
-                if let undo = news.undo {
-                    Button(intent: TakeBackFromFlock(undo.answer)) {
-                        Label("Undo", systemImage: "arrow.uturn.backward")
-                            .labelStyle(.titleAndIcon)
+                if news.isOld {
+                    HStack(spacing: 4) {
+                        Image(systemName: FlockNews.clock).imageScale(.small).accessibilityHidden(true)
+                        Text(news.heard).accessibilityLabel("Last heard \(news.heard)")
                     }
-                    .buttonStyle(style(.plain, isMain: false, height: 36))
-                } else if let (choice, answer) = news.state.card?.choice {
-                    Button(intent: AnswerFromFlock(answer, saying: receipt(choice))) {
-                        HStack(spacing: 6) {
-                            Swatch(code: choice.swatch)
-                            title(choice)
+                    .fixedSize()
+                } else if let since = news.stuckSince {
+                    // iOS draws text that counts on by itself, at times in the colour for light on a
+                    // dark card. So it's only the shape, and the colour lies behind.
+                    HowLong(since: since, alignment: .trailing)
+                        .opacity(0)
+                        .overlay {
+                            Rectangle().fill(Shade.softWords)
+                                .mask { HowLong(since: since, alignment: .trailing) }
+                                .accessibilityHidden(true)
                         }
-                    }
-                    .buttonStyle(style(news.tone, isMain: true, height: isLong(choice) ? 43 : 36))
-                } else if let entry = news.entry {
-                    Link(destination: AppLink.inbox(entry)) { Text(opens(entry)) }
-                        .buttonStyle(style(news.tone, isMain: true, height: 36))
                 }
             }
-            .colours(of: news.entry?.asker.colours)
-            .frame(maxWidth: isSmall ? .infinity : 158, alignment: .trailing)
-            .fixedSize(horizontal: !isSmall, vertical: false)
-        }
-
-        /// On the watch it takes no touch that's meant for the words above it.
-        private func style(_ tone: Tone, isMain: Bool, height: Double) -> AttentionButtonStyle {
-            isSmall
-                ? AttentionButtonStyle(
-                    tone: tone, isMain: isMain, height: Self.low, fillsWidth: true, reach: Self.low)
-                : AttentionButtonStyle(
-                    tone: .plain, isMain: isMain, height: height)
-        }
-
-        private func title(_ choice: AttentionChoice) -> some View {
-            let isLong = isLong(choice) && !isSmall
-            return Text(words(choice))
-                .font(isLong ? .subheadline.weight(.semibold) : .callout.weight(.semibold))
-                .lineLimit(isLong ? 2 : 1)
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(isSmall ? 0.8 : 1)
-                .fixedSize(horizontal: false, vertical: true)
-                // Two lines have no room to grow.
-                .dynamicTypeSize(...(isLong ? DynamicTypeSize.large : .xxLarge))
-        }
-
-        private func words(_ choice: AttentionChoice) -> String {
-            (choice.short ?? choice.title).withoutColorCode
-        }
-
-        private func isLong(_ choice: AttentionChoice) -> Bool {
-            words(choice).count > Self.short
-        }
-
-        private func receipt(_ choice: AttentionChoice) -> String {
-            let label = choice.title.withoutColorCode
-            return news.entry?.kind == .question && label.count <= 18
-                ? "\(label) sent" : choice.receipt
-        }
-
-        /// What only the app can do.
-        private func opens(_ entry: Attention.Entry) -> String {
-            if news.state.card?.things != nil { return "Open" }
-            if let main = entry.mainChoice { return main.short ?? main.title }
-            return entry.kind == .question ? "Answer" : "Open"
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Shade.softWords)
         }
     }
 
-    /// What there is of everything. What the server doesn't know isn't there.
+    /// What it's about, or who is next.
+    private struct FlockQuestion: View {
+        let news: FlockNews
+
+        var body: some View {
+            Text(news.undo == nil ? news.what : news.next)
+                .font(.headline)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(news.isOld ? .softWords : Shade.words)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// What there is of everything, as large as it fits. What the server doesn't know isn't there,
+    /// and how many wait is only where that isn't the large number.
     struct FlockCounts: View {
         let news: FlockNews
 
@@ -337,7 +345,8 @@
         private var counts: [Count] {
             let state = news.state
             let known: [(String, Image, Int?, Shade?)] = [
-                ("waiting", Image(systemName: AttentionSymbol.queue), state.waiting, nil),
+                ("waiting", Image(systemName: AttentionSymbol.queue), news.number == nil ? state.waiting : nil, nil),
+                ("at work", Image(systemName: "gearshape.fill"), state.working, nil),
                 ("failing", Image(systemName: ChecksSign.failed.symbol), state.failing, ChecksSign.failed.shade),
                 ("open", Image(GitHubSign.pull), state.open, nil),
                 ("in draft", Image(GitHubSign.pullDraft), state.draft, nil),
@@ -349,12 +358,25 @@
         }
 
         var body: some View {
+            ViewThatFits(in: .horizontal) {
+                row(.callout, .footnote)
+                row(.subheadline, .caption)
+                row(.footnote, .caption2)
+                row(.footnote, .caption2).dynamicTypeSize(...DynamicTypeSize.large)
+            }
+            .frame(minHeight: 18)
+            .opacity(news.isOld ? 0.6 : 1)
+            .accessibilityElement()
+            .accessibilityLabel(counts.map { "\($0.value) \($0.id)" }.formatted(.list(type: .and)))
+        }
+
+        private func row(_ font: Font, _ sign: Font) -> some View {
             HStack(spacing: 0) {
                 ForEach(counts) { count in
-                    if count.id != counts.first?.id { Spacer(minLength: 4) }
-                    HStack(spacing: 4) {
+                    if count.id != counts.first?.id { Spacer(minLength: 7) }
+                    HStack(spacing: 3) {
                         count.image
-                            .font(.footnote.weight(.semibold))
+                            .font(sign.weight(.semibold))
                             .foregroundStyle(count.shade ?? .softWords)
                         Text(count.value, format: .number)
                             .foregroundStyle(count.shade ?? (count.value == 0 ? .softWords : .words))
@@ -363,11 +385,7 @@
                 }
                 if counts.count == 1 { Spacer(minLength: 0) }
             }
-            .font(.callout.weight(.semibold))
-            .frame(minHeight: 18)
-            .opacity(news.isOld ? 0.6 : 1)
-            .accessibilityElement()
-            .accessibilityLabel(counts.map { "\($0.value) \($0.id)" }.formatted(.list(type: .and)))
+            .font(font.weight(.semibold))
         }
     }
 
@@ -416,7 +434,7 @@
         private func answerable(namesWho: Bool, lines: Int) -> some View {
             words(
                 namesWho: namesWho || news.undo != nil, lines: lines,
-                FlockButton(news: news, isSmall: true).padding(.horizontal, 6).padding(.bottom, 6))
+                FlockButton(news: news).padding(.horizontal, 6).padding(.bottom, 6))
         }
 
         private func words(namesWho: Bool, lines: Int, _ foot: some View) -> some View {
@@ -428,7 +446,7 @@
                                 .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
                                 .padding(.trailing, 4)
                         } else {
-                            Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
+                            Image(systemName: news.sign)
                                 .signed(in: tone == .plain && !news.isOld ? news.shade : tone.words)
                                 .accessibilityHidden(true)
                         }
@@ -479,6 +497,56 @@
 
     }
 
+    /// The suggestion or Undo, on the watch. The rest of the card opens the app.
+    private struct FlockButton: View {
+        let news: FlockNews
+
+        private static let height = 27.0
+
+        /// Whether it does something right there.
+        static func isThere(_ news: FlockNews) -> Bool {
+            news.undo != nil || news.state.card?.choice != nil
+        }
+
+        var body: some View {
+            Group {
+                if let undo = news.undo {
+                    Button(intent: TakeBackFromFlock(undo.answer)) {
+                        Label("Undo", systemImage: "arrow.uturn.backward")
+                            .labelStyle(.titleAndIcon)
+                    }
+                    .buttonStyle(style(.plain, isMain: false))
+                } else if let (choice, answer) = news.state.card?.choice {
+                    Button(intent: AnswerFromFlock(answer, saying: receipt(choice))) {
+                        HStack(spacing: 6) {
+                            Swatch(code: choice.swatch)
+                            Text((choice.short ?? choice.title).withoutColorCode)
+                                .font(.callout.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .buttonStyle(style(news.tone, isMain: true))
+                }
+            }
+            .colours(of: news.entry?.asker.colours)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+
+        /// It takes no touch that's meant for the words above it.
+        private func style(_ tone: Tone, isMain: Bool) -> AttentionButtonStyle {
+            AttentionButtonStyle(
+                tone: tone, isMain: isMain, height: Self.height, fillsWidth: true, reach: Self.height)
+        }
+
+        private func receipt(_ choice: AttentionChoice) -> String {
+            let label = choice.title.withoutColorCode
+            return news.entry?.kind == .question && label.count <= 18
+                ? "\(label) sent" : choice.receipt
+        }
+    }
+
     // MARK: - Dynamic Island
 
     extension EnvironmentValues {
@@ -513,7 +581,7 @@
         let news: FlockNews
 
         var body: some View {
-            Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
+            Image(systemName: news.sign)
                 .font(.system(size: 19, weight: .semibold))
                 .signed(in: news.isOld ? .softWords : news.shade)
                 .environment(\.colorScheme, .dark)
@@ -559,22 +627,50 @@
         }
     }
 
-    /// Held open, how many work is beside the camera, and all else below.
-    struct IslandWork: View {
+    /// Held open, how many wait is left of the camera, or the sign that none does.
+    struct IslandNumber: View {
         let news: FlockNews
 
         var body: some View {
-            HStack(spacing: 5) {
-                Circle().frame(width: 7, height: 7)
-                Text(news.state.working, format: .number).font(.callout.bold()).monospacedDigit()
+            if let number = news.number {
+                // There's no room above it here.
+                HStack(spacing: 5) {
+                    Image(systemName: AttentionSymbol.queue).font(.footnote.weight(.semibold))
+                    Text(number, format: .number).font(.title.weight(.semibold)).monospacedDigit()
+                }
+                .dynamicTypeSize(...DynamicTypeSize.large)
+                .fixedSize()
+                .foregroundStyle(news.numberShade.dark)
+                .accessibilityElement()
+                .accessibilityLabel(Word.waiting(number))
+            } else {
+                IslandSymbol(news: news)
+            }
+        }
+    }
+
+    /// Right of the camera, who asks, or for how long it stands still.
+    struct IslandAsker: View {
+        let news: FlockNews
+
+        var body: some View {
+            HStack(spacing: 6) {
+                if news.hasTime {
+                    FlockTime(news: news)
+                } else if news.undo == nil, news.entry != nil {
+                    Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Shade.softWords).lineLimit(1)
+                }
+                if news.undo == nil, news.entry != nil { FlockTile(news: news, side: 24) }
             }
             .dynamicTypeSize(...DynamicTypeSize.large)
-            .fixedSize()
-            .foregroundStyle(
-                news.isOld || news.state.working == 0 ? Shade.softWords.dark : Shade.going.dark)
-            .accessibilityElement()
-            .accessibilityLabel(news.work)
+            .environment(\.colorScheme, .dark)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(news.headline)
+            .accessibilityHidden(news.entry == nil || news.undo != nil)
         }
+
+        /// The sign says what it wants.
+        private var name: String { news.state.card?.things == nil ? news.entry?.name ?? "" : Word.forYou }
     }
 
     /// Beside another app's: the count under its sign, or the sign of the only one, or
@@ -607,10 +703,9 @@
         }
     }
 
-    /// Held open: the words and the counts, and the water at the foot of the island.
+    /// Held open: what it's about, the counts, and the water at the foot of the island.
     struct IslandCard: View {
         let news: FlockNews
-        @Environment(\.dynamicTypeSize) private var typeSize
 
         /// What iOS leaves free around the rest.
         static let margin = 24.0
@@ -619,30 +714,24 @@
             let layers = news.state.layers
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    if news.isOld {
-                        Text(news.heard).font(.subheadline).foregroundStyle(Shade.softWords)
+                    if let undo = news.undo {
+                        Text(undo.text).font(.subheadline.weight(.semibold)).foregroundStyle(Shade.softWords).lineLimit(1)
                     }
                     if news.hasCard {
-                        FlockWords(news: news, hasSign: false)
-                    } else if !news.isOld {
-                        Text(news.headline).font(.headline)
+                        FlockQuestion(news: news)
+                    } else {
+                        Text(news.isOld ? news.heard : news.headline).font(.headline).lineLimit(1)
+                            .foregroundStyle(news.isOld ? .softWords : Shade.words)
                     }
-                    FlockCounts(news: news).padding(.top, 5)
+                    FlockCounts(news: news).padding(.top, 6)
                 }
                 .padding(.horizontal, Self.margin)
                 .padding(.bottom, layers == nil ? 16 : 6)
-                if let layers {
-                    FlockWater(news: news, layers: layers, tint: .dark).frame(height: height)
-                }
+                if let layers { FlockWater(news: news, layers: layers, tint: .dark).frame(height: 28) }
             }
             .foregroundStyle(Shade.words)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .environment(\.colorScheme, .dark)
-        }
-
-        private var height: Double {
-            if !news.hasCard { return 46 }
-            return typeSize > .large || news.isOld ? 18 : 30
         }
     }
 #endif

@@ -748,12 +748,19 @@ their strength.
 
 ### The Live Activity
 
-On the Lock Screen, the week's water goes from edge to edge below what waits and the counts. The
-Dynamic Island has it as its sign, and at its foot when it's held open. The button answers right
-there; for five seconds nothing is sent and Undo takes it back, then the next one comes. What
-takes more than a tap opens the app. The watch's Smart Stack and CarPlay show the card alone,
-with the same button. A tap beside it opens the watch app with that card in front, which is what
-`WKSupportsLiveActivityLaunchAttributeTypes` in its Info.plist is for.
+On the Lock Screen, how many wait stands first, as large as a score, and beside it who asks and
+what. Below are the counts, with the gear for how many are at work, and the week's water from edge
+to edge. With nothing for you there's a tick instead, and the card is lower. Nothing there is a
+button, as Apple advises: a tap anywhere opens what waits in the app. The Dynamic Island has the
+water as its sign. Held open it has the number left of the camera, who asks right of it, and the
+rest below. In StandBy, where iOS shows all of it twice as large, the number grows once more, to be
+read from across the room. With the screen always on, the water steps back.
+
+The watch's Smart Stack and CarPlay show the first card alone, with a button. It answers right
+there; for five seconds nothing is sent and Undo takes it back, then the next one comes.
+Meanwhile the Lock Screen says what was sent and who is next. A tap beside the button opens the
+watch app with that card in front, which is what `WKSupportsLiveActivityLaunchAttributeTypes` in
+its Info.plist is for.
 
 The app starts it when it opens and something is going on, renews it each time it opens,
 as iOS ends one after eight hours, and ends it when it's switched off in the sliders' menu
@@ -765,7 +772,8 @@ as that's all Apple passes on. It holds only facts; words, colours and choices c
 `Sources/Attention`, and `Widgets/FlockActivityViews.swift` shows it. An app that doesn't know
 the water yet finds its `lines` in what `push/` sends, and one that hears of no water leaves it
 out. iOS keeps these views as an archive and draws nothing at all if it doesn't like one part, so
-look at them in the Simulator too, not only at the pictures the tests take.
+look at them in the Simulator too, not only at the pictures the tests take. It also draws text that
+counts on by itself, and may take the colour of the wrong appearance for it (`FlockTime`).
 
 ### While the app is closed
 
