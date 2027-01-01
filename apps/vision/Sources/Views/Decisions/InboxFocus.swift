@@ -316,8 +316,19 @@ final class InboxFocus {
         } else if case .card(let itemID) = entry.source {
             let item = DecisionInbox.Card.Item(id: itemID, kind: .loose, text: entry.text, state: .done)
             Task {
-                if await !board.desk.takeOff(entry) {
-                    guard await board.decide(.act(.reopen, on: item, of: entry.threadID)) else { return }
+                switch await board.desk.takeOff(entry) {
+                case .off: break
+                case .stands: return
+                case .again:
+                    ticks.removeAll { $0.id == entry.id }
+                    return tick(entry, on: board)
+                case .isOut:
+                    guard await board.decide(.act(.reopen, on: item, of: entry.threadID)) else {
+                        if let reason = board.cardCalls.failures[entry.threadID] {
+                            board.desk.putBack(entry, because: reason)
+                        }
+                        return
+                    }
                     board.desk.reopened(entry.id)
                 }
                 ticks.removeAll { $0.id == entry.id }

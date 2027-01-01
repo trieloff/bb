@@ -107,6 +107,18 @@ struct CardCallsTests {
         #expect(await first.value && calls.deciding(in: "t") == nil)
     }
 
+    /// It shows as open while the server is asked to reopen it, and as done if that fails.
+    @Test func isTickedAgainIfItCouldNotBeReopened() async {
+        server.refusals = ["This card is gone."]
+        let ticks = [card.entry(for: card.items[0])]
+        let undone = act(.reopen, 0)
+        #expect(await soon { card.after(calls.underWay(in: "t"), ticks: ticks).items[0].state == .open && server.asked.count == 1 })
+        server.isHeld = false
+        #expect(await !undone.value)
+        #expect(card.after(calls.underWay(in: "t"), ticks: ticks).items[0].state == .done)
+        #expect(calls.failures["t"] == "This card is gone.")
+    }
+
     @Test func takesTicksFromTheInboxForItsOwnThingsOnly() {
         var entry = card.entry(for: card.items[0])
         #expect(card.after([], ticks: [entry]).items.map(\.state) == [.done, .open])
