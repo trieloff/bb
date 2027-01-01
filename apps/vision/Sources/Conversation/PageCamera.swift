@@ -18,6 +18,17 @@ final class PageCamera {
         let isVideo: Bool
     }
 
+    /// What became of a try.
+    enum Outcome<Shot: Sendable>: Sendable {
+        case shot(Shot)
+        /// The page itself has nothing to show, or shows it to nobody it doesn't know.
+        case nothing
+        /// It couldn't be seen in time, which says nothing about it.
+        case missed
+        /// The app was out of view, where no page is drawn.
+        case hidden
+    }
+
     #if DEBUG
         /// What stands in for all other servers in the UI tests.
         static var standIn: URL?
@@ -29,19 +40,32 @@ final class PageCamera {
     /// As wide as X makes one at most, and high enough for a tall photo below its words.
     private static let postSize = CGSize(width: 550, height: 1200)
 
+    private let window: () -> UIWindow?
     private var last: Task<Void, Never>?
 
-    func shoot(_ url: URL, width: Double) async -> Shot? {
+    init(window: @escaping () -> UIWindow? = { PageCamera.openWindow }) { self.window = window }
+
+    func shoot(_ url: URL, width: Double) async -> Outcome<Shot> {
         await inTurn { await self.take(url, width: width) }
     }
 
     /// The photo of a post on X, from the page X has for showing it elsewhere.
-    func shootPost(_ url: URL) async -> PostShot? {
+    func shootPost(_ url: URL) async -> Outcome<PostShot> {
         await inTurn {
-            let isDark = Self.window?.traitCollection.userInterfaceStyle == .dark
-            guard let page = Self.embed(of: url, isDark: isDark) else { return nil }
-            return await self.open(page, size: Self.postSize) { await Self.postShot(of: $0) }
+            let isDark = self.window()?.traitCollection.userInterfaceStyle == .dark
+            guard let page = Self.embed(of: url, isDark: isDark) else { return .nothing }
+            return await self.open(page, size: Self.postSize) { view in
+                await Self.postShot(of: view).map(Outcome.shot) ?? .missed
+            }
         }
+    }
+
+    /// Waits until there's a window to draw a page in.
+    func comesIntoView() async {
+        // It listens before it looks.
+        var scenes = NotificationCenter.default.notifications(named: UIScene.didActivateNotification)
+            .map { _ in }.makeAsyncIterator()
+        while window() == nil, !Task.isCancelled { await scenes.next() }
     }
 
     nonisolated static func embed(of url: URL, isDark: Bool = false) -> URL? {
@@ -51,11 +75,13 @@ final class PageCamera {
         return URL(string: "\(page)?id=\(id)&dnt=true&hideThread=true&theme=\(theme)")
     }
 
-    private func inTurn<Result: Sendable>(_ work: @escaping @MainActor () async -> Result?) async -> Result? {
+    private func inTurn<Result: Sendable>(
+        _ work: @escaping @MainActor () async -> Outcome<Result>
+    ) async -> Outcome<Result> {
         let before = last
-        let task = Task { () -> Result? in
+        let task = Task { () -> Outcome<Result> in
             await before?.value
-            return Task.isCancelled ? nil : await work()
+            return Task.isCancelled ? .missed : await work()
         }
         last = Task { _ = await task.value }
         return await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
@@ -69,13 +95,17 @@ final class PageCamera {
         return !names.contains { $0.contains(isOnce) }
     }
 
-    private static var window: UIWindow? {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }?.keyWindow
+    private static var openWindow: UIWindow? {
+        let scene = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        return scene.flatMap { $0.keyWindow ?? $0.windows.first }
     }
 
-    private func open<Result>(_ url: URL, size: CGSize, _ look: (WKWebView) async -> Result?) async -> Result? {
-        guard let window = Self.window else { return nil }
+    private func open<Result: Sendable>(
+        _ url: URL, size: CGSize, _ look: (WKWebView) async -> Outcome<Result>
+    ) async -> Outcome<Result> {
+        guard let window = window() else { return .hidden }
+        let absence = Absence()
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.allowsInlineMediaPlayback = true
@@ -95,16 +125,27 @@ final class PageCamera {
         }
         let visit = Visit()
         view.navigationDelegate = visit
-        guard await visit.go(to: url, in: view, atMost: Self.limit) else { return nil }
-        return await look(view)
+        let outcome: Outcome<Result> =
+            switch await visit.go(to: url, in: view, atMost: Self.limit) {
+            case .there: await look(view)
+            case .refused: .nothing
+            case .failed: .missed
+            }
+        if case .shot = outcome { return outcome }
+        if absence.isOne || self.window() == nil { return .hidden }
+        return visit.hasDied ? .missed : outcome
     }
 
-    private func take(_ url: URL, width: Double) async -> Shot? {
+    private func take(_ url: URL, width: Double) async -> Outcome<Shot> {
         await open(url, size: Self.size) { view in
-            guard await Self.isWorthShowing(view),
-                let image = await Self.image(of: view, width: width), !Self.isBlank(image)
-            else { return nil }
-            return Shot(image: image, title: view.title.flatMap { $0.isEmpty ? nil : $0 })
+            switch await Self.isWorthShowing(view) {
+            case nil: return .missed
+            case false?: return .nothing
+            case true?: break
+            }
+            guard let image = await Self.image(of: view, width: width) else { return .missed }
+            guard !Self.isBlank(image) else { return .nothing }
+            return .shot(Shot(image: image, title: view.title.flatMap { $0.isEmpty ? nil : $0 }))
         }
     }
 
@@ -174,7 +215,8 @@ final class PageCamera {
         return nil
     }
 
-    /// What there is to see of a page right now.
+    /// What there is to see of a page right now. Looking takes away a banner that asks for consent,
+    /// without an answer to it, if the page can be read behind it.
     struct Look: Decodable, Equatable, Sendable {
         /// Whether something in view is still on its way.
         let isLoading: Bool
@@ -210,14 +252,14 @@ final class PageCamera {
     static func look(at view: WKWebView) async -> Look? { await ask(pageScript, view, Look.self) }
 
     /// Waits until nothing on it changes any more. No picture is better than one of a page
-    /// that's still coming, or that shows a wall.
-    static func isWorthShowing(_ view: WKWebView, atMost limit: Duration = .seconds(8)) async -> Bool {
+    /// that's still coming, or that shows a wall. Nil if that can't be told in time.
+    static func isWorthShowing(_ view: WKWebView, atMost limit: Duration = .seconds(8)) async -> Bool? {
         let end = ContinuousClock.now + limit
         var last: Look?
         var same = 0
         while .now < end {
             try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled else { return false }
+            guard !Task.isCancelled else { return nil }
             let look = await look(at: view)
             same = look != nil && look == last ? same + 1 : 0
             last = look
@@ -226,6 +268,7 @@ final class PageCamera {
             // One that's still empty may fill up. A wall stays.
             if look.isWall, !look.isLoading, same >= 5 { return false }
         }
+        guard let last, !last.isLoading, !last.isGood else { return nil }
         return false
     }
 
@@ -243,19 +286,43 @@ final class PageCamera {
     }
 }
 
+/// Whether a window went out of view since.
+@MainActor
+private final class Absence: NSObject {
+    private(set) var isOne = false
+
+    override init() {
+        super.init()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(begin), name: UIScene.didEnterBackgroundNotification, object: nil)
+    }
+
+    @objc private func begin() { isOne = true }
+}
+
 /// One page on its way.
 @MainActor
 private final class Visit: NSObject, WKNavigationDelegate {
-    private var whenOver: CheckedContinuation<Bool, Never>?
-    private var isThere = false
+    enum Arrival {
+        case there
+        /// It's no page, or not for everyone.
+        case refused
+        /// Nobody could tell.
+        case failed
+    }
 
-    func go(to url: URL, in view: WKWebView, atMost limit: Duration) async -> Bool {
+    private var whenOver: CheckedContinuation<Arrival, Never>?
+    private var isThere = false
+    /// Whether its process ended, at any time.
+    private(set) var hasDied = false
+
+    func go(to url: URL, in view: WKWebView, atMost limit: Duration) async -> Arrival {
         var request = URLRequest(url: address(of: url))
         request.allowsConstrainedNetworkAccess = false
         let end = Task {
             try await Task.sleep(for: limit)
             // A page may go on loading for ever.
-            finish(isThere)
+            finish(isThere ? .there : .failed)
         }
         defer { end.cancel() }
         return await withCheckedContinuation {
@@ -264,8 +331,8 @@ private final class Visit: NSObject, WKNavigationDelegate {
         }
     }
 
-    private func finish(_ isGood: Bool) {
-        whenOver?.resume(returning: isGood)
+    private func finish(_ arrival: Arrival) {
+        whenOver?.resume(returning: arrival)
         whenOver = nil
     }
 
@@ -290,7 +357,7 @@ private final class Visit: NSObject, WKNavigationDelegate {
     func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let frame = action.targetFrame, !action.shouldPerformDownload else { return .cancel }
         if !frame.isMainFrame || mayGo(to: action.request.url) { return .allow }
-        if !isThere { finish(false) }
+        if !isThere { finish(.refused) }
         return .cancel
     }
 
@@ -301,13 +368,13 @@ private final class Visit: NSObject, WKNavigationDelegate {
         let status = (response.response as? HTTPURLResponse)?.statusCode ?? 0
         let isPage = ["text/html", "application/xhtml+xml"].contains(response.response.mimeType)
         if isPage, (200..<300).contains(status) { return .allow }
-        finish(false)
+        finish([408, 425, 429].contains(status) || status >= 500 ? .failed : .refused)
         return .cancel
     }
 
     func webView(_ view: WKWebView, didCommit navigation: WKNavigation!) { isThere = true }
 
-    func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) { finish(true) }
+    func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) { finish(.there) }
 
     func webView(_ view: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
         fail(error)
@@ -321,8 +388,11 @@ private final class Visit: NSObject, WKNavigationDelegate {
 
     /// One that leads on to another gives up the first.
     private func fail(_ error: any Error) {
-        if (error as? URLError)?.code != .cancelled { finish(false) }
+        if (error as? URLError)?.code != .cancelled { finish(.failed) }
     }
 
-    func webViewWebContentProcessDidTerminate(_ view: WKWebView) { finish(false) }
+    func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+        hasDied = true
+        finish(.failed)
+    }
 }

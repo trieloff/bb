@@ -2,6 +2,16 @@ import Foundation
 import Observation
 import UIKit
 
+/// Who takes the pictures, for tests to stand in.
+@MainActor
+protocol TakesPagePictures {
+    func shoot(_ url: URL, width: Double) async -> PageCamera.Outcome<PageCamera.Shot>
+    func shootPost(_ url: URL) async -> PageCamera.Outcome<PageCamera.PostShot>
+    func comesIntoView() async
+}
+
+extension PageCamera: TakesPagePictures {}
+
 /// What bb's Unfurl plugin knows of the links in messages, for as long as the app
 /// has the server. Without the plugin there's nothing, and links are only links.
 @MainActor
@@ -84,15 +94,24 @@ final class LinkPreviews {
     private(set) var states: [URL: PullState] = [:]
     /// Pages there's no picture of.
     private(set) var blanks: Set<URL> = []
+    /// When those of them were tried that say nothing for good.
+    @ObservationIgnored private var missed: [URL: Date] = [:]
     @ObservationIgnored private var askedWishes: Date?
     @ObservationIgnored private var asked: [URL: Date] = [:]
     @ObservationIgnored private var videos: Set<URL> = []
-    @ObservationIgnored private var going: [URL: Task<Void, Never>] = [:]
+    @ObservationIgnored private var going: [URL: Task<Bool, Never>] = [:]
     @ObservationIgnored private var askedState: [URL: Date] = [:]
     @ObservationIgnored private var titles: [URL: String] = [:]
     @ObservationIgnored private var signs: [URL: Task<UIImage?, Never>] = [:]
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
-    @ObservationIgnored private let camera = PageCamera()
+    @ObservationIgnored private let camera: any TakesPagePictures
+    /// Tests set it.
+    @ObservationIgnored var now: () -> Date = { .now }
+
+    /// How long a page that couldn't be seen is left alone.
+    private static let patience = 300.0
+
+    init(camera: any TakesPagePictures = PageCamera()) { self.camera = camera }
 
     /// Learns whether there is such a plugin, before the first message shows.
     func prepare(_ session: ServerSession) async {
@@ -137,34 +156,51 @@ final class LinkPreviews {
         return asked.timeIntervalSinceNow < -after
     }
 
+    /// With the app out of view it goes on once that's back, if the card still shows.
     func load(_ url: URL, _ session: ServerSession) async {
-        guard answers[url] == nil || isOld(url) else { return }
-        let task = going[url] ?? Task {
-            struct Input: Encodable { let url: String }
-            struct Result: Decodable {
-                let preview: Preview?
-                let reason: String?
+        while answers[url] == nil || isOld(url) {
+            let task = going[url] ?? Task {
+                let isHidden = await ask(about: url, session)
+                going[url] = nil
+                return isHidden
             }
-            let input = Input(url: url.absoluteString)
-            // One that can't be reached is asked for again another time.
-            if let result = try? await Self.call("unfurl", input, Result.self, session) {
-                var preview = result.preview
-                if answers[url] == nil, let reason = result.reason, Self.isWorthATry(reason) {
-                    preview = await look(at: url)
-                }
-                if preview == nil, let pull = PullRequestLink(url) { preview = await known(pull, session) }
-                asked[url] = .now
-                // One that showed doesn't go again.
-                if let preview, answers[url] != .preview(preview) {
-                    answers[url] = .preview(preview)
-                } else if answers[url] == nil {
-                    answers[url] = Answer.none
-                }
-            }
-            going[url] = nil
+            going[url] = task
+            guard await task.value else { return }
+            await camera.comesIntoView()
+            if Task.isCancelled { return }
         }
-        going[url] = task
-        await task.value
+    }
+
+    /// Answers whether the app was out of view for it.
+    private func ask(about url: URL, _ session: ServerSession) async -> Bool {
+        struct Input: Encodable { let url: String }
+        struct Result: Decodable {
+            let preview: Preview?
+            let reason: String?
+        }
+        let input = Input(url: url.absoluteString)
+        // One that can't be reached is asked for again another time.
+        guard let result = try? await Self.call("unfurl", input, Result.self, session) else { return false }
+        var preview = result.preview
+        if answers[url] == nil, let reason = result.reason, Self.isWorthATry(reason) {
+            switch await shot(ofPage: url) {
+            case .shot(let shot):
+                let host = url.host()?.replacing(/^www\./, with: "") ?? ""
+                preview = Preview(domain: host, title: shot.title ?? host, kind: "page")
+            case .nothing: break
+            case .missed: return false
+            case .hidden: return true
+            }
+        }
+        if preview == nil, let pull = PullRequestLink(url) { preview = await known(pull, session) }
+        asked[url] = .now
+        // One that showed doesn't go again.
+        if let preview, answers[url] != .preview(preview) {
+            answers[url] = .preview(preview)
+        } else if answers[url] == nil {
+            answers[url] = Answer.none
+        }
+        return false
     }
 
     /// Whether a page may show to a browser what it doesn't tell the plugin.
@@ -182,18 +218,12 @@ final class LinkPreviews {
 
     /// Whether its picture is one of the page itself, taken here.
     func isPictured(_ preview: Preview, _ url: URL) -> Bool {
-        preview.isPage && !blanks.contains(url) && !Self.isBetterRead(url) && PageCamera.mayOpen(url)
+        preview.isPage && !isBlank(url) && !Self.isBetterRead(url) && PageCamera.mayOpen(url)
     }
 
     /// Whether it's a post whose photo the plugin only knows of. X shows it to this device.
     func hasPhoto(_ preview: Preview, _ url: URL) -> Bool {
-        preview.post?.media != nil && preview.image == nil && !blanks.contains(url) && PageCamera.embed(of: url) != nil
-    }
-
-    private func look(at url: URL) async -> Preview? {
-        guard await picture(ofPage: url) != nil else { return nil }
-        let host = url.host()?.replacing(/^www\./, with: "") ?? ""
-        return Preview(domain: host, title: titles[url] ?? host, kind: "page")
+        preview.post?.media != nil && preview.image == nil && !isBlank(url) && PageCamera.embed(of: url) != nil
     }
 
     /// Of one that isn't public, bb itself may still know how it stands.
@@ -202,20 +232,59 @@ final class LinkPreviews {
         return states[pull.url] == nil ? nil : Preview(domain: "github.com", title: pull.name, kind: nil)
     }
 
-    /// Of the page itself, as this device sees it.
-    func picture(ofPage url: URL) async -> UIImage? {
-        let key = "page \(url.absoluteString)" as NSString
-        if let image = images.object(forKey: key) { return image }
-        guard !blanks.contains(url) else { return nil }
-        guard PageCamera.mayOpen(url), !Self.isBetterRead(url),
-            let shot = await camera.shoot(url, width: LinkCard.widest)
-        else {
-            if !Task.isCancelled { blanks.insert(url) }
-            return nil
+    /// Whether there's none of it, and it's too early to try again.
+    private func isBlank(_ url: URL) -> Bool {
+        blanks.contains(url) && missed[url].map { now().timeIntervalSince($0) > Self.patience } != true
+    }
+
+    /// Takes one unless it's known that there's none, and notes what the page said.
+    private func take<Shot>(
+        _ url: URL, _ shoot: () async -> PageCamera.Outcome<Shot>
+    ) async -> PageCamera.Outcome<Shot> {
+        if isBlank(url) { return missed[url] == nil ? .nothing : .missed }
+        let outcome = await shoot()
+        switch outcome {
+        case .shot:
+            missed[url] = nil
+            if blanks.contains(url) { blanks.remove(url) }
+        case .nothing where !Task.isCancelled:
+            missed[url] = nil
+            blanks.insert(url)
+        case .missed where !Task.isCancelled:
+            missed[url] = now()
+            blanks.insert(url)
+        case .nothing, .missed, .hidden: break
         }
-        titles[url] = shot.title
-        images.setObject(shot.image, forKey: key)
-        return shot.image
+        return outcome
+    }
+
+    /// Tries again once the app is back in view, for as long as somebody waits for it.
+    private func shown<Shot>(_ take: () async -> PageCamera.Outcome<Shot>) async -> Shot? {
+        while !Task.isCancelled {
+            switch await take() {
+            case .shot(let shot): return shot
+            case .nothing, .missed: return nil
+            case .hidden: await camera.comesIntoView()
+            }
+        }
+        return nil
+    }
+
+    /// Of the page itself, as this device sees it.
+    func picture(ofPage url: URL) async -> UIImage? { await shown { await shot(ofPage: url) }?.image }
+
+    private func shot(ofPage url: URL) async -> PageCamera.Outcome<PageCamera.Shot> {
+        let key = "page \(url.absoluteString)" as NSString
+        if let image = images.object(forKey: key) { return .shot(.init(image: image, title: titles[url])) }
+        return await take(url) {
+            guard PageCamera.mayOpen(url), !Self.isBetterRead(url) else { return .nothing }
+            let outcome = await camera.shoot(url, width: LinkCard.widest)
+            if case .shot(let shot) = outcome {
+                titles[url] = shot.title
+                images.setObject(shot.image, forKey: key)
+            }
+            return outcome
+        }
     }
 
     func pictures(ofPost url: URL) async -> PageCamera.PostShot? {
@@ -223,11 +292,7 @@ final class LinkPreviews {
         if let image = images.object(forKey: photo) {
             return .init(photo: image, face: images.object(forKey: face), isVideo: videos.contains(url))
         }
-        guard !blanks.contains(url) else { return nil }
-        guard let shot = await camera.shootPost(url) else {
-            if !Task.isCancelled { blanks.insert(url) }
-            return nil
-        }
+        guard let shot = await shown({ await take(url) { await camera.shootPost(url) } }) else { return nil }
         images.setObject(shot.photo, forKey: photo)
         if shot.isVideo { videos.insert(url) }
         if let image = shot.face { images.setObject(image, forKey: face) }

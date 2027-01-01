@@ -28,6 +28,8 @@ struct LinkFace: View {
     @State private var isHeld = false
 
     static let pictureShare = 0.52
+    /// Of a site's icon where there's no picture.
+    private static let iconSide = 48.0
 
     private var previews: LinkPreviews { conversation.session.links }
     private var preview: LinkPreviews.Preview? { previews.preview(of: url) }
@@ -60,7 +62,7 @@ struct LinkFace: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .task(id: preview) {
             guard let preview else { return }
-            async let sign = preview.github == nil ? image(preview.favicon, fitting: 32 * displayScale) : nil
+            async let sign = preview.github == nil ? image(preview.favicon, fitting: Self.iconSide * displayScale) : nil
             async let face = image(preview.avatar, fitting: 34 * displayScale)
             if hasPicture { isHeld = true }
             async let shown = pictures(of: preview, fitting: side * displayScale)
@@ -88,19 +90,33 @@ struct LinkFace: View {
     }
 
     private var image: some View {
-        Rectangle().fill(.fill.tertiary)
+        let isBlank = picture == nil && previews.blanks.contains(url)
+        return Rectangle().fill(.fill.tertiary)
+            .opacity(isBlank ? 0 : 1)
             .overlay(alignment: preview?.isPage == true ? .top : .center) {
                 if let picture { Image(uiImage: picture).resizable().scaledToFill() }
             }
             .overlay {
-                if previews.blanks.contains(url) {
-                    Image(systemName: "globe").font(.largeTitle).fontWeight(.light).foregroundStyle(.tertiary)
-                }
+                if isBlank { siteSign.transition(.opacity) }
             }
+            .animation(.swap, value: isBlank)
             .lightbox(picture, from: preview?.isPage == true ? .top : .center)
             .environment(\.boxCorners, .init(topLeading: GalleryCard.corner, topTrailing: GalleryCard.corner))
             .frame(height: height * Self.pictureShare)
             .clipped()
+    }
+
+    /// A page nobody sees without signing in is still one of its site.
+    @ViewBuilder private var siteSign: some View {
+        if let sign {
+            // Small ones would be a blur.
+            let side = min(max(sign.size.width * sign.scale / displayScale, Self.iconSide * 0.6), Self.iconSide)
+            Image(uiImage: sign).resizable().interpolation(.high).scaledToFit()
+                .frame(width: side, height: side)
+                .clipShape(.rect(cornerRadius: side * 0.22))
+        } else {
+            Image(systemName: "globe").font(.largeTitle).fontWeight(.light).foregroundStyle(.tertiary)
+        }
     }
 
     private var words: some View {
