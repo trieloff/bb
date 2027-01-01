@@ -664,7 +664,8 @@
 
         var body: some View {
             HStack(spacing: 6) {
-                if news.hasTime {
+                // With nothing waiting, it's below, in place of the question.
+                if news.hasTime, news.hasCard {
                     FlockTime(news: news)
                 } else if news.undo == nil, news.entry != nil {
                     Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Shade.softWords).lineLimit(1)
