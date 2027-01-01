@@ -9,6 +9,8 @@
         let shell: WebShell
         let search: SearchState
         @State private var width = 0.0
+        /// Whether the bar is the window's own, and not in the thread's column below that.
+        @State private var hasBarInTitle = true
 
         var body: some View {
             NavigationSplitView(columnVisibility: visibility) {
@@ -30,6 +32,8 @@
         private static let roomy = 1000.0
         /// What the toolbar has besides the title.
         private static let buttons = 600.0
+        /// The title of a window is no higher.
+        private static let titleHeight = 60.0
 
         private var visibility: Binding<NavigationSplitViewVisibility> {
             Binding {
@@ -52,6 +56,9 @@
                         NoThread().modifier(TalkBelow(shell: shell)).modifier(ClearOfInspector())
                             .navigationTitle(places.tab.title)
                     }
+                }
+                .onGeometryChange(for: Bool.self) { $0.safeAreaInsets.top < Self.titleHeight } action: {
+                    hasBarInTitle = $0
                 }
                 .showsOnlyBarButtons()
                 .toolbar { controls }
@@ -79,7 +86,9 @@
             // The system has its own title before all buttons but the sidebar's, and would
             // put these on the other side of the window.
             ToolbarItem(placement: .topBarLeading) {
-                WindowTitle(shell: shell).frame(maxWidth: max(200, width - Self.buttons), alignment: .leading)
+                // Where there's too little room for all, the system leaves out the sidebar's button.
+                WindowTitle(shell: shell)
+                    .frame(maxWidth: hasBarInTitle ? max(200, width - Self.buttons) : 80, alignment: .leading)
             }
             .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell) }
@@ -122,6 +131,7 @@
         func body(content: Content) -> some View {
             let hasInspector = places.hasInspector(in: tab)
             content
+                .background { FillsWindow() }
                 .environment(\.inspectorRoom, hasInspector ? room : nil)
                 .inspector(isPresented: .constant(hasInspector)) {
                     Group {
