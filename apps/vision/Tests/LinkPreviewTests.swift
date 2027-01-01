@@ -234,6 +234,29 @@ struct PostShotTests {
 struct PageLookTests {
     nonisolated private static let words = "<h1>Contrast, measured</h1><p>All 38 pages in both themes, and how they compare.</p>"
 
+    nonisolated private static func banner(_ place: String, _ text: String) -> String {
+        "<div class='banner' style='position: fixed; background: white; \(place)'>\(text)</div>"
+    }
+
+    /// Small or over all of it, also where the page is dimmed, blurred and held still meanwhile.
+    @Test(arguments: [
+        words + banner("bottom: 0; left: 0; right: 0; height: 160px", "We use cookies <button>OK</button>"),
+        words + banner("inset: 0", "We use cookies <button>OK</button>"),
+        "<style>body { position: fixed; overflow: hidden } main { filter: blur(4px) }</style><main>\(words)</main>"
+            + "<div style='position: fixed; inset: 0; background: #0008'>"
+            + banner("inset: 100px 20px", "We value your privacy") + "</div>",
+    ])
+    func looksBehindABannerForConsent(html: String) async throws {
+        let page = try await ScriptedPage(html + "<script>document.onclick = () => { document.title = 'Clicked' }</script>")
+        let first = try #require(await PageCamera.look(at: page.webView))
+        #expect(first.isGood, "\(first)")
+        #expect(await PageCamera.look(at: page.webView) == first, "It doesn't settle")
+        #expect(try await page.run("result = document.querySelector('.banner').checkVisibility()") == "false")
+        let blur = "const main = document.querySelector('main'); result = main ? getComputedStyle(main).filter : 'none'"
+        #expect(try await page.run(blur) == "none")
+        #expect(page.webView.title != "Clicked")
+    }
+
     private func look(_ html: String) async throws -> PageCamera.Look {
         let page = try await ScriptedPage(html)
         let look = await PageCamera.look(at: page.webView)
@@ -252,11 +275,125 @@ struct PageLookTests {
 
     @Test(arguments: [
         words + "<input type='password'>",
-        words + "<div style='position: fixed; bottom: 0; left: 0; right: 0; height: 160px'>We use cookies</div>",
+        banner("inset: 0", "We use cookies"),
+        words + banner("inset: 0", "Sign in to go on. By that you accept our privacy policy."),
+        words + banner("bottom: 0; left: 0; right: 0; height: 160px", "Cookies <input type='email'>"),
         "<h1>Just a moment…</h1><p>Checking your browser before you go on to the page you want.</p>",
         "<h1>Sign in</h1><p>To see this page, sign in with the account you have at Example.</p>",
     ])
     func refusesWalls(html: String) async throws {
         #expect(try await look(html).isWall)
+    }
+}
+
+/// Knows nothing of a page, for the camera to have a look.
+private final class NoPreviewStub: URLProtocol, @unchecked Sendable {
+    static let host = "previews.example.test"
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(#"{"ok":true,"result":{"preview":null,"reason":"no-metadata"}}"#.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+/// What's kept of a try to take a picture, and what's tried again.
+@MainActor
+struct PictureTriesTests {
+    private final class Camera: TakesPagePictures {
+        var outcomes: [PageCamera.Outcome<PageCamera.Shot>]
+        private(set) var tries = 0
+        private(set) var waits = 0
+        /// Whether the app comes back.
+        var returns = true
+
+        init(_ outcomes: PageCamera.Outcome<PageCamera.Shot>...) { self.outcomes = outcomes }
+
+        func shoot(_ url: URL, width: Double) async -> PageCamera.Outcome<PageCamera.Shot> {
+            tries += 1
+            return outcomes.removeFirst()
+        }
+
+        func shootPost(_ url: URL) async -> PageCamera.Outcome<PageCamera.PostShot> { .nothing }
+
+        func comesIntoView() async {
+            waits += 1
+            if !returns { try? await Task.sleep(for: .seconds(600)) }
+        }
+    }
+
+    private let url = URL(string: "https://example.com/status")!
+    private static let shot = PageCamera.Outcome.shot(PageCamera.Shot(image: UIImage(), title: "Status"))
+
+    private func session() -> ServerSession {
+        URLProtocol.registerClass(NoPreviewStub.self)
+        let model = AppModel(
+            defaults: UserDefaults(suiteName: "PictureTriesTests")!,
+            credentials: CredentialStore(service: "PictureTriesTests"))
+        return model.session(
+            for: ServerProfile(
+                id: "p", label: "P", serverURL: URL(string: "http://\(NoPreviewStub.host)")!, mode: .direct))
+    }
+
+    @Test func triesAgainOnceTheAppIsBack() async {
+        let camera = Camera(.hidden, .hidden, Self.shot)
+        let previews = LinkPreviews(camera: camera)
+        #expect(await previews.picture(ofPage: url) != nil)
+        #expect(camera.tries == 3 && camera.waits == 2 && previews.blanks.isEmpty)
+    }
+
+    @Test func asksAgainForAPageWithoutAPreview() async {
+        let camera = Camera(.hidden, Self.shot)
+        let previews = LinkPreviews(camera: camera)
+        await previews.load(url, session())
+        #expect(previews.preview(of: url)?.title == "Status" && camera.waits == 1)
+    }
+
+    /// Its card is gone by then.
+    @Test func leavesAPageNobodyWaitsFor() async {
+        let camera = Camera(.hidden)
+        camera.returns = false
+        let previews = LinkPreviews(camera: camera)
+        let session = session()
+        let card = Task { await previews.load(url, session) }
+        #expect(await soon { camera.waits == 1 })
+        card.cancel()
+        await card.value
+        #expect(previews.answers[url] == nil && previews.blanks.isEmpty && camera.tries == 1)
+    }
+
+    @Test func leavesWhatCouldNotBeSeenAloneForAWhile() async {
+        let camera = Camera(.missed, Self.shot)
+        let previews = LinkPreviews(camera: camera)
+        let session = session()
+        let start = Date.now
+        previews.now = { start }
+        await previews.load(url, session)
+        await previews.load(url, session)
+        #expect(previews.answers[url] == nil && previews.blanks == [url] && camera.tries == 1)
+        previews.now = { start + 301 }
+        await previews.load(url, session)
+        #expect(previews.preview(of: url) != nil && previews.blanks.isEmpty && camera.tries == 2)
+    }
+
+    @Test func keepsWhatThePageSaid() async {
+        let camera = Camera(.nothing)
+        let previews = LinkPreviews(camera: camera)
+        let start = Date.now
+        previews.now = { start }
+        await previews.load(url, session())
+        previews.now = { start + 9000 }
+        #expect(await previews.picture(ofPage: url) == nil)
+        #expect(previews.answers[url] == LinkPreviews.Answer.none && previews.blanks == [url] && camera.tries == 1)
+    }
+
+    @Test func takesNoneWithoutAWindow() async {
+        let outcome = await PageCamera(window: { nil }).shoot(url, width: 100)
+        #expect({ if case .hidden = outcome { true } else { false } }())
     }
 }
