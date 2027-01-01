@@ -157,16 +157,25 @@ private struct ScreenEdge: View {
 
     var body: some View {
         GeometryReader { proxy in
-            EdgeLine(colours: colours)
+            let width = width(in: proxy.size.width)
+            EdgeLine(colours: colours, width: width)
                 .padding(.top, proxy.safeAreaInsets.top)
-                .padding(.leading, start(proxy.safeAreaInsets.leading))
+                .padding(.leading, start(proxy.safeAreaInsets.leading, width))
                 .ignoresSafeArea()
         }
         .allowsHitTesting(false)
     }
 
+    /// A list's marks stand beside the words, which begin close to the line on a phone and beside a
+    /// sidebar.
+    private func width(in room: Double) -> Double {
+        let lead = ThreadColumn(in: room, beside: floatingRoom).lead
+        return floatingRoom?.isBeside == true || lead < 2 * ThreadColumn.margin - ThreadEdge.width
+            ? ThreadEdge.inRows : ThreadEdge.width
+    }
+
     /// - Parameter inset: what the window keeps free there, which may only be for its camera.
-    private func start(_ inset: Double) -> Double {
+    private func start(_ inset: Double, _ width: Double) -> Double {
         #if os(visionOS)
             0
         #elseif targetEnvironment(macCatalyst)
@@ -175,8 +184,8 @@ private struct ScreenEdge: View {
             if let floatingRoom {
                 // Between the sidebar and the words, where the numbers of a list may stand.
                 let isBesideList = floatingRoom.isBeside && barInsets.leading == floatingRoom.side
-                let gap = (FloatingRoom.margin - ThreadEdge.width) / 2
-                return isBesideList ? floatingRoom.side - gap - ThreadEdge.width : 0
+                let gap = (FloatingRoom.margin - width) / 2
+                return isBesideList ? floatingRoom.side - gap - width : 0
             }
             let isBesideList = !places.isStacked && places.showsList && places.listPlace != .over
             return isBesideList && inset > ListPlace.leastWidth ? inset : 0

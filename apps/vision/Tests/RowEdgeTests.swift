@@ -17,6 +17,16 @@ struct RowEdgeTests {
         }
     }
 
+    /// At the largest size at which they stand in the margin.
+    @Test("The numbers of a list are clear of the line") func leavesRoomForNumbers() {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(.xLarge))
+        let size = UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traits).pointSize
+        let font = UIFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
+        let number = ("8." as NSString).size(withAttributes: [.font: font]).width
+        let start = ThreadColumn.margin - ThreadColumn.markGap - number
+        #expect(start >= ThreadEdge.inRows, "\(start)")
+    }
+
     /// A row gets its height only after its words, so the line would end too soon.
     @Test("The line is as high as its row, also once that grows") func reachesTheEnd() async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first)
