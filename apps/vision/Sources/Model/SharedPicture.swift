@@ -45,11 +45,21 @@ struct SharedPicture: Sendable {
         return objects?.lazy.compactMap { $0 as? Data }.compactMap(known).first
     }
 
+    private static let line = DispatchQueue(label: "net.trieloff.bbvision.pictures", qos: .userInitiated)
+
+    /// One after another, and apart from the few threads that all tasks share: reading HEIC holds
+    /// its thread until other threads have done their part. With all of them held, nothing in the
+    /// app would go on.
+    static func converting(_ data: Data, side: Int? = nil) async -> SharedPicture? {
+        await withCheckedContinuation { converted in
+            line.async { converted.resume(returning: convert(data, side: side)) }
+        }
+    }
+
     /// As large as it was, but upright, as not everyone turns it by what the
     /// camera noted. That stays behind, and with it where the picture was taken.
     /// - Parameter side: how long its sides may be at most.
-    @concurrent
-    static func converting(_ data: Data, side: Int? = nil) async -> SharedPicture? {
+    private static func convert(_ data: Data, side: Int?) -> SharedPicture? {
         guard let source = source(data) else { return nil }
         let index = CGImageSourceGetPrimaryImageIndex(source)
         guard
