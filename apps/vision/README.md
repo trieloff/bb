@@ -520,6 +520,10 @@ Push notifications aren't supported: bb sends them to its official app only.
   those to choose from, screenshots on the page for a new thread, and a thread's own picture on its
   card, on Work and behind its bar. One that's clear in places stays flat, as do two to compare,
   which have to lie in the same place, and all that's as small as a sign. They don't move either.
+- **What waits next** in the Inbox stands behind the one to answer in the message box, one further
+  back than the other, each in its thread's colour (`NextBehind`). Once that's answered, they all come
+  a place forward. Choosing another one in the list has it come from there, too. With Reduce Motion
+  it fades in.
 - **What lies behind the glass** is in a `Box`: a RealityKit portal that both eyes see from their
   own angle. `BoxView` makes it once it's nearly in view, over the same thing flat, which shows
   until then. No clip shape cuts a portal's corners, so the card says how round it is

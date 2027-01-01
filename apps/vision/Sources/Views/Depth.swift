@@ -35,6 +35,15 @@ extension View {
 }
 
 extension View {
+    /// Has what waits next stand behind the one to answer in this box, on Apple Vision Pro.
+    func standsBeforeNext(of shell: WebShell, isUnfolded: Bool) -> some View {
+        #if os(visionOS)
+            modifier(NextBehind(shell: shell, isUnfolded: isUnfolded)).environment(shell.model)
+        #else
+            self
+        #endif
+    }
+
     /// Lights up when looked at, as `lightsUp` does, but before the box that fills all of it: there
     /// nobody would see the system's light. It goes into a button's label, so that touches
     /// still get to the button.
