@@ -2,17 +2,26 @@ import SwiftUI
 import UIKit
 
 extension EnvironmentValues {
-    /// Whether each entry of a conversation has a view of UIKit's to itself.
-    #if targetEnvironment(macCatalyst)
-        @Entry var entriesStandApart = true
+    /// Which entries of a conversation have a view of UIKit's to themselves.
+    #if os(visionOS)
+        // What stands out of the window there does so only in its own view.
+        @Entry var standingApart = StandingApart.none
+    #elseif targetEnvironment(macCatalyst)
+        @Entry var standingApart = StandingApart.all
     #else
-        @Entry var entriesStandApart = false
+        @Entry var standingApart = StandingApart.allButFirst
     #endif
     /// What the panels beside a conversation take of its width. What goes from edge to edge
     /// shows through them.
     @Entry var panels = EdgeInsets()
     /// Whether this is in such a view, where SwiftUI knows nothing of the scroll view around it.
     @Entry fileprivate(set) var isApart = false
+}
+
+enum StandingApart {
+    case none, all
+    /// Not those that show as the thread opens: such a view takes half as long again to make.
+    case allButFirst
 }
 
 /// Has what's in it be laid out and drawn by itself, and out of the window while it's far
@@ -67,7 +76,7 @@ private struct Standing<Content: View>: UIViewControllerRepresentable {
 
     final class Stand: UIViewController, RowStand {
         private let host: UIHostingController<Whole>
-        private let start = ContinuousClock.now
+        private var start = ContinuousClock.now
 
         init(_ whole: Whole) {
             host = UIHostingController(rootView: whole)
@@ -93,6 +102,11 @@ private struct Standing<Content: View>: UIViewControllerRepresentable {
         }
 
         var isShown: Bool { host.view.superview != nil }
+
+        func standAnew() {
+            start = .now
+            stand(near: true)
+        }
 
         func stand(near isNear: Bool) {
             guard isNear != isShown else { return }
@@ -125,7 +139,7 @@ private struct Standing<Content: View>: UIViewControllerRepresentable {
 
 extension Duration {
     /// It's made ahead to be ready in time, and what it shows takes a moment to come.
-    fileprivate static let standFirst = Duration.milliseconds(1500)
+    static let standFirst = Duration.milliseconds(1500)
 }
 
 extension UIView {

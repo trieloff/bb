@@ -71,6 +71,72 @@ struct ScrollKeeperTests {
         #expect(ScrollKeeper.glides(by: way) == glides)
     }
 
+    // MARK: - The way to the end
+
+    @MainActor
+    @Observable
+    final class Content { var height = 9000.0 }
+
+    private struct Growing: View {
+        let content: Content
+        let keeper: ScrollKeeper
+
+        var body: some View {
+            ScrollView {
+                Color.clear.frame(height: content.height).background { ScrollKeeperPlace(keeper: keeper) }
+            }
+        }
+    }
+
+    /// In a long thread guesses turn into heights all the way there, and an answer may come in.
+    /// It began anew with each, and took two seconds.
+    @Test(.enabled(if: !UIAccessibility.isReduceMotionEnabled && UIView.areAnimationsEnabled))
+    func goesToTheEndOnceWhileThatMovesOn() async throws {
+        let staged = try StagedWindow(size: CGSize(width: 400, height: 600))
+        let keeper = ScrollKeeper()
+        let content = Content()
+        staged.window.rootViewController = UIHostingController(rootView: Growing(content: content, keeper: keeper))
+        staged.window.isHidden = false
+        #expect(await soon { (Self.scroll(in: staged.window)?.contentSize.height ?? 0) >= 9000 })
+        let scroll = try #require(Self.scroll(in: staged.window))
+        var left: Double {
+            scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.maxY
+        }
+        scroll.contentOffset.y = 3000
+        await frames(2)
+
+        var seen: [Double] = []
+        keeper.goToEnd()
+        #expect(left <= 600 * ScrollKeeper.run + 1, "It rushes past what nobody can see")
+        while keeper.isRunning, seen.count < 400 {
+            seen.append(left)
+            content.height += 30
+            await frames(1)
+        }
+        #expect(keeper.runs == 1)
+        #expect(seen.count > 3 && zip(seen, seen.dropFirst()).allSatisfy { $1 <= $0 + 31 }, "It goes back: \(seen)")
+        await frames(3)
+        #expect(abs(left) < 1, "It's \(left) short of the end")
+        #expect(scroll.contentSize.height > 9000)
+    }
+
+    @Test func takesItsTimeWhereverItBegins() {
+        for length in [50.0, 800] {
+            var run = ScrollKeeper.Run(length: length)
+            var steps = [run.left]
+            while !run.isOver, steps.count < 100 {
+                run.go(on: 1.0 / 60)
+                steps.append(run.left)
+            }
+            #expect(steps.first == length && steps.last == 0 && (18...19).contains(steps.count - 1))
+            #expect(zip(steps, steps.dropFirst()).allSatisfy { $1 < $0 })
+        }
+        // A frame that took long doesn't have it leap.
+        var run = ScrollKeeper.Run(length: 800)
+        run.go(on: 2)
+        #expect(run.left > 500)
+    }
+
     private static func scroll(in view: UIView) -> UIScrollView? {
         view as? UIScrollView ?? view.subviews.lazy.compactMap(scroll).first
     }
