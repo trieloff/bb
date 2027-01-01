@@ -93,13 +93,6 @@ for target suffix key place in "${parts[@]}"; do
 done
 
 if [[ "$step" != finish ]]; then
-  # App Store Connect takes no framework without a version (90057), and SF Giant's has none.
-  "$xcodebuild" -project BBVision.xcodeproj -scheme BBVision -derivedDataPath "$work/dd" \
-    -quiet -resolvePackageDependencies
-  for info in "$work"/dd/SourcePackages/artifacts/**/*.framework/{,Resources/}Info.plist(N); do
-    plutil -extract CFBundleShortVersionString raw "$info" > /dev/null 2>&1 \
-      || plutil -insert CFBundleShortVersionString -string 1.0 "$info"
-  done
   # What's set here holds for the packages' targets too, and they know no team of their own.
   "$xcodebuild" -project BBVision.xcodeproj -scheme BBVision -configuration Release \
     -skipPackagePluginValidation \
