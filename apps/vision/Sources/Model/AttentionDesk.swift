@@ -40,6 +40,8 @@ final class AttentionDesk {
     private(set) var ticks: [Attention.Entry] = []
     /// Under which names the server holds them, also once a later answer is the one to take back.
     @ObservationIgnored private var heldTicks: [Attention.Entry.ID: String] = [:]
+    /// Ticks that are being taken off. The last the person did about each is what counts.
+    @ObservationIgnored private var takingOff: [Attention.Entry.ID: TakingOff] = [:]
     /// Why the last answer didn't go out, or couldn't be taken back.
     var failure: Failure?
 
@@ -70,11 +72,31 @@ final class AttentionDesk {
         case arrived(ContinuousClock.Instant)
     }
 
+    private struct TakingOff {
+        let entry: Attention.Entry
+        /// False once the person ticked it again meanwhile.
+        var isWanted = true
+        /// Goes on once the answer has arrived or won't, and is told which.
+        var arrival: CheckedContinuation<Bool, Never>?
+    }
+
+    /// What came of taking off a tick.
+    enum TakenOff {
+        case off
+        /// The server has let go of it, so it has to be done the other way round.
+        case isOut
+        /// It's still ticked, or another attempt sees to it.
+        case stands
+        /// It's off, but the person ticked it again meanwhile.
+        case again
+    }
+
     /// One answer on its way.
     private struct Hold {
         let entryID: Attention.Entry.ID
         /// What it answers. The server leaves that out as soon as it has the answer.
         let entry: Attention.Entry?
+        let isTick: Bool
         /// For a server with the queue: under which name it has the answer.
         var answerID: String?
         /// For one without: what to send when the time is over.
@@ -107,6 +129,9 @@ final class AttentionDesk {
         latest = nil
         ticks = []
         heldTicks = [:]
+        let left = takingOff.values
+        takingOff = [:]
+        for one in left { one.arrival?.resume(returning: false) }
         undoable = nil
         failure = nil
         answered = [:]
@@ -147,14 +172,23 @@ final class AttentionDesk {
         guard let send, answered[answer.entryID] == nil else { return false }
         // At once, or a second press would get past while the last answer goes out.
         answered[answer.entryID] = .underWay
-        if answer.action == .done, let entry = entry(answer.entryID) { ticks.append(entry) }
+        let entry = entry(answer.entryID)
+        let isTick = answer.action == .done
+        if isTick, let entry { ticks.append(entry) }
         // Only the last answer can be taken back.
         await release()
+        // Nobody has heard of it yet.
+        if takingOff[answer.entryID]?.isWanted == true {
+            answered[answer.entryID] = nil
+            show()
+            hasArrived(answer.entryID, false)
+            return false
+        }
         count += 1
         let number = count
         failure = nil
         holds[number] = Hold(
-            entryID: answer.entryID, entry: entry(answer.entryID), request: request)
+            entryID: answer.entryID, entry: entry, isTick: isTick, request: request)
         undoable = Undoable(entryID: answer.entryID, text: text, number: number)
         show()
         expire(number)
@@ -167,8 +201,9 @@ final class AttentionDesk {
                 return false
             }
             holds[number]?.answerID = receipt.answerId
-            if answer.action == .done { heldTicks[answer.entryID] = receipt.answerId }
+            if isTick { heldTicks[answer.entryID] = receipt.answerId }
             answered[answer.entryID] = .arrived(.now)
+            hasArrived(answer.entryID, true)
             if holds[number]?.isTakenBack == true { return await !takeBack(number) }
             return true
         } catch {
@@ -190,18 +225,73 @@ final class AttentionDesk {
         ticks.last { $0.isItem(itemID, on: threadID) }
     }
 
-    /// Takes a tick off that the server still holds, though another answer came after it. Answers
-    /// whether that did it: otherwise it's out, and has to be done the other way round.
-    func takeOff(_ entry: Attention.Entry) async -> Bool {
-        ticks.removeAll { $0.id == entry.id }
-        guard let send, let id = heldTicks.removeValue(forKey: entry.id),
-            let data = try? await send(ThreadBoard.rpc("undoAnswer", ["answerId": id])),
-            DecisionsAnswer.refusal(data) == nil
+    /// Takes a tick off, though another answer came after it: once the server has it, for one that's
+    /// still on its way would only tick it again.
+    func takeOff(_ entry: Attention.Entry) async -> TakenOff {
+        let id = entry.id
+        guard takingOff[id] == nil else {
+            takingOff[id]?.isWanted = true
+            ticks.removeAll { $0.id == id }
+            return .stands
+        }
+        guard !holds.values.contains(where: { $0.entryID == id && $0.isTakenBack }) else { return .stands }
+        takingOff[id] = TakingOff(entry: entry)
+        defer { takingOff[id] = nil }
+        failure = nil
+        ticks.removeAll { $0.id == id }
+        if case .underWay = answered[id] {
+            let isThere = await withCheckedContinuation { takingOff[id]?.arrival = $0 }
+            guard takingOff[id]?.isWanted == true else { return .stands }
+            guard isThere else { return .off }
+        }
+        guard let send, let answerID = heldTicks[id] else {
+            putBack(entry)
+            return .isOut
+        }
+        do {
+            let data = try await send(ThreadBoard.rpc("undoAnswer", ["answerId": answerID]))
+            guard let isWanted = takingOff[id]?.isWanted else { return .stands }
+            heldTicks[id] = nil
+            guard DecisionsAnswer.refusal(data) == nil else {
+                putBack(entry)
+                return isWanted ? .isOut : .stands
+            }
+            if let undoable, undoable.entryID == id {
+                expiry?.cancel()
+                holds[undoable.number] = nil
+                self.undoable = nil
+            }
+            answered[id] = nil
+            ticks.removeAll { $0.id == id }
+            latest = latest?.bringingBack(entry)
+            show()
+            return isWanted ? .off : .again
+        } catch {
+            // Nobody knows whether the server still holds it, so the next attempt asks again.
+            if takingOff[id]?.isWanted == true { putBack(entry, because: error.localizedDescription) }
+            return .stands
+        }
+    }
+
+    /// Ticks something again that's just being taken off. Answers whether it is.
+    func tickAgain(_ itemID: String, on threadID: String) -> Bool {
+        guard let entry = takingOff.values.first(where: { $0.entry.isItem(itemID, on: threadID) })?.entry
         else { return false }
-        answered[entry.id] = nil
-        latest = latest?.bringingBack(entry)
-        show()
+        takingOff[entry.id]?.isWanted = false
+        putBack(entry)
         return true
+    }
+
+    /// It's ticked after all. What's done about it on its card meanwhile counts more.
+    func putBack(_ entry: Attention.Entry, because reason: String? = nil) {
+        if !ticks.contains(where: { $0.id == entry.id }) { ticks.append(entry) }
+        if let reason { failure = Failure(entryID: entry.id, reason: reason) }
+    }
+
+    private func hasArrived(_ id: Attention.Entry.ID, _ isThere: Bool) {
+        let arrival = takingOff[id]?.arrival
+        takingOff[id]?.arrival = nil
+        arrival?.resume(returning: isThere)
     }
 
     /// The server took the tick off again.
@@ -241,6 +331,7 @@ final class AttentionDesk {
             } else {
                 holds[undoable.number] = nil
                 answered[hold.entryID] = .arrived(.now)
+                hasArrived(hold.entryID, true)
             }
         } catch {
             let reason = sending.isCancelled ? URLError(.timedOut) : error
@@ -252,12 +343,15 @@ final class AttentionDesk {
         guard let hold = holds.removeValue(forKey: number) else { return }
         if undoable?.number == number { undoable = nil }
         // One taken back that didn't get through is what the person wanted.
-        if !hold.isTakenBack { failure = Failure(entryID: hold.entryID, reason: reason) }
+        let isUnwanted = hold.isTakenBack || takingOff[hold.entryID]?.isWanted == true
+        if !isUnwanted { failure = Failure(entryID: hold.entryID, reason: reason) }
         bringBack(hold)
+        hasArrived(hold.entryID, false)
     }
 
     private func bringBack(_ hold: Hold) {
         answered[hold.entryID] = nil
+        heldTicks[hold.entryID] = nil
         ticks.removeAll { $0.id == hold.entryID }
         if let entry = hold.entry { latest = latest?.bringingBack(entry) }
         show()
@@ -280,19 +374,23 @@ final class AttentionDesk {
     @discardableResult
     private func takeBack(_ number: Int) async -> Bool {
         guard let hold = holds[number], let id = hold.answerID, let send else { return false }
-        holds[number] = nil
+        let reason: String?
         do {
-            let data = try await send(ThreadBoard.rpc("undoAnswer", ["answerId": id]))
-            if let reason = DecisionsAnswer.refusal(data) {
-                failure = Failure(entryID: hold.entryID, reason: reason)
-                return false
-            }
-            bringBack(hold)
-            return true
+            reason = DecisionsAnswer.refusal(try await send(ThreadBoard.rpc("undoAnswer", ["answerId": id])))
+            // It's out, so the server has nothing to take back any more.
+            if reason != nil, holds[number] != nil { heldTicks[hold.entryID] = nil }
         } catch {
-            failure = Failure(entryID: hold.entryID, reason: error.localizedDescription)
+            reason = error.localizedDescription
+        }
+        // Or the desk is at another server by now.
+        guard holds.removeValue(forKey: number) != nil else { return false }
+        if let reason {
+            failure = Failure(entryID: hold.entryID, reason: reason)
+            if hold.isTick, let entry = hold.entry { putBack(entry) }
             return false
         }
+        bringBack(hold)
+        return true
     }
 }
 
