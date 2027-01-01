@@ -34,9 +34,16 @@ struct BrowserCard: View {
     static let symbol = "globe"
     /// How high the name is at the standard text size.
     nonisolated static let bar = 44.0
-    private static let most = 420.0
-    /// Enough for a page of the usual shape to go from edge to edge.
-    private static let tallest = 280.0
+    #if os(visionOS)
+        /// The page takes less than all of it there.
+        private static let most = 520.0
+    #else
+        private static let most = 420.0
+    #endif
+    #if !os(visionOS)
+        /// Enough for a page of the usual shape to go from edge to edge.
+        private static let tallest = 280.0
+    #endif
 
     init(conversation: Conversation, place: BrowserFeed.Place) {
         self.conversation = conversation
@@ -48,13 +55,17 @@ struct BrowserCard: View {
         Button { isOpen = true } label: {
             VStack(spacing: 0) {
                 name
-                if let picture = feed.frame?.picture, let shape = feed.shape {
-                    Divider()
-                    Image(uiImage: picture).resizable().scaledToFit()
-                        .accessibilityIgnoresInvertColors()
-                        .opacity(feed.phase == .live ? 1 : 0.6)
-                        .frame(width: width, height: min(Self.tallest, width / max(shape, 0.1)))
-                }
+                #if os(visionOS)
+                    BrowserTunnel(feed: feed, width: width)
+                #else
+                    if let picture = feed.frame?.picture, let shape = feed.shape {
+                        Divider()
+                        Image(uiImage: picture).resizable().scaledToFit()
+                            .accessibilityIgnoresInvertColors()
+                            .opacity(feed.phase == .live ? 1 : 0.6)
+                            .frame(width: width, height: min(Self.tallest, width / max(shape, 0.1)))
+                    }
+                #endif
             }
             .frame(width: width)
             .background(Shade.paper)

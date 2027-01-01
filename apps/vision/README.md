@@ -1673,6 +1673,10 @@ as the window.
 - The card begins as only its name, as most in a thread are of browsers long gone. With the first
   picture it gets its height and keeps that. The last picture stays, paler, once the browser is
   gone, for as long as the app has it (`BrowserFeeds`).
+- On Apple Vision Pro the page stands a little before the glass, in an opening of the window. The
+  last three the agent was on are behind it, each further back and darker (`BrowserTunnel`). A new
+  one comes from the front while the others go back; with Reduce Motion it fades in, and they're
+  there at once. Elsewhere the feed doesn't keep them.
 
 ## Surfaces that calculate
 

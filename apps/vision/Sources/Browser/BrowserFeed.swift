@@ -27,6 +27,9 @@ final class BrowserFeed {
         }
 
         var host: String? { URL(string: url)?.host() }
+
+        /// The page it's of, wherever on that.
+        var page: String { url.prefix { $0 != "#" }.description }
     }
 
     struct Place: Hashable, Sendable {
@@ -44,11 +47,22 @@ final class BrowserFeed {
     private(set) var phase = Phase.connecting
     /// The last one stays when the browser is gone.
     private(set) var frame: Frame?
+    /// The pages the agent was on before this one, the latest first. Each is there once.
+    private(set) var earlier: [Frame] = []
     /// How wide the first one was for its height. The card keeps that, so that nothing below it moves.
     private(set) var shape: Double?
     let place: Place
+    /// How many pages it keeps.
+    private let memory: Int
 
-    init(_ place: Place) { self.place = place }
+    /// As many as there's room for behind one.
+    nonisolated static let mostEarlier = 3
+
+    #if os(visionOS)
+        init(_ place: Place, memory: Int = mostEarlier) { (self.place, self.memory) = (place, memory) }
+    #else
+        init(_ place: Place, memory: Int = 0) { (self.place, self.memory) = (place, memory) }
+    #endif
 
     /// Asks for what's new until the caller stops or the browser is gone.
     func follow(_ size: Size, pace: Pace = Pace(), _ send: Send) async {
@@ -64,6 +78,8 @@ final class BrowserFeed {
                     return
                 }
                 if let frame = answer.frame {
+                    await keep(before: frame)
+                    guard !Task.isCancelled else { return }
                     self.frame = frame
                     if shape == nil { shape = frame.picture.size.width / max(1, frame.picture.size.height) }
                 }
@@ -80,6 +96,23 @@ final class BrowserFeed {
                 try? await Task.sleep(for: pace.failure * (1 << (failures - 1)))
             }
         }
+    }
+
+    /// Keeps the page that's gone with this one.
+    private func keep(before next: Frame) async {
+        guard memory > 0, let last = frame, last.page != next.page else { return }
+        var pages = earlier
+        // It's further back then, and small will do.
+        let size = last.picture.size
+        let scale = min(1, 640 / max(size.width, size.height, 1))
+        let picture =
+            scale < 1
+            ? await last.picture.byPreparingThumbnail(ofSize: CGSize(width: size.width * scale, height: size.height * scale))
+            : nil
+        pages.insert(
+            Frame(sequence: last.sequence, picture: picture ?? last.picture, title: last.title, url: last.url), at: 0)
+        var known: Set = [next.page]
+        earlier = Array(pages.filter { known.insert($0.page).inserted }.prefix(memory))
     }
 
     // MARK: - The plugin
