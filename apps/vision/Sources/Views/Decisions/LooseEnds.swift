@@ -39,7 +39,10 @@ struct LooseEnds<Card: View>: View {
                 }
                 if part != .card {
                     Section {
-                        ForEach(entries) { LooseEndRow(focus: focus, entry: $0).modifier(arriving) }
+                        ForEach(entries) { entry in
+                            LooseEndRow(focus: focus, entry: entry).modifier(arriving)
+                                .edge(ofThread: entry.paceID, named: entry.name, inList: true)
+                        }
                     } footer: {
                         if entries.contains(where: focus.isTicked) { clear }
                     }
@@ -47,7 +50,12 @@ struct LooseEnds<Card: View>: View {
                     if !focus.elsewhere.isEmpty {
                         Section { ElsewhereFold(focus: focus) }.modifier(BareRow())
                         if focus.showsElsewhere {
-                            Section { ForEach(focus.elsewhere) { LooseEndRow(focus: focus, entry: $0) } }
+                            Section {
+                                ForEach(focus.elsewhere) { entry in
+                                    LooseEndRow(focus: focus, entry: entry)
+                                        .edge(ofThread: entry.paceID, named: entry.name, inList: true)
+                                }
+                            }
                         }
                     }
                 }

@@ -66,10 +66,12 @@ struct ElsewhereBelow: View {
                         ForEach(focus.elsewhere) { entry in
                             if entry.id != focus.elsewhere.first?.id { Divider().padding(.leading, 50) }
                             LooseEndRow(focus: focus, entry: entry).padding(.horizontal, 16)
+                                .edge(ofThread: entry.paceID, named: entry.name)
                         }
                     }
                     .padding(.vertical, 6)
-                    .background(Shade.paper, in: .rect(cornerRadius: 22, style: .continuous))
+                    .background(Shade.paper)
+                    .clipShape(.rect(cornerRadius: 22, style: .continuous))
                 }
             }
         }

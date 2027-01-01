@@ -67,6 +67,26 @@ struct SkyTests {
         }
     }
 
+    /// On all that it lies on. With Increase Contrast it's the same.
+    @Test("The line at a thread's edge is seen in every colour") func isSeenAtTheEdge() {
+        for scheme in [ColorScheme.light, .dark] {
+            let chosen = scheme == .dark ? Color.white.opacity(0.14) : .black.opacity(0.07)
+            for hue in Self.hues {
+                let sky = SkyColours(hue: hue)
+                let line = sky.strip.color(in: scheme)
+                let paper: Color = scheme == .dark ? Color(hex: 0x1C1C1E) : .white
+                let lists: Color = scheme == .dark ? .black : Color(hex: 0xF2F2F7)
+                let grounds =
+                    [paper, lists].flatMap { [$0, Self.over(chosen, $0)] }
+                    + [sky.ground, sky.glow, sky.letter].map { $0.color(in: scheme) }
+                for ground in grounds {
+                    let contrast = ToneTests.contrast(line, ground)
+                    #expect(contrast >= 3, "\(hue), \(scheme): \(contrast)")
+                }
+            }
+        }
+    }
+
     /// One that's partly clear on another.
     private static func over(_ top: Color, _ bottom: Color) -> Color {
         let (top, bottom) = (top.resolve(in: EnvironmentValues()), bottom.resolve(in: EnvironmentValues()))

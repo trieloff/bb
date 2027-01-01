@@ -110,6 +110,7 @@ struct PutOffList: View {
                         Button("Open thread", systemImage: "arrow.up.right") { open(thing.entry) }
                     }
                 }
+                .edge(ofThread: thing.entry.paceID, named: thing.entry.name, inList: true)
             }
             .navigationTitle("Snoozed")
             .navigationBarTitleDisplayMode(.inline)

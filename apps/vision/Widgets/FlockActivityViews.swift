@@ -150,6 +150,8 @@
             // iOS cuts off what's higher than 160 points.
             .frame(height: news.hasCard ? 160 : layers == nil ? 84 : 132)
             .clipped()
+            // In StandBy there's no edge to be at.
+            .threadEdge(isFullscreen ? nil : news.look?.colours)
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
     }

@@ -1717,6 +1717,11 @@ the a2ui plugin's, in its `spec/README.md`.
   circle is a project (`ProjectDisc`), a trigger or an event (`EventDisc`). In Projects a row
   stands for the project, and a pinned card for the coordinator. All of them are in
   `TileAndDisc.swift`. Rings are for progress alone (`ProgressRing`).
+- What stands for one thread has a line in its colour at the leading edge (`ThreadEdge`): the
+  thread's own screen, rows (`rowEdge`), its card in a message, what another thread wrote, the Live
+  Activity and the widgets. It says which thread, never how that stands, so it's the same for each
+  state. Decision cards have none, nor has what is the thread's picture already: tiles and pinned
+  cards.
 - The suggested answer to a question is in the colours of the thread that asks, everywhere it
   can be given (`Entry.asker`).
 - Widgets, the Lock Screen, the watch and CarPlay know nothing of the app's covers. The queue

@@ -235,6 +235,7 @@ struct OneCardBody: View {
         } buttons: {
             if !offers.isEmpty { Offers(offers: offers, tone: tone).colours(of: one.asker.colours) }
         }
+        .threadEdge(edge(of: one.shown))
     }
 
     /// Small things to tick off, as in Reminders.
@@ -271,7 +272,11 @@ struct OneCardBody: View {
             }
             .buttonStyle(OneCardButtonStyle(tone: tone))
         }
+        .threadEdge(edge(of: given.look))
     }
+
+    /// A tinted Home Screen has no thread's colour.
+    private func edge(of thread: ThreadLook?) -> SkyColours? { look == .tinted ? nil : thread?.colours }
 
     private func words(_ title: String, _ more: String?) -> some View {
         ViewThatFits(in: .vertical) {
@@ -326,12 +331,12 @@ struct OneCardBody: View {
     // MARK: - No card to show
 
     private func notice(
-        _ name: String, _ words: String, _ more: String?, of look: ThreadLook? = nil,
+        _ name: String, _ words: String, _ more: String?, of thread: ThreadLook? = nil,
         @ViewBuilder button: () -> some View = { EmptyView() }
     ) -> some View {
         Frame(margins: cardMargins, isAlone: !isLarge) {
             Header(
-                symbol: entry.face.symbol, shade: shade(entry.face.shade), look: look, name: name,
+                symbol: entry.face.symbol, shade: shade(entry.face.shade), look: thread, name: name,
                 headline: name, place: nil, tone: tone)
             self.words(words, more)
         } spoken: {
@@ -339,6 +344,7 @@ struct OneCardBody: View {
         } buttons: {
             button()
         }
+        .threadEdge(edge(of: thread))
     }
 }
 

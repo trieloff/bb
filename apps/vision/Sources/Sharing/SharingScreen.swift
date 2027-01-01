@@ -104,6 +104,7 @@ struct SharingScreen: View {
                     }
                 }
                 .buttonStyle(.borderless)
+                .rowEdge(desk.look(of: thread)?.colours)
                 .accessibilityIdentifier("sharing-thread")
             }
         }
