@@ -39,7 +39,10 @@ struct LooseEnds<Card: View>: View {
                 }
                 if part != .card {
                     Section {
-                        ForEach(entries) { LooseEndRow(focus: focus, entry: $0).modifier(arriving) }
+                        ForEach(entries) { entry in
+                            LooseEndRow(focus: focus, entry: entry).modifier(arriving)
+                                .edge(ofThread: entry.paceID, named: entry.name, inList: true)
+                        }
                     } footer: {
                         if entries.contains(where: focus.isTicked) { clear }
                     }
@@ -47,7 +50,12 @@ struct LooseEnds<Card: View>: View {
                     if !focus.elsewhere.isEmpty {
                         Section { ElsewhereFold(focus: focus) }.modifier(BareRow())
                         if focus.showsElsewhere {
-                            Section { ForEach(focus.elsewhere) { LooseEndRow(focus: focus, entry: $0) } }
+                            Section {
+                                ForEach(focus.elsewhere) { entry in
+                                    LooseEndRow(focus: focus, entry: entry)
+                                        .edge(ofThread: entry.paceID, named: entry.name, inList: true)
+                                }
+                            }
                         }
                     }
                 }
@@ -113,6 +121,7 @@ struct LooseEndRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Button { act() } label: {
                     LinkedWords(entry.text, entry.links)
+                        .colours(of: entry)
                         .strikethrough(isTicked)
                         .foregroundStyle(isTicked ? Shade.softWords : .words)
                         .fixedSize(horizontal: false, vertical: true)
@@ -158,13 +167,16 @@ struct LooseEndRow: View {
     /// Where it comes from, which leads there.
     private var threadLine: some View {
         Button { open(entry) } label: {
-            Text(entry.isWorkers ? "\(entry.name), \(entry.title)" : entry.name)
+            HStack(spacing: 8) {
+                ThreadTile(id: entry.paceID, name: entry.name, side: 20)
+                Text(entry.isWorkers ? "\(entry.name), \(entry.title)" : entry.name)
+            }
                 .font(.subheadline)
                 .foregroundStyle(Shade.softWords)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Easier to hit than the line is high, without moving anything.
-                .padding(.top, 2)
+                .padding(.top, 4)
                 .padding(.bottom, 14)
                 .contentShape(.rect)
         }

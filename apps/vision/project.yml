@@ -188,6 +188,8 @@ targets:
       # For the accent colour.
       - Resources/Assets.xcassets
       - Sources/Layout/Reach.swift
+      - Sources/Layout/RowEdge.swift
+      - Sources/Sky/Cover.swift
       - Sources/Views/PatientProgress.swift
       - path: Sources/Model
         includes:
@@ -200,9 +202,11 @@ targets:
         includes:
           [
             AppGroup.swift,
+            LookTile.swift,
             NewThreadChoices.swift,
             PluginAnswer.swift,
             ServerLink.swift,
+            Thumbnails.swift,
           ]
       - *serverFiles
       - *privacy

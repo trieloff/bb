@@ -31,6 +31,12 @@ struct Cover: Codable, Equatable, Sendable {
     /// the same in all its threads, so a thread has a drawing of its own instead.
     var own: [Picture] { pictures.filter { $0.from != "readme" && $0.from != "repo" } }
 
+    /// What's known of the thread where the app's lists aren't.
+    var look: ThreadLook {
+        ThreadLook(
+            threadID: threadId, hue: hue, picture: own.first?.hash, createdAt: createdAt, languages: languages)
+    }
+
     /// Whether the person chose it rather than bb.
     var isByHand: Bool { hueFrom == "hand" || pictures.first?.from == "hand" }
 }

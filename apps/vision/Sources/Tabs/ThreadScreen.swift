@@ -30,6 +30,7 @@ struct ThreadScreen: View {
                 .ignoresSafeArea(.container, edges: floatingRoom == nil ? [] : .horizontal)
                 .accessibilityHidden(look.isOpen)
                 .zIndex(1.2)
+            if let cover { ScreenEdge(colours: SkyColours(hue: cover.hue)).zIndex(0.4) }
             if let cover {
                 // A dialog of the page's lies over this as well.
                 ThreadSky(shell: shell, thread: thread, cover: cover, look: look)
@@ -143,6 +144,43 @@ struct ThreadScreen: View {
         } else if conversation?.phase == .loading, shell.phase.isStuck {
             ShellStatus(shell: shell).background { ThreadGround() }
         }
+    }
+}
+
+/// `ThreadEdge` down the thread, from below its picture to the end of the window. It lies over the
+/// messages and moves with nothing in the thread. A list beside that isn't part of it.
+private struct ScreenEdge: View {
+    @Environment(AppPlaces.self) private var places
+    @Environment(\.floatingRoom) private var floatingRoom
+    @Environment(\.barInsets) private var barInsets
+    let colours: SkyColours
+
+    var body: some View {
+        GeometryReader { proxy in
+            EdgeLine(colours: colours)
+                .padding(.top, proxy.safeAreaInsets.top)
+                .padding(.leading, start(proxy.safeAreaInsets.leading))
+                .ignoresSafeArea()
+        }
+        .allowsHitTesting(false)
+    }
+
+    /// - Parameter inset: what the window keeps free there, which may only be for its camera.
+    private func start(_ inset: Double) -> Double {
+        #if os(visionOS)
+            0
+        #elseif targetEnvironment(macCatalyst)
+            inset
+        #else
+            if let floatingRoom {
+                // Between the sidebar and the words, where the numbers of a list may stand.
+                let isBesideList = floatingRoom.isBeside && barInsets.leading == floatingRoom.side
+                let gap = (FloatingRoom.margin - ThreadEdge.width) / 2
+                return isBesideList ? floatingRoom.side - gap - ThreadEdge.width : 0
+            }
+            let isBesideList = !places.isStacked && places.showsList && places.listPlace != .over
+            return isBesideList && inset > ListPlace.leastWidth ? inset : 0
+        #endif
     }
 }
 

@@ -81,9 +81,9 @@ struct PutOffList: View {
         NavigationStack {
             List(things) { thing in
                 HStack(spacing: 12) {
-                    Image(systemName: thing.entry.kind.symbol)
-                        .signed(in: thing.entry.kind.shade)
-                        .accessibilityHidden(true)
+                    ThreadTile(
+                        id: thing.entry.paceID, name: thing.entry.name, side: 30,
+                        sign: TileSign(symbol: thing.entry.kind.symbol, shade: thing.entry.kind.shade))
                     VStack(alignment: .leading, spacing: 2) {
                         LinkedWords(thing.entry.text, thing.entry.links)
                             .opensLinks(of: thing.entry, shell: focus.shell) { dismiss() }
@@ -110,6 +110,7 @@ struct PutOffList: View {
                         Button("Open thread", systemImage: "arrow.up.right") { open(thing.entry) }
                     }
                 }
+                .edge(ofThread: thing.entry.paceID, named: thing.entry.name, inList: true)
             }
             .navigationTitle("Snoozed")
             .navigationBarTitleDisplayMode(.inline)

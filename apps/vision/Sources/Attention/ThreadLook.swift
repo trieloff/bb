@@ -22,7 +22,7 @@ struct ThreadLook: Hashable, Sendable {
     }
 }
 
-extension ThreadLook: Decodable {
+extension ThreadLook: Codable {
     private enum CodingKeys: String, CodingKey { case threadID = "threadId", hue, picture, createdAt, languages }
 }
 
