@@ -67,6 +67,18 @@ struct SkyTests {
         }
     }
 
+    /// As dark as elsewhere, and links in it stay links.
+    @Test("A question is legible on its band in every colour") func isLegibleOnItsBand() {
+        for scheme in [ColorScheme.light, .dark] {
+            for hue in Self.hues {
+                let sky = SkyColours(hue: hue)
+                let band = sky.band.color(in: scheme)
+                #expect(ToneTests.contrast(Shade.words.color(in: scheme), band) >= 7, "\(hue), \(scheme)")
+                #expect(ToneTests.contrast(sky.accents().inWords.color(in: scheme), band) >= 4.5, "\(hue), \(scheme)")
+            }
+        }
+    }
+
     /// On all that it lies on. With Increase Contrast it's the same.
     @Test("The line at a thread's edge is seen in every colour") func isSeenAtTheEdge() {
         for scheme in [ColorScheme.light, .dark] {

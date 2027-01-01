@@ -3,6 +3,8 @@ import SwiftUI
 /// What waits, as one card: sign and name, what, what's at stake, and the water.
 /// The answers stand below it. Its links open with `opensLinks` around it.
 struct AttentionCard: View {
+    @Environment(AppModel.self) private var model
+
     enum Size {
         /// For the inbox on a phone.
         case regular
@@ -31,9 +33,13 @@ struct AttentionCard: View {
             VStack(alignment: .leading, spacing: isLow ? 4 : 8) {
                 header
                 if let title = stop.title {
-                    LinkedWords(title, stop.links)
-                        .font(titleFont)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let band {
+                        AskedText(title, stop.links ?? CardLinks(), band: band)
+                    } else {
+                        LinkedWords(title, stop.links)
+                            .font(size == .compact ? .title3.bold() : .title2.bold())
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 if case .one(let entry) = stop {
                     if entry.kind == .approval, let command = entry.detail {
@@ -56,7 +62,7 @@ struct AttentionCard: View {
             .padding(.top, isLow ? 13 : 16)
             .accessibilityElement(children: .combine)
             if size != .compact, let water {
-                WaterPiece(part: water).frame(height: size == .large ? 64 : isLow ? 48 : 32).padding(.top, isLow ? 6 : 8)
+                WaterPiece(part: water).frame(height: waterHeight).padding(.top, isLow ? 6 : 8)
             } else {
                 Color.clear.frame(height: isLow ? 14 : 16)
             }
@@ -69,12 +75,18 @@ struct AttentionCard: View {
 
     private var isLow: Bool { size == .low }
 
-    private var titleFont: Font {
-        switch size {
-        case .regular, .large: .title.bold()
-        case .low: .title2.bold()
-        case .compact: .title3.bold()
-        }
+    /// What there is to look at needs the room more than the water does.
+    private var waterHeight: Double {
+        if isLow { return 48 }
+        guard size == .large, case .one(let entry) = stop else { return 32 }
+        return entry.hasPictures || entry.questionPictures != nil ? 32 : 64
+    }
+
+    /// For the question, in the colour of the thread whose name it has. Nil where there's only room
+    /// for all of it in one size.
+    private var band: Shade? {
+        guard size == .regular || size == .large, let id = stop.paceID else { return nil }
+        return SkyColours(hue: model.board.cover(of: id, named: stop.name).hue).band
     }
 
     private var header: some View {

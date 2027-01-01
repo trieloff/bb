@@ -178,10 +178,14 @@ struct CodePlace: Identifiable, Equatable {
     /// A finger finds it a little beside it too: some are only a letter.
     var area: CGRect { frame.insetBy(dx: -4, dy: 0) }
 
-    static func all(of text: AttributedString, in layouts: Text.LayoutKey.Value, _ proxy: GeometryProxy) -> [Self] {
+    /// - Parameter key: what those to find have, each its number.
+    static func all<Key: AttributedStringKey>(
+        of text: AttributedString, in layouts: Text.LayoutKey.Value, _ proxy: GeometryProxy,
+        by key: Key.Type = CodeIndex.self
+    ) -> [Self] where Key.Value == Int {
         guard let layout = layouts.first else { return [] }
         let origin = proxy[layout.origin]
-        let code = CodeLetters(text)
+        let code = CodeLetters(text, by: key)
         var places: [Self] = []
         var paragraph = 0
         var zero: Text.Layout.CharacterIndex?
@@ -215,9 +219,9 @@ struct CodeLetters {
     private let starts: [Int]
     private let code: [(range: Range<Int>, piece: Int)]
 
-    init(_ text: AttributedString) {
+    init<Key: AttributedStringKey>(_ text: AttributedString, by key: Key.Type = CodeIndex.self) where Key.Value == Int {
         var length = 0
-        code = text.runs[CodeIndex.self].compactMap { piece, range in
+        code = text.runs[key].compactMap { piece, range in
             let start = length
             length += text[range].characters.reduce(0) { $0 + $1.utf16.count }
             return piece.map { (start..<length, $0) }
