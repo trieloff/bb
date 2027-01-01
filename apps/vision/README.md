@@ -254,9 +254,10 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   a line, Command-Return steers, the up arrow in an empty box brings back what you
   sent before, and bb's shortcuts work.
 - **A new thread** has its project, place, branch, agent and model in two rows of chips.
-  The rest of the page is one grid: the project's open issues and your latest screenshots,
-  the newest first, but no more than two of a kind in a row while there are others. Tap an
-  issue to name it in the message and a screenshot to attach it, and again to take it back.
+  The rest of the page is one grid: the project's open issues and your latest screenshots and
+  screen recordings, the newest first, but no more than two of a kind in a row while there are
+  others. Tap an issue to name it in the message and a screenshot or a recording to attach it,
+  and again to take it back.
   A fork without issues of its own shows those of the repository it was forked from. The
   screenshots come once you tap their tile: a Mac asks for the folder, the others for access to
   Photos. Without access to all of them the tile stays, for you to choose more, or to get to the
@@ -1552,11 +1553,12 @@ leaves out private addresses, those that look as if they were only good once, an
 sites the plugin knows better. `pagelook.js` tells it whether a page has settled and
 is worth showing, and hides a banner that asks for consent, without an answer to it. Only
 what the page itself says is kept: that it's a wall, or empty. With the app out of view no
-page is drawn, so the camera waits until it's back, and what failed for the network or the
-time is tried again when its card comes into view after five minutes. A page without a
-picture has its site's icon in that place. The plugin only knows that a post on X has a photo. So the camera
-opens X's embed of it, without cookies and asking not to be tracked, and cuts out what
-`postlook.js` finds: the photo and the picture of who wrote it.
+page is drawn, so the camera waits until it's back. What failed for the network or the time is
+tried again after five minutes, when its card comes into view. A page the plugin knows nothing
+of has no card meanwhile, and gets its next try with the next thread that opens. A page without
+a picture has its site's icon in that place. The plugin only knows that a post on X has a photo.
+So the camera opens X's embed of it, without cookies and asking not to be tracked, and cuts out
+what `postlook.js` finds: the photo and the picture of who wrote it.
 
 A table is measured before any of it is laid out. `TableCells.swift` sets each cell on one
 line with UIKit and finds its widest word, `TableWidths.swift` makes widths of that, and
@@ -1948,8 +1950,9 @@ handed it, and it goes no further than this:
 
 The page for a new thread (`ThreadWall`) has them among issues, where the system's picker can't
 be. So `WallShots` reads Photos itself, for which the system asks, once the person tapped the
-tile that offers it. It looks for screenshots only, the latest 24, while the page is open. On a
-Mac it has the tray's folder.
+tile that offers it. It looks for screenshots and recordings of the screen only, the latest 24
+together, while the page is open. Of a recording that was trimmed, it sends what's left. On a Mac
+it has the tray's folder.
 
 The tray hangs over the messages as the suggestions do, so nothing moves. For the same reason
 the box shows a first attachment only once the tray is gone. It hangs above bb's page, too

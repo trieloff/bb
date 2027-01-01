@@ -103,6 +103,13 @@ final class RepeatedCardsTests {
         #expect(try sort(order) == ["a": 1])
     }
 
+    /// Only a link's card can close and merge it.
+    @Test func leavesAnOpenPullRequestToTheLink() throws {
+        let previews = LinkPreviews()
+        #expect(previews.isOpen(try #require(URL(string: Self.pull))))
+        #expect(!previews.isOpen(try #require(URL(string: Self.other))))
+    }
+
     @Test func goesByThoseThatHaveACard() throws {
         let order = ["a", "b"]
         plain = [Self.pull]

@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct ThreadWallTests {
     private func shot(_ minutes: Double) -> ThreadWall.Tile {
-        .shot(WallShot(id: "s\(Int(minutes))", made: Date(timeIntervalSince1970: -60 * minutes)))
+        .shot(WallShot(id: "s\(Int(minutes))", made: Date(timeIntervalSince1970: -60 * minutes), length: nil))
     }
 
     private func issue(_ minutes: Double) throws -> ThreadWall.Tile {

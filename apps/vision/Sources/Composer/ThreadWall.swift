@@ -13,7 +13,8 @@ struct ProjectIssues: Decodable, Equatable, Sendable {
     }
 }
 
-/// What a new thread may be about: the latest screenshots and the project's open issues.
+/// What a new thread may be about: the latest screenshots and recordings of the
+/// screen, and the project's open issues.
 @MainActor
 @Observable
 final class ThreadWall {
@@ -136,7 +137,8 @@ struct WallGrid: View {
                     WallTile(height: height, isChosen: chosen.contains(shot.id)) {
                         wall.shots.choose(shot, in: composer)
                     } content: {
-                        ShotPicture(shots: wall.shots, shot: shot, height: height)
+                        ShotPicture(
+                            shots: wall.shots, shot: shot, height: height, isChosen: chosen.contains(shot.id))
                     }
                     .contextMenu {
                         Button("Hide screenshots", systemImage: "eye.slash") { wall.shots.hide() }
@@ -207,6 +209,7 @@ private struct ShotPicture: View {
     let shots: WallShots
     let shot: WallShot
     let height: Double
+    let isChosen: Bool
     @State private var image: UIImage?
 
     var body: some View {
@@ -216,6 +219,21 @@ private struct ShotPicture: View {
                 if let image { Image(uiImage: image).resizable().scaledToFill() }
             }
             .lightbox(image, from: .top)
+            .overlay(alignment: .bottom) {
+                if let time = shot.time {
+                    LinearGradient(colors: [.clear, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 36)
+                        .overlay(alignment: .bottomTrailing) {
+                            Text(time)
+                                .font(.caption.weight(.semibold)).monospacedDigit()
+                                .foregroundStyle(.white)
+                                .padding(10)
+                                // Beside the check mark.
+                                .padding(.trailing, isChosen ? 24 : 0)
+                        }
+                        .inFront()
+                }
+            }
             .clipped()
             .task(id: shot.id) {
                 // A phone's is a good two times as high as it's wide, and fills the width.
