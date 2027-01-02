@@ -57,6 +57,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 | `automations`          | A thread's automations, and when they run next              |
 | `push-notifications`   | How loud a thread is                                        |
 | `ask-user-question`    | Questions an agent asks                                     |
+| `provider-codex`       | Questions Codex asks while it goes on                       |
 | `connect`              | Pairing, reaching bb from elsewhere, and a thread's servers |
 
 ## What's native everywhere
@@ -1112,7 +1113,8 @@ room in its metal. `Sources/Vision` has it, and [Orb](Orb/README.md) how it gets
   way they went, the sidebar is back where the search began, and its list where it was
   (`AppPlaces.beginSearch`). What one may look for is a list of our own. With `searchSuggestions`,
   UIKit puts it in a menu and once more over the whole sidebar, and it stays there for good if the
-  sidebar is hidden meanwhile.
+  sidebar is hidden meanwhile. The arrow keys go through it while the field keeps the
+  keyboard (`SearchMark.swift`).
 - SwiftUI takes the bar out of the window's title if the split view isn't as high as the window for
   a moment, as when that gets another size on another screen. `FillsWindow` has both grow together.
   Should it happen all the same, the thread's name gives way to the buttons.

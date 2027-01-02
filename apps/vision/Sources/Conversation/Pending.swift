@@ -115,8 +115,9 @@ final class Pending {
     func answer(
         _ ask: ThreadAsk, with answers: [String: DecisionInbox.Inquiry.Answer]
     ) async -> Bool {
-        guard let body = ThreadAsk.resolution(answers) else { return false }
-        return await answer(ask, "", body)
+        let isForPlugin = ask.isDeclinable
+        guard let body = ThreadAsk.resolution(answers, forPlugin: isForPlugin) else { return false }
+        return await answer(ask, "", body, by: isForPlugin ? "respond" : "resolve")
     }
 
     /// Puts them where the agent wants them. Answers whether the server took them.

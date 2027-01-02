@@ -486,7 +486,12 @@ export type DisplayAsk =
       path: string | null;
       choices: DisplayChoice[];
     }
-  | { kind: "secrets"; id: string; isAnswered: boolean; form: JsonValue }
+  | {
+      kind: "secrets" | "asked" | "askedByCodex";
+      id: string;
+      isAnswered: boolean;
+      form: JsonValue;
+    }
   | { kind: "page"; id: string };
 
 export type DisplayReason =

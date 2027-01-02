@@ -34,6 +34,10 @@ enum ThreadAsk: Identifiable, Equatable, Sendable {
         let id: String
         let isAnswered: Bool
         let questions: [DecisionInbox.Inquiry.Question]
+        /// Whether a plugin asks, which also goes on without an answer.
+        var isDeclinable = false
+
+        private enum CodingKeys: CodingKey { case id, isAnswered, questions }
     }
 
     /// Something the agent wants to do.
@@ -143,28 +147,44 @@ enum ThreadAsk: Identifiable, Equatable, Sendable {
 
     var isForPage: Bool { if case .page = self { true } else { false } }
 
-    /// What the server takes for answers to questions. Those without one are
-    /// left out.
-    static func resolution(_ answers: [String: DecisionInbox.Inquiry.Answer]) -> Data? {
+    /// Whether it goes on without an answer.
+    var isDeclinable: Bool {
+        switch self {
+        case .questions(let ask): ask.isDeclinable
+        case .secrets: true
+        case .approval, .plan, .page: false
+        }
+    }
+
+    /// What the server takes for answers to questions, or the plugin that asks them.
+    /// Those without one are left out.
+    static func resolution(
+        _ answers: [String: DecisionInbox.Inquiry.Answer], forPlugin isForPlugin: Bool = false
+    ) -> Data? {
         struct Resolution: Encodable {
             let kind = "user_answer"
             let answers: [String: DecisionInbox.Inquiry.Answer]
         }
+        let given = answers.filter { !$0.value.isEmpty }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        return try? encoder.encode(Resolution(answers: answers.filter { !$0.value.isEmpty }))
+        return isForPlugin
+            ? try? encoder.encode(["value": ["answers": given]])
+            : try? encoder.encode(Resolution(answers: given))
     }
 }
 
 extension ThreadAsk: Decodable {
-    private enum Key: CodingKey { case kind, id }
-    private enum Kind: String, Decodable { case questions, approval, plan, secrets, page }
+    private enum Key: CodingKey { case kind, id, isAnswered, form }
+    private enum Kind: String, Decodable { case questions, asked, askedByCodex, approval, plan, secrets, page }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
         self =
             switch try values.decode(Kind.self, forKey: .kind) {
             case .questions: .questions(try Inquiry(from: decoder))
+            case .asked: try Self.asked(Asked.self, from: decoder)
+            case .askedByCodex: try Self.asked(AskedByCodex.self, from: decoder)
             case .approval: .approval(try Approval(from: decoder))
             case .plan: .plan(try Plan(from: decoder))
             case .secrets: try Self.secrets(from: decoder)
@@ -177,6 +197,62 @@ extension ThreadAsk: Decodable {
         if let ask = try? Secrets(from: decoder), !ask.form.fields.isEmpty { return .secrets(ask) }
         let values = try decoder.container(keyedBy: Key.self)
         return .page(id: try values.decode(String.self, forKey: .id))
+    }
+
+    /// The same for questions.
+    private static func asked<Form: AskingForm>(_: Form.Type, from decoder: any Decoder) throws -> ThreadAsk {
+        let values = try decoder.container(keyedBy: Key.self)
+        let id = try values.decode(String.self, forKey: .id)
+        guard let questions = try? values.decode(Form.self, forKey: .form).inquired, !questions.isEmpty else {
+            return .page(id: id)
+        }
+        let isAnswered = try values.decode(Bool.self, forKey: .isAnswered)
+        return .questions(.init(id: id, isAnswered: isAnswered, questions: questions, isDeclinable: true))
+    }
+}
+
+/// How a plugin writes down what it asks.
+private protocol AskingForm: Decodable {
+    var inquired: [DecisionInbox.Inquiry.Question] { get }
+}
+
+/// By bb's plugin for agents that have no questions of their own. Options with something to look at
+/// stay in the page, which shows that.
+private struct Asked: AskingForm {
+    let questions: [DecisionInbox.Inquiry.Question]
+    var inquired: [DecisionInbox.Inquiry.Question] { questions }
+
+    private enum Key: CodingKey { case questions }
+    private struct Looks: Decodable {
+        struct Option: Decodable { let preview: String? }
+        let options: [Option]
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: Key.self)
+        let hasLooks = try values.decode([Looks].self, forKey: .questions)
+            .contains { $0.options.contains { $0.preview != nil } }
+        questions = hasLooks ? [] : try values.decode([DecisionInbox.Inquiry.Question].self, forKey: .questions)
+    }
+}
+
+/// By Codex, which goes on meanwhile. The names of questions and options are what its plugin makes
+/// of their places.
+private struct AskedByCodex: AskingForm {
+    struct Question: Decodable {
+        let title: String
+        let options: [String]?
+    }
+    let questions: [Question]
+
+    var inquired: [DecisionInbox.Inquiry.Question] {
+        questions.enumerated().map { place, question in
+            .init(
+                id: "question-\(place + 1)", prompt: question.title, multiSelect: false, allowFreeText: true,
+                options: (question.options ?? []).enumerated().map { place, label in
+                    .init(value: "option-\(place + 1)", label: label, description: nil)
+                })
+        }
     }
 }
 

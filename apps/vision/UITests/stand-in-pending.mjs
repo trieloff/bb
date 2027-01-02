@@ -57,6 +57,20 @@ const payloads = {
       }),
     ],
   },
+  codex: {
+    kind: "plugin",
+    title:
+      "The preview has no second display yet. Can you connect one, and say what…",
+    data: {
+      questions: [
+        {
+          title:
+            "The preview has no second display yet. Can you connect one, and say what it shows? Any size will do.",
+          options: ["It shows the shop", "It stays dark", "There is no other"],
+        },
+      ],
+    },
+  },
   approval: approval(
     {
       kind: "command",
@@ -117,6 +131,7 @@ const payloads = {
 };
 
 const plugins = {
+  codex: { pluginId: "provider-codex", rendererId: "async-question" },
   secret: { pluginId: "secrets", rendererId: "secret-request" },
   secrets: { pluginId: "secrets", rendererId: "secret-request" },
   form: { pluginId: "palettes", rendererId: "palette" },

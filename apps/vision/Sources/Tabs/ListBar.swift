@@ -216,7 +216,7 @@ struct SettingsMenu: View {
                     }
                     .pickerStyle(.menu)
                 }
-                Button("Servers…", systemImage: "slider.horizontal.3") {
+                Button("Servers…", systemImage: "externaldrive.connected.to.line.below") {
                     places.press(.settings)
                     model.isShowingServers = true
                 }

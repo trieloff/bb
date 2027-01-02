@@ -75,8 +75,12 @@ private struct PluginToolbarButton: View {
 
     private var button: some View {
         Group {
-            if let choices = item.menu, !choices.isEmpty {
+            let choices = item.menu ?? []
+            if !choices.isEmpty || isNamedInMenu {
                 Menu {
+                    if isNamedInMenu {
+                        Button(item.title, sign: item.image, action: press).disabled(item.isDisabled)
+                    }
                     ForEach(choices) { choice in
                         Button(role: choice.isDestructive ? .destructive : nil) {
                             shell.run(item, choice: choice)
@@ -103,6 +107,16 @@ private struct PluginToolbarButton: View {
         .accessibilityLabel(item.title)
         .accessibilityAddTraits(item.isOn ? .isSelected : [])
         .help(item.title)
+    }
+
+    /// Where a Mac's toolbar has no room, its overflow menu has the choices of such a button but not
+    /// the button itself, as that has no `Label`. So it's the first of them there.
+    private var isNamedInMenu: Bool {
+        #if targetEnvironment(macCatalyst)
+            item.beginsTalk
+        #else
+            false
+        #endif
     }
 
     private func press() {

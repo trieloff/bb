@@ -50,10 +50,20 @@ extension SmokeTests {
 
         try change(.toggle, to: Pending(asks: ["secrets"]))
         expect(choice("Skip"), "The next request doesn't show up")
+        choice("Skip").rest()
         choice("Skip").tap()
         expect(messageBox, "The message box doesn't come back")
         heard = try self.heard()
         XCTAssertTrue(heard.contains(#""cancel""#), heard)
+
+        try change(.toggle, to: Pending(asks: ["codex"]))
+        expect(choice("It stays dark"), "What Codex asks doesn't show up")
+        choice("It stays dark").rest()
+        choice("It stays dark").tap()
+        expect(messageBox, "The message box doesn't come back")
+        heard = try self.heard()
+        XCTAssertTrue(
+            heard.contains(#"{"respond":{"value":{"answers":{"question-1":{"selected":["option-2"]}}}}}"#), heard)
 
         try change(.toggle, to: Pending(asks: ["form"]))
         XCTAssertTrue(messageBox.goes(within: 8), "The box covers the page's form")
