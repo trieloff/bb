@@ -455,6 +455,30 @@ struct AttentionDeskTests {
         #expect(server.asked == ["answerQueue", "answerQueue"] && desk.ticks.count == 2)
     }
 
+    /// The last one is taken back by its own way, which the next tick has to wait for.
+    @Test func ticksAgainWhatIsStillBeingTakenBack() async {
+        let one = loose("l1")
+        desk.receive(Attention(entries: [one]), asOf: .now)
+        await desk.answer(one.act(.done), saying: "Done")
+        server.isHeld = true
+        let back = Task { await desk.undo() }
+        #expect(await soon { desk.ticks.isEmpty && server.asked.count == 2 })
+        #expect(desk.tickAgain("l1", on: one.threadID) && desk.ticks.map(\.id) == ["l1"])
+        server.isHeld = false
+        await back.value
+        #expect(server.asked == ["answerQueue", "undoAnswer", "answerQueue"])
+        #expect(desk.ticks.map(\.id) == ["l1"] && desk.attention?.entries.isEmpty == true && desk.failure == nil)
+
+        server.isHeld = true
+        let again = Task { await desk.undo() }
+        #expect(await soon { server.asked.count == 4 })
+        #expect(desk.tickAgain("l1", on: one.threadID))
+        #expect(await desk.takeOff(one) == .stands && desk.ticks.isEmpty)
+        server.isHeld = false
+        await again.value
+        #expect(server.asked.last == "undoAnswer" && desk.attention?.entries.map(\.id) == ["l1"])
+    }
+
     /// Only then is it time to do it the other way round.
     @Test func saysThatATickIsOutOnlyIfTheServerSaysSo() async {
         let (one, both) = await tickTwo()

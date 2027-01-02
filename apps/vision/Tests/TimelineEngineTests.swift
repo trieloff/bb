@@ -248,6 +248,36 @@ struct TimelineEngineTests {
         #expect(try await ask(#"{"text":"Which?"}"#) == .page(id: "i1"))
     }
 
+    /// What an option looks like is only in the page.
+    @Test(arguments: [false, true])
+    func asksWhatThePluginForQuestionsAsks(hasPreview: Bool) async throws {
+        let preview = hasPreview ? #","preview":"+---+\n|   |\n+---+""# : ""
+        let ask = try await TimelineEngine().asks(
+            """
+            [{"id":"i1","threadId":"thr_a","turnId":"t1","status":"pending","statusReason":null,
+              "origin":{"kind":"plugin","pluginId":"ask-user-question","rendererId":"ask-user-question"},
+              "createdAt":1,"resolvedAt":null,"resolution":null,
+              "payload":{"kind":"plugin","title":"Pages","data":{"questions":[{"id":"pages",
+                "prompt":"Which pages?","shortLabel":"Pages","multiSelect":true,"allowFreeText":true,
+                "options":[{"value":"o1","label":"Home","description":"The start"\(preview)},
+                           {"value":"o2","label":"Cart"}]}]}}}]
+            """
+        ).first
+        guard !hasPreview else {
+            #expect(ask == .page(id: "i1"))
+            return
+        }
+        guard case .questions(let inquiry) = ask, let question = inquiry.questions.first else {
+            Issue.record("The app leaves the question to the page")
+            return
+        }
+        #expect(inquiry.isDeclinable && question.id == "pages" && question.multiSelect)
+        #expect(question.options.map(\.description) == ["The start", nil])
+        let answer = ThreadAsk.resolution(["pages": .init(selected: ["o1", "o2"])], forPlugin: true)
+        #expect(answer.map { String(decoding: $0, as: UTF8.self) }
+            == #"{"value":{"answers":{"pages":{"selected":["o1","o2"]}}}}"#)
+    }
+
     @Test func understandsAndEditsTheQueue() async throws {
         let engine = try TimelineEngine()
         let json = """

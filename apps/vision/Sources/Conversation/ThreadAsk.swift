@@ -216,10 +216,24 @@ private protocol AskingForm: Decodable {
     var inquired: [DecisionInbox.Inquiry.Question] { get }
 }
 
-/// By bb's plugin for agents that have no questions of their own.
+/// By bb's plugin for agents that have no questions of their own. Options with something to look at
+/// stay in the page, which shows that.
 private struct Asked: AskingForm {
     let questions: [DecisionInbox.Inquiry.Question]
     var inquired: [DecisionInbox.Inquiry.Question] { questions }
+
+    private enum Key: CodingKey { case questions }
+    private struct Looks: Decodable {
+        struct Option: Decodable { let preview: String? }
+        let options: [Option]
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: Key.self)
+        let hasLooks = try values.decode([Looks].self, forKey: .questions)
+            .contains { $0.options.contains { $0.preview != nil } }
+        questions = hasLooks ? [] : try values.decode([DecisionInbox.Inquiry.Question].self, forKey: .questions)
+    }
 }
 
 /// By Codex, which goes on meanwhile. The names of questions and options are what its plugin makes

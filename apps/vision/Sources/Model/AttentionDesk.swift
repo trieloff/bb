@@ -102,6 +102,8 @@ final class AttentionDesk {
         /// For one without: what to send when the time is over.
         var request: ThreadBoard.Request?
         var isTakenBack = false
+        /// A tick that came once more while it was being taken back.
+        var isTickedAgain = false
     }
 
     init() {
@@ -234,7 +236,11 @@ final class AttentionDesk {
             ticks.removeAll { $0.id == id }
             return .stands
         }
-        guard !holds.values.contains(where: { $0.entryID == id && $0.isTakenBack }) else { return .stands }
+        if let number = holds.first(where: { $0.value.entryID == id && $0.value.isTakenBack })?.key {
+            holds[number]?.isTickedAgain = false
+            ticks.removeAll { $0.id == id }
+            return .stands
+        }
         takingOff[id] = TakingOff(entry: entry)
         defer { takingOff[id] = nil }
         failure = nil
@@ -275,11 +281,18 @@ final class AttentionDesk {
 
     /// Ticks something again that's just being taken off. Answers whether it is.
     func tickAgain(_ itemID: String, on threadID: String) -> Bool {
-        guard let entry = takingOff.values.first(where: { $0.entry.isItem(itemID, on: threadID) })?.entry
-        else { return false }
-        takingOff[entry.id]?.isWanted = false
-        putBack(entry)
-        return true
+        if let entry = takingOff.values.first(where: { $0.entry.isItem(itemID, on: threadID) })?.entry {
+            takingOff[entry.id]?.isWanted = false
+            putBack(entry)
+            return true
+        }
+        for (number, hold) in holds where hold.isTick && hold.isTakenBack {
+            guard let entry = hold.entry, entry.isItem(itemID, on: threadID) else { continue }
+            holds[number]?.isTickedAgain = true
+            putBack(entry)
+            return true
+        }
+        return false
     }
 
     /// It's ticked after all. What's done about it on its card meanwhile counts more.
@@ -343,7 +356,7 @@ final class AttentionDesk {
         guard let hold = holds.removeValue(forKey: number) else { return }
         if undoable?.number == number { undoable = nil }
         // One taken back that didn't get through is what the person wanted.
-        let isUnwanted = hold.isTakenBack || takingOff[hold.entryID]?.isWanted == true
+        let isUnwanted = hold.isTakenBack && !hold.isTickedAgain || takingOff[hold.entryID]?.isWanted == true
         if !isUnwanted { failure = Failure(entryID: hold.entryID, reason: reason) }
         bringBack(hold)
         hasArrived(hold.entryID, false)
@@ -383,14 +396,15 @@ final class AttentionDesk {
             reason = error.localizedDescription
         }
         // Or the desk is at another server by now.
-        guard holds.removeValue(forKey: number) != nil else { return false }
+        guard let isTickedAgain = holds.removeValue(forKey: number)?.isTickedAgain else { return false }
         if let reason {
-            failure = Failure(entryID: hold.entryID, reason: reason)
+            if !isTickedAgain { failure = Failure(entryID: hold.entryID, reason: reason) }
             if hold.isTick, let entry = hold.entry { putBack(entry) }
             return false
         }
         bringBack(hold)
-        return true
+        guard isTickedAgain, let entry = hold.entry else { return true }
+        return await !answer(entry.act(.done), saying: "Done")
     }
 }
 
