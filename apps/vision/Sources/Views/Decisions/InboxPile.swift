@@ -271,12 +271,7 @@ private struct UnframedRow: UIViewRepresentable {
 }
 
 private struct PileRow: View {
-    @Environment(AppModel.self) private var model
     let stop: Attention.Stop
-
-    /// Only read here: if the list did it for each row, and the row went as it changed, SwiftUI
-    /// would look for it past the end of the list and end the app.
-    private var water: WaterPart? { model.board.water(of: stop) }
 
     /// What it's about: there's more room for it than in a chip.
     private func line(at now: Date) -> String {
@@ -301,7 +296,6 @@ private struct PileRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 0)
-            if let water { SmallWater(part: water, width: 56, height: 26) }
         }
         .foregroundStyle(Shade.words)
         .frame(minHeight: InboxSize.target)

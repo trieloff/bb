@@ -220,6 +220,13 @@
             }
             .modifier(SearchField(state: search, placement: .sidebar))
             .searchFocused($isSearching)
+            .environment(\.searchMark, search.mark)
+            .background {
+                let picks = picks
+                SearchKeys(isOn: !picks.isEmpty, hasMark: search.mark != nil, onStep: step, onOpen: openMarked)
+                    .accessibilityHidden(true)
+                    .onChange(of: picks) { search.mark = nil }
+            }
             // What's found is listed among all threads.
             .onChange(of: search.isOn) { _, isOn in
                 suggests = false
@@ -237,6 +244,33 @@
                 isSearching = true
                 places.wantsSearchField = false
             }
+        }
+
+        /// What the arrow keys go through, in its order on the screen.
+        private var picks: [SearchPick] {
+            showsStart ? rising.map { .topic($0.id) } + recents.searches.map { .recent($0) } : []
+        }
+
+        private func step(_ steps: Int) {
+            search.mark = SearchPick.step(steps, from: search.mark, in: picks)
+            // The keyboard stays in the field, so nobody would say it.
+            let words: String? =
+                switch search.mark {
+                case .topic(let id): rising.first { $0.id == id }?.name
+                case .recent(let words): words
+                case nil: nil
+                }
+            if let words { AccessibilityNotification.Announcement(words).post() }
+        }
+
+        private func openMarked() {
+            switch search.mark {
+            case .topic(let id): rising.first { $0.id == id }.map(search.choose)
+            case .recent(let words): search.text = words
+            case nil: return
+            }
+            search.finish()
+            leaveField()
         }
 
         private func leaveField() {
