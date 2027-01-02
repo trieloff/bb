@@ -739,3 +739,15 @@ struct ThreadWordsTests {
         #expect(knows(words))
     }
 }
+
+struct SearchPickTests {
+    @Test func goesFromTheFieldThroughWhatIsOfferedAndBack() {
+        let picks: [SearchPick] = [.topic("t1"), .recent("harbor"), .recent("lamp")]
+        #expect(SearchPick.step(1, from: nil, in: picks) == .topic("t1"))
+        #expect(SearchPick.step(1, from: .topic("t1"), in: picks) == .recent("harbor"))
+        #expect(SearchPick.step(1, from: .recent("lamp"), in: picks) == .recent("lamp"), "It leaves the list")
+        #expect(SearchPick.step(-1, from: .recent("harbor"), in: picks) == .topic("t1"))
+        #expect(SearchPick.step(-1, from: .topic("t1"), in: picks) == nil, "Up doesn't lead to the field")
+        #expect(SearchPick.step(-1, from: nil, in: picks) == nil && SearchPick.step(1, from: nil, in: []) == nil)
+    }
+}

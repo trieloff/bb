@@ -154,15 +154,3 @@ struct WaterPiece: View {
         .frame(width: sides)
     }
 }
-
-/// A little water beside words, on nothing of its own.
-struct SmallWater: View {
-    let part: WaterPart
-    let width: Double
-    let height: Double
-
-    var body: some View {
-        WaterPiece(part: part, tail: 0).frame(width: width, height: height)
-            .clipShape(.rect(cornerRadius: 4))
-    }
-}

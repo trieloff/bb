@@ -44,7 +44,7 @@ struct InboxFocusTests {
         focus.showsElsewhere = true
         focus.tick(mac, on: ThreadBoard())
         focus.follow(attention.settling(["m"]), first: nil)
-        #expect(focus.stops.isEmpty && focus.elsewhere.map(\.id) == ["m"] && focus.isTicked(mac))
+        #expect(focus.stops.isEmpty && focus.elsewhere.map(\.id) == ["m"] && focus.ticks.map(\.id) == ["m"])
         focus.clearTicks()
         #expect(focus.elsewhere.isEmpty && !focus.showsElsewhere)
     }
@@ -239,6 +239,32 @@ struct InboxFocusTests {
         #expect(focus.shown?.entries.map(\.id) == ["x", "y"], "It jumps out of view")
         #expect(await soon { focus.shown?.entries.count == 1 })
         #expect(focus.shown?.entries.map(\.id) == ["y"] && focus.ticks.isEmpty)
+    }
+
+    /// The row stays, without its tick, while the server is asked.
+    @Test func takesATickOffAtOnceAndPutsItBackIfTheServerRefuses() async {
+        final class Server { var (isHeld, isLost) = (false, false) }
+        let (board, server, end) = (ThreadBoard(), Server(), entry("x", .loose))
+        focus.tickTime = .seconds(600)
+        board.desk.attach { _ in
+            _ = await soon { !server.isHeld }
+            if server.isLost { throw URLError(.notConnectedToInternet) }
+            return Data(#"{"result":{"ok":true,"answerId":"h1","sendsAt":1}}"#.utf8)
+        }
+        board.desk.receive(Attention(entries: [end]), asOf: .now)
+        focus.follow(board.desk.attention, first: nil)
+        focus.tick(end, on: board)
+        #expect(await board.desk.answer(end.act(.done), saying: "Done"))
+        focus.follow(board.desk.attention, first: nil)
+        #expect(focus.isTicked(end, on: board))
+
+        (server.isHeld, server.isLost) = (true, true)
+        focus.untick(end, on: board)
+        #expect(await soon { !focus.isTicked(end, on: board) })
+        #expect(focus.stops.flatMap(\.entries).map(\.id) == ["x"])
+        server.isHeld = false
+        #expect(await soon { focus.isTicked(end, on: board) })
+        #expect(board.desk.failure?.entryID == "x")
     }
 
     @Test func takesTheTickOffWhatComesBack() {

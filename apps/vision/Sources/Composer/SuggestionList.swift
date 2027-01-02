@@ -240,7 +240,7 @@ struct SuggestionList: View {
         let place = SuggestedPlace(item, on: model.board)
         return HStack(spacing: 12) {
             SuggestionSign(item: item)
-                .frame(width: 30)
+                .frame(width: SuggestionSign.most)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 MarkedTitle(item: item, name: place.name)
@@ -285,13 +285,15 @@ struct SuggestedPlace {
 
 /// What stands for a thread or a project everywhere, or the sign of what else there is.
 private struct SuggestionSign: View {
+    /// Its column's width.
+    static let most = 30.0
     let item: PromptSuggestions.Item
 
     var body: some View {
         if let id = item.threadID {
-            ThreadTile(id: id, name: item.title, side: 28)
+            ThreadTile(id: id, name: item.title, side: 28, most: Self.most)
         } else if let id = item.projectID {
-            ProjectDisc(id: id, name: item.title, side: 26)
+            ProjectDisc(id: id, name: item.title, side: 26, most: Self.most)
         } else {
             Image(sign: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension")
                 .foregroundStyle(Shade.softWords)
