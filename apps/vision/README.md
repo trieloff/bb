@@ -751,13 +751,18 @@ their strength.
 
 ### The Live Activity
 
-On the Lock Screen, how many wait stands first, as large as a score, and beside it who asks and
-what. Below are the counts, with the gear for how many are at work, and the week's water from edge
+On the Lock Screen, how many wait stands first, in a large bubble, and beside it who asks and
+what. Below are the counts, each on a disc at the corner of its sign, and the week's water from edge
 to edge. With nothing for you there's a tick instead, and the card is lower. Nothing there is a
 button, as Apple advises: a tap anywhere opens what waits in the app. The Dynamic Island has the
-water as its sign. Held open it has the number left of the camera, who asks right of it, and the
-rest below. In StandBy, where iOS shows all of it twice as large, the number grows once more, to be
-read from across the room. With the screen always on, the water steps back.
+water as its sign, and across the camera the bubble with its number, or the gear with how many are
+at work in its middle. Held open it has the bubble left of the camera, who asks right of it, and the
+rest below. In StandBy, where iOS shows all of it twice as large, the bubble grows once more, to be
+read from across the room. With the screen always on, the water steps back and the bubble is only
+an outline.
+
+`Widgets/NumberSigns.swift` draws the signs that hold a number, from Apple's own and with digits in
+San Francisco. They're cut out by masks, as iOS may refuse a view that blends.
 
 The watch's Smart Stack and CarPlay show the first card alone, with a button. It answers right
 there; for five seconds nothing is sent and Undo takes it back, then the next one comes.

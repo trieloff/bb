@@ -81,11 +81,14 @@
         /// How many wait, where that stands first. Nil if none does, or if it's all there is to say.
         var number: Int? { hasCard && state.waiting > 0 ? state.waiting : nil }
 
-        /// The number's colour. Once one is answered, it's about the next.
-        var numberShade: Shade {
+        /// Behind the number, in the bubble. Once one is answered, it's about the next.
+        var bubble: Shade {
             if isOld { return .softWords }
-            return (undo == nil ? shade : .asking).inWriting
+            let shade = undo == nil ? entry?.kind.shade ?? .asking : .asking
+            // What's pale would be lost on black.
+            return shade.ink == nil ? shade : .asking
         }
+        var bubbleInk: Shade { isOld ? LockedFlock.ground : bubble.ink ?? .onSign }
 
         /// The sign of what there is, or of how long nothing was heard.
         var sign: String { isOld ? Self.clock : symbol }
@@ -165,7 +168,7 @@
         private var height: Double {
             if isFullscreen { return 16 }
             if !news.hasCard { return 44 }
-            return typeSize > .xLarge ? 26 : 34
+            return typeSize > .xLarge ? 24 : 34
         }
     }
 
@@ -206,30 +209,19 @@
         }
     }
 
-    /// How many wait, below their sign, as a team's name is above its score. Once the last is
-    /// answered, a tick.
+    /// How many wait, in a bubble as high as the words beside it. Once the last is answered, a tick.
     private struct FlockNumber: View {
         let news: FlockNews
         let isFullscreen: Bool
         @ScaledMetric(relativeTo: .title) private var scale = 1.0
+        @Environment(\.isLuminanceReduced) private var isDim
 
         var body: some View {
             if let number = news.number {
-                // Of three digits each is smaller, or there'd be no room for the words.
-                let size = (isFullscreen ? 84.0 : 46) * (number > 99 ? 0.7 : 1) * scale
-                VStack(spacing: isFullscreen ? 5 : 3) {
-                    Image(systemName: AttentionSymbol.queue)
-                        .font(isFullscreen ? .title3.weight(.semibold) : .footnote.weight(.semibold))
-                    Text(number, format: .number)
-                        .font(.system(size: size, weight: .semibold))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        // As high as the digits are, without the room a line has around them.
-                        .frame(height: size * 0.72)
-                }
-                .fixedSize()
-                .frame(minWidth: 42)
-                .foregroundStyle(news.numberShade)
+                NumberBubble(
+                    number: number, size: isFullscreen ? 74 : 52 * min(scale, 1.1), ground: news.bubble,
+                    ink: news.bubbleInk, isHollow: isDim
+                )
                 .accessibilityElement()
                 .accessibilityLabel(Word.waiting(number))
             } else {
@@ -366,35 +358,31 @@
             }
         }
 
+        @ScaledMetric(relativeTo: .callout) private var scale = 1.0
+
         var body: some View {
             ViewThatFits(in: .horizontal) {
-                row(.callout, .footnote)
-                row(.subheadline, .caption)
-                row(.footnote, .caption2)
-                row(.footnote, .caption2).dynamicTypeSize(...DynamicTypeSize.large)
+                row(17 * min(scale, 1.1))
+                row(15.5 * min(scale, 1.1))
+                row(17)
+                row(15.5)
+                row(14)
             }
-            .frame(minHeight: 18)
             .opacity(news.isOld ? 0.6 : 1)
             .accessibilityElement()
             .accessibilityLabel(counts.map { "\($0.value) \($0.id)" }.formatted(.list(type: .and)))
         }
 
-        private func row(_ font: Font, _ sign: Font) -> some View {
+        private func row(_ size: Double) -> some View {
             HStack(spacing: 0) {
                 ForEach(counts) { count in
                     if count.id != counts.first?.id { Spacer(minLength: 7) }
-                    HStack(spacing: 3) {
-                        count.image
-                            .font(sign.weight(.semibold))
-                            .foregroundStyle(count.shade ?? .softWords)
-                        Text(count.value, format: .number)
-                            .foregroundStyle(count.shade ?? (count.value == 0 ? .softWords : .words))
-                    }
-                    .fixedSize()
+                    NumberDisc(
+                        number: count.value, sign: count.image, size: size, signShade: count.shade ?? .softWords,
+                        ground: count.shade ?? (count.value == 0 ? .softWords : .words), ink: LockedFlock.ground)
                 }
                 if counts.count == 1 { Spacer(minLength: 0) }
             }
-            .font(font.weight(.semibold))
         }
     }
 
@@ -602,37 +590,40 @@
     struct IslandCount: View {
         let news: FlockNews
         @Environment(\.self) private var environment
-        private var isNarrow: Bool { environment.hasNarrowIsland }
 
         var body: some View {
-            HStack(spacing: 3) {
+            Group {
                 if news.undo != nil {
                     Image(systemName: AttentionSymbol.calm).accessibilityLabel(news.headline)
                 } else if news.entry?.kind.tone == .red {
                     Image(systemName: news.symbol).accessibilityLabel(news.headline)
-                } else if news.state.waiting > 0 {
-                    if !isNarrow {
-                        Image(systemName: AttentionSymbol.queue).imageScale(.small)
-                            .accessibilityHidden(true)
-                    }
-                    Text(news.state.waiting, format: .number)
-                        .accessibilityLabel(Word.waiting(news.state.waiting))
                 } else {
-                    if !isNarrow { Circle().frame(width: 7, height: 7).accessibilityHidden(true) }
-                    Text(news.state.working, format: .number).accessibilityLabel(news.work)
+                    IslandNumberSign(news: news, size: environment.hasNarrowIsland ? 20 : 24)
                 }
             }
-            .font(.callout.bold())
-            .monospacedDigit()
-            .dynamicTypeSize(...DynamicTypeSize.large)
+            .font(.system(size: 16, weight: .bold))
             .fixedSize()
-            .foregroundStyle(color)
+            .foregroundStyle(news.isOld ? Shade.softWords : news.shade.inWriting)
+            .environment(\.colorScheme, .dark)
         }
+    }
 
-        private var color: Color {
-            if news.isOld { return Shade.softWords.dark }
-            return news.entry == nil && news.undo == nil && news.state.waiting > 0
-                ? Shade.asking.dark : news.shade.inWriting.dark
+    /// The bubble with how many wait, or else the gear with how many are at work.
+    private struct IslandNumberSign: View {
+        let news: FlockNews
+        let size: Double
+
+        var body: some View {
+            let waiting = news.state.waiting
+            Group {
+                if waiting > 0 {
+                    NumberBubble(number: waiting, size: size, ground: news.bubble, ink: news.bubbleInk)
+                } else {
+                    NumberGear(number: news.state.working, size: size + 1)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(waiting > 0 ? Word.waiting(waiting) : news.work)
         }
     }
 
@@ -642,16 +633,10 @@
 
         var body: some View {
             if let number = news.number {
-                // There's no room above it here.
-                HStack(spacing: 5) {
-                    Image(systemName: AttentionSymbol.queue).font(.footnote.weight(.semibold))
-                    Text(number, format: .number).font(.title.weight(.semibold)).monospacedDigit()
-                }
-                .dynamicTypeSize(...DynamicTypeSize.large)
-                .fixedSize()
-                .foregroundStyle(news.numberShade.dark)
-                .accessibilityElement()
-                .accessibilityLabel(Word.waiting(number))
+                NumberBubble(number: number, size: 28, ground: news.bubble, ink: news.bubbleInk)
+                    .environment(\.colorScheme, .dark)
+                    .accessibilityElement()
+                    .accessibilityLabel(Word.waiting(number))
             } else {
                 IslandSymbol(news: news)
             }
@@ -683,33 +668,24 @@
         private var name: String { news.state.card?.things == nil ? news.entry?.name ?? "" : Word.forYou }
     }
 
-    /// Beside another app's: the count under its sign, or the sign of the only one, or
-    /// of one that's stuck.
+    /// Beside another app's: the same as `IslandCount`, and the sign alone of one that's stuck.
     struct IslandMinimal: View {
         let news: FlockNews
 
         var body: some View {
-            VStack(spacing: -1) {
-                Image(systemName: isCalm ? "circle.fill" : number == nil ? news.symbol : AttentionSymbol.queue)
-                    .font(.system(size: isCalm ? 7 : number == nil ? 17 : 11, weight: .bold))
-                    .signed(in: number == nil ? shade : shade.inWriting)
-                if let number {
-                    Text(number, format: .number).font(.system(size: 13, weight: .bold))
+            Group {
+                if news.undo != nil || news.entry?.kind.tone == .red {
+                    Image(systemName: news.symbol).font(.system(size: 17, weight: .bold))
+                } else {
+                    IslandNumberSign(news: news, size: 24)
                 }
             }
-            .foregroundStyle(shade.inWriting)
+            .foregroundStyle(news.isOld ? Shade.softWords : news.shade.inWriting)
             .environment(\.colorScheme, .dark)
-            .accessibilityElement()
-            .accessibilityLabel(isCalm ? news.work : "\(news.headline), \(Word.waiting(news.state.waiting))")
-        }
-
-        private var shade: Shade { news.isOld ? .softWords : news.shade }
-
-        private var isCalm: Bool { news.undo == nil && news.state.waiting == 0 }
-
-        private var number: Int? {
-            if news.undo != nil || news.entry?.kind.tone == .red { return nil }
-            return isCalm ? news.state.working : news.state.waiting > 1 ? news.state.waiting : nil
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                news.undo == nil && news.state.waiting == 0
+                    ? news.work : "\(news.headline), \(Word.waiting(news.state.waiting))")
         }
     }
 
