@@ -11,6 +11,9 @@ final class SearchState {
     /// What was sent off or suggested. There's nothing more to suggest for it.
     private var chosen: String?
 
+    /// Where the arrow keys are in what's offered, on a Mac.
+    var mark: SearchPick?
+
     private var words: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// For as long as the person writes.

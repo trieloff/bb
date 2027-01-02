@@ -18,7 +18,7 @@ struct AppCommands: Commands {
             Button("Settings…", systemImage: "slider.horizontal.3") { places?.page = "/settings" }
                 .keyboardShortcut(",", modifiers: .command)
                 .disabled(places == nil)
-            Button("Servers…", systemImage: "server.rack") { model.isShowingServers = true }
+            Button("Servers…", systemImage: "externaldrive.connected.to.line.below") { model.isShowingServers = true }
         }
         #if targetEnvironment(macCatalyst)
             CommandGroup(before: .sidebar) { sights }

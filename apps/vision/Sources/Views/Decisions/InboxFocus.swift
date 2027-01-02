@@ -316,21 +316,36 @@ final class InboxFocus {
     /// Ticks off something only the person can do. It stays in view for a moment,
     /// with a way back.
     func tick(_ entry: Entry, on board: ThreadBoard) {
-        guard !ticks.contains(where: { $0.id == entry.id }) else { return }
+        guard !ticks.contains(where: { $0.id == entry.id }) else {
+            // The server may still be asked to take the last one off.
+            if case .card(let itemID) = entry.source { _ = board.desk.tickAgain(itemID, on: entry.threadID) }
+            return
+        }
         ticks.append(Tick(entry: entry))
         give(entry.act(.done), to: entry, saying: "Done", on: board)
         fade()
     }
 
-    func isTicked(_ entry: Entry) -> Bool { ticks.contains { $0.id == entry.id } }
+    /// The desk takes a tick off as soon as the person does, and has it again if the server refuses.
+    func isTicked(_ entry: Entry, on board: ThreadBoard) -> Bool {
+        isInView(entry) && board.desk.ticks.contains { $0.id == entry.id }
+    }
+
+    private func isInView(_ entry: Entry) -> Bool { ticks.contains { $0.id == entry.id } }
 
     /// Takes the tick off again, also once the answer has gone out.
     func untick(_ entry: Entry, on board: ThreadBoard) {
+        // It stays where it is until the server has said.
+        fading?.cancel()
         if board.desk.undoable?.entryID == entry.id {
-            Task { await board.desk.undo() }
+            Task {
+                await board.desk.undo()
+                fade()
+            }
         } else if case .card(let itemID) = entry.source {
             let item = DecisionInbox.Card.Item(id: itemID, kind: .loose, text: entry.text, state: .done)
             Task {
+                defer { fade() }
                 switch await board.desk.takeOff(entry) {
                 case .off: break
                 case .stands: return
@@ -338,13 +353,10 @@ final class InboxFocus {
                     ticks.removeAll { $0.id == entry.id }
                     return tick(entry, on: board)
                 case .isOut:
-                    guard await board.decide(.act(.reopen, on: item, of: entry.threadID)) else {
-                        if let reason = board.cardCalls.failures[entry.threadID] {
-                            board.desk.putBack(entry, because: reason)
-                        }
-                        return
-                    }
                     board.desk.reopened(entry.id)
+                    guard await board.decide(.act(.reopen, on: item, of: entry.threadID)) else {
+                        return board.desk.putBack(entry, because: board.cardCalls.failures[entry.threadID])
+                    }
                 }
                 ticks.removeAll { $0.id == entry.id }
                 arrange()
@@ -364,6 +376,7 @@ final class InboxFocus {
     /// Each tick starts the time anew, so that rows don't move under a finger.
     private func fade() {
         fading?.cancel()
+        guard !ticks.isEmpty else { return }
         fading = Task { [weak self, tickTime] in
             try? await Task.sleep(for: tickTime)
             if !Task.isCancelled { self?.clearTicks() }

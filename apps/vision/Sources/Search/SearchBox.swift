@@ -108,8 +108,15 @@
         let rising: [Topic]
         let recents: RecentSearches
         let onChoose: () -> Void
+        @Environment(\.searchMark) private var mark
 
         var body: some View {
+            ScrollViewReader { reader in
+                list.onChange(of: mark) { _, mark in if let mark { reader.scrollTo(mark) } }
+            }
+        }
+
+        private var list: some View {
             List {
                 if !rising.isEmpty {
                     Section("Rising") {
@@ -121,6 +128,7 @@
                                 TopicRow(topic: topic, side: .line)
                             }
                             .foregroundStyle(.primary)
+                            .showsMark(of: .topic(topic.id))
                         }
                     }
                 }
@@ -147,6 +155,7 @@
                         Label(search, systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90")
                     }
                     .foregroundStyle(.primary)
+                    .showsMark(of: .recent(search))
                 }
                 Button("Clear", systemImage: "xmark", role: .destructive) { recents.clear() }
             }

@@ -117,7 +117,7 @@ struct PaletteCommands {
                 words: ["Server"]
             ) { model.activate(profile.id) }
         } + [
-            .init(id: "servers", title: "Servers…", symbol: "server.rack") {
+            .init(id: "servers", title: "Servers…", symbol: "externaldrive.connected.to.line.below") {
                 places.page = nil
                 model.isShowingServers = true
             },

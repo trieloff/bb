@@ -294,7 +294,7 @@ final class AttentionDesk {
         arrival?.resume(returning: isThere)
     }
 
-    /// The server took the tick off again.
+    /// The tick is off while the server is asked to reopen it. `putBack` is for when it refuses.
     func reopened(_ id: Attention.Entry.ID) { ticks.removeAll { $0.id == id } }
 
     private func expire(_ number: Int) {

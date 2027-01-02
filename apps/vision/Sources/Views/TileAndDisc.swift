@@ -17,6 +17,8 @@ struct ThreadTile: View {
     let name: String
     /// How large it is at the usual text size.
     var side = 44.0
+    /// And how large at most, where its column has one width.
+    var most = Double.infinity
     /// What goes on in it, small at its corner.
     var sign: TileSign?
     @State private var made: Made?
@@ -53,7 +55,7 @@ struct ThreadTile: View {
     var body: some View {
         let cover = model.board.cover(of: id, named: name)
         let colours = SkyColours(hue: cover.hue)
-        let side = (side * min(scale, 1.6)).rounded()
+        let side = min(side * min(scale, 1.6), most).rounded()
         let need = need(cover, side)
         let shape = RoundedRectangle(cornerRadius: side * TileSign.corner, style: .continuous)
         // The one from before stays until there's the next one.
@@ -159,22 +161,28 @@ struct ProjectDisc: View {
     var colours: SkyColours?
     /// How large it is at the usual text size.
     var side = 44.0
+    /// And how large at most, where its column has one width.
+    var most = Double.infinity
 
     var body: some View {
         let colours = colours ?? SkyColours(hue: ThreadLook.hue(of: name))
+        let whole = min(side * scale, most)
         let image = model.board.projectPictures.look(of: id, hue: colours.hue)?.tile
         Group {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 Text(ThreadTile.letters(of: name))
-                    .font(.growing(side * 0.36, .semibold, with: .headline, at: typeSize))
+                    .font(
+                        side * scale <= most
+                            ? .growing(side * 0.36, .semibold, with: .headline, at: typeSize)
+                            : .system(size: whole * 0.36, weight: .semibold))
                     .foregroundStyle(colours.onTile)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(colours.tile)
             }
         }
-        .frame(width: side * scale, height: side * scale)
+        .frame(width: whole, height: whole)
         .clipShape(.circle)
         .overlay { Circle().strokeBorder(Shade.hairline, lineWidth: 0.5) }
         .animation(.quick, value: image == nil)

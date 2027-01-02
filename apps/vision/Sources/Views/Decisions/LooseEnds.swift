@@ -4,6 +4,7 @@ import SwiftUI
 /// ticked stays for a moment, and a second tap takes the tick off again. The line below
 /// it opens its thread.
 struct LooseEnds<Card: View>: View {
+    @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let focus: InboxFocus
     let entries: [Attention.Entry]
@@ -42,7 +43,7 @@ struct LooseEnds<Card: View>: View {
                             LooseEndRow(focus: focus, entry: entry).modifier(arriving)
                         }
                     } footer: {
-                        if entries.contains(where: focus.isTicked) { clear }
+                        if entries.contains(where: { focus.isTicked($0, on: model.board) }) { clear }
                     }
                     .modifier(dimming)
                     if !focus.elsewhere.isEmpty {
@@ -100,7 +101,7 @@ struct LooseEndRow: View {
     let focus: InboxFocus
     let entry: Attention.Entry
 
-    private var isTicked: Bool { focus.isTicked(entry) }
+    private var isTicked: Bool { focus.isTicked(entry, on: model.board) }
     /// Another device may have to answer a question, which nobody can tick off.
     private var canTick: Bool { entry.kind == .loose }
     /// One for this device needs no sign of it.
