@@ -105,16 +105,20 @@ struct ScrollKeeperTests {
         scroll.contentOffset.y = 3000
         await frames(2)
 
-        var seen: [Double] = []
         keeper.goToEnd()
         #expect(left <= 600 * ScrollKeeper.run + 1, "It rushes past what nobody can see")
-        while keeper.isRunning, seen.count < 400 {
-            seen.append(left)
-            content.height += 30
-            await frames(1)
+        // Each step as it's made: on a busy Mac all of them fit between two looks at it.
+        var seen = [scroll.contentOffset.y]
+        let steps = scroll.layer.observe(\.bounds) { _, _ in
+            MainActor.assumeIsolated {
+                seen.append(scroll.contentOffset.y)
+                if seen.count < 400 { content.height += 30 }
+            }
         }
+        #expect(await soon { !keeper.isRunning })
+        steps.invalidate()
         #expect(keeper.runs == 1)
-        #expect(seen.count > 3 && zip(seen, seen.dropFirst()).allSatisfy { $1 <= $0 + 31 }, "It goes back: \(seen)")
+        #expect(seen.count > 3 && zip(seen, seen.dropFirst()).allSatisfy { $1 >= $0 }, "It goes back: \(seen)")
         await frames(3)
         #expect(abs(left) < 1, "It's \(left) short of the end")
         #expect(scroll.contentSize.height > 9000)

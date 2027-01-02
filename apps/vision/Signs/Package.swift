@@ -8,10 +8,10 @@ let package = Package(
     platforms: [.iOS(.v26), .macCatalyst(.v26), .visionOS(.v26)],
     products: [.library(name: "Signs", targets: ["Signs"])],
     dependencies: [
-        // 1.0.0. Its manifest has the checksums of what it downloads.
+        // 1.3.0. Its manifest has the checksums of what it downloads.
         .package(
             url: "https://github.com/edwardsanchez/sf-giant",
-            revision: "9085ffe7b100e16416363bd3b8527825b9064bc8")
+            revision: "4185d0ead7a2f97cc38425da0338ef7065c38a64")
     ],
     targets: [
         .target(
