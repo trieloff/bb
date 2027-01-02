@@ -95,7 +95,7 @@ targets:
         destinationFilters: [iOS]
       # Only for the tests, which can't look into the widgets.
       - path: Widgets
-        includes: [FlockActivityViews.swift]
+        includes: [FlockActivityViews.swift, NumberSigns.swift]
         destinationFilters: [iOS]
       # The app compares what the widget shows with what it knows, and tests draw it.
       - path: Widgets
