@@ -57,6 +57,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 | `automations`          | A thread's automations, and when they run next              |
 | `push-notifications`   | How loud a thread is                                        |
 | `ask-user-question`    | Questions an agent asks                                     |
+| `provider-codex`       | Questions Codex asks while it goes on                       |
 | `connect`              | Pairing, reaching bb from elsewhere, and a thread's servers |
 
 ## What's native everywhere

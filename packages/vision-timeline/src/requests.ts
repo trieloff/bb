@@ -27,7 +27,11 @@ const ORDER: PendingInteractionApprovalDecision[] = [
   "deny",
 ];
 
-const SECRETS = { pluginId: "secrets", rendererId: "secret-request" };
+const FORMS = new Map<string, "secrets" | "asked" | "askedByCodex">([
+  ["secrets/secret-request", "secrets"],
+  ["ask-user-question/ask-user-question", "asked"],
+  ["provider-codex/async-question", "askedByCodex"],
+]);
 
 type OtherSubject = Exclude<
   PendingInteractionApprovalSubject,
@@ -132,9 +136,10 @@ function describe(interaction: PendingInteraction): DisplayAsk {
   }
   if (isPluginPendingInteraction(interaction)) {
     const { pluginId, rendererId } = interaction.origin;
-    return pluginId === SECRETS.pluginId && rendererId === SECRETS.rendererId
-      ? { kind: "secrets", id, isAnswered, form: interaction.payload.data }
-      : { kind: "page", id };
+    const kind = FORMS.get(`${pluginId}/${rendererId}`);
+    return kind === undefined
+      ? { kind: "page", id }
+      : { kind, id, isAnswered, form: interaction.payload.data };
   }
   if (!isApprovalPendingInteractionPayload(payload))
     return { kind: "page", id };

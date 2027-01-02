@@ -44,7 +44,9 @@ struct FlowLayout: Layout {
             line.size = CGSize(
                 width: line.width + size.width + spacing, height: max(line.height, size.height))
         }
-        return frames
+        // In the middle of their line.
+        let heights = Dictionary(frames.map { ($0.minY, $0.height) }, uniquingKeysWith: max)
+        return frames.map { $0.offsetBy(dx: 0, dy: ((heights[$0.minY] ?? $0.height) - $0.height) / 2) }
     }
 }
 

@@ -279,10 +279,10 @@ extension BoxNews.Subject {
 extension WebShell {
     private var board: ThreadBoard { model.board }
 
-    /// What waits here. What the thread's agent asks in the message box's place
-    /// needs no line above it, nor does what the talk asks below the fold.
+    /// What waits here. What the thread's agent or the page asks in the message box's
+    /// place needs no line above it, nor does what the talk asks below the fold.
     fileprivate var shownEntries: [Attention.Entry] {
-        let isAsking = ask != nil && askEntry == nil
+        let isAsking = ask != nil && askEntry == nil || isPageAsking
         return waiting.filter { entry in
             if entry.id == talk.askedBelow { return false }
             if isAsking, entry.threadID == thread?.threadID, case .interaction = entry.source {

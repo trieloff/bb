@@ -6,11 +6,13 @@ struct AskedText: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let words: AskedWords
     let band: Shade
+    /// Whether it's at the message box, where there's less room.
+    private let isSmall: Bool
     /// All of it, as it's read out.
     private let text: String
 
-    init(_ text: String, _ links: CardLinks, band: Shade) {
-        (self.text, self.band) = (text, band)
+    init(_ text: String, _ links: CardLinks, band: Shade, isSmall: Bool = false) {
+        (self.text, self.band, self.isSmall) = (text, band, isSmall)
         words = AskedWords(text, links)
     }
 
@@ -19,14 +21,19 @@ struct AskedText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            AtMost(height: height) {
-                ViewThatFits(in: .vertical) {
-                    lead.font(.title.bold())
-                    lead.font(.title3.bold())
+            if isSmall {
+                lead.font(.title3.bold())
+            } else {
+                AtMost(height: height) {
+                    ViewThatFits(in: .vertical) {
+                        lead.font(.title.bold())
+                        lead.font(.title3.bold())
+                    }
                 }
             }
             if let rest = words.rest {
                 LinkedWords(rest.text, rest.links, marking: rest.questions, in: band)
+                    .font(.body)
                     .foregroundStyle(Shade.softWords)
                     .fixedSize(horizontal: false, vertical: true)
             }

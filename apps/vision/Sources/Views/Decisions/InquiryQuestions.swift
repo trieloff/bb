@@ -12,10 +12,13 @@ struct InquiryQuestions: View {
     var place: String?
     /// Ends the run instead of answering.
     var stop: (() -> Void)?
+    /// Goes on without an answer.
+    var skip: (() -> Void)?
     /// Has something shown that needs more room.
     let present: (DecisionRequest) -> Void
     /// Answers whether they arrived.
     let send: ([String: Answer]) async -> Bool
+    @Environment(\.sky) private var sky
     @State private var answers: [String: Answer] = [:]
 
     private var isSimple: Bool { questions.isSimple }
@@ -38,15 +41,19 @@ struct InquiryQuestions: View {
                             .help(hint(option))
                         }
                         if question.allowFreeText { replyButton(question) }
+                        if isSimple { skipButton }
                     }
                     if let text = answer(to: question).freeText { SettledLabel(text) }
                 }
             }
             if !isSimple {
-                Button("Send", systemImage: "arrow.up") { submit() }
-                    .font(.subheadline)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!questions.areAnswered(by: answers))
+                HStack {
+                    Button("Send", systemImage: "arrow.up") { submit() }
+                        .font(.subheadline)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!questions.areAnswered(by: answers))
+                    skipButton
+                }
             }
         }
         .labelStyle(.titleAndIcon)
@@ -58,8 +65,7 @@ struct InquiryQuestions: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: Attention.Entry.Kind.question.symbol).signed(in: .asking)
                 .accessibilityLabel(Attention.Entry.Kind.question.spoken)
-            Text(question.prompt)
-                .fixedSize(horizontal: false, vertical: true)
+            AskedText(question.prompt, CardLinks(), band: sky?.band ?? .hollow, isSmall: true)
                 .accessibilityAddTraits(.isHeader)
             if question.id == questions.first?.id {
                 Spacer(minLength: 0)
@@ -85,12 +91,23 @@ struct InquiryQuestions: View {
         if question.options.isEmpty {
             ChoiceButton(title: "Reply…", isProminent: true, action: reply)
         } else {
-            Button("Reply…", action: reply)
-                .font(.subheadline)
-                .buttonStyle(.borderless)
-                .padding(.horizontal, 8)
-                .frame(minHeight: 36)
+            quiet("Reply…", action: reply)
         }
+    }
+
+    @ViewBuilder
+    private var skipButton: some View {
+        if let skip {
+            quiet(AnswerWords.skip.title, action: skip).accessibilityHint("Goes on without it")
+        }
+    }
+
+    private func quiet(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .font(.subheadline)
+            .buttonStyle(.borderless)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 36)
     }
 
     private func answer(to question: Question) -> Answer { answers[question.id] ?? .init() }

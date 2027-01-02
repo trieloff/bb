@@ -108,6 +108,28 @@ describe("requests", () => {
     );
   });
 
+  it("leaves only a plugin's form that the app doesn't know to the page", () => {
+    const form = { questions: [{ title: "Which?", options: ["One", "Two"] }] };
+    const ask = (pluginId: string, rendererId: string) =>
+      described({
+        ...asked("i1", { kind: "plugin", title: "Which?", data: form }),
+        origin: { kind: "plugin", pluginId, rendererId },
+      } as PendingInteraction)[0];
+    const shown = { id: "i1", isAnswered: false, form };
+    expect(ask("provider-codex", "async-question")).toEqual({
+      kind: "askedByCodex",
+      ...shown,
+    });
+    expect(ask("ask-user-question", "ask-user-question")).toEqual({
+      kind: "asked",
+      ...shown,
+    });
+    expect(ask("provider-codex", "mcp-elicitation")).toEqual({
+      kind: "page",
+      id: "i1",
+    });
+  });
+
   it("puts the oldest first and leaves out what is settled", () => {
     const question = (id: string) => ({
       id,

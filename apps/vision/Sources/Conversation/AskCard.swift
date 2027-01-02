@@ -137,7 +137,8 @@ struct AskCard: View {
         case .questions(let inquiry):
             InquiryQuestions(
                 questions: inquiry.questions, isBusy: pending.isBusy(ask), place: place,
-                stop: { Task { await pending.stop() } }
+                stop: inquiry.isDeclinable ? nil : { Task { await pending.stop() } },
+                skip: inquiry.isDeclinable ? { Task { await pending.decline(ask) } } : nil
             ) {
                 shell.request = $0
             } send: {

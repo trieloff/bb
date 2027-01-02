@@ -261,7 +261,7 @@ extension WebShell {
     }
 
     /// Whether the agent's question can only be answered in the page.
-    fileprivate var isPageAsking: Bool { boxRole.showsAsks && box.state?.isAsking == true }
+    var isPageAsking: Bool { boxRole.showsAsks && box.state?.isAsking == true }
 
     /// What of the page lies over what the app shows, in the page's coordinates.
     var covers: [CGRect] {
